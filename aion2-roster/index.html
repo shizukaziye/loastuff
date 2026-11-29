@@ -218,7 +218,8 @@ textarea{width:100%;min-height:140px;background:var(--panel2);color:var(--text);
     <tr><th>Item</th><th>Limit</th><th>Scope</th></tr>
     <tr><td>Odyle Energy</td><td>+15 per 3 h, cap 560 (840 with membership); regen past the cap is lost. The blue bonus number from items (Substance Morph, Wind Breeze stones, pass rewards) is a second pool up to 2,000 that does not regenerate; the game shows it as 120 (+675) / 840. One cube = 40, a doubled cube (×2) = 80</td><td>character</td></tr>
     <tr><td>Nightmare</td><td>+2 at every daily reset, banks 14 (12 on some characters: set the bank per character)</td><td>character</td></tr>
-    <tr><td>Conquest / Transcendence runs</td><td>Counted server-wide for the Kina tier. Conquest pays 100% Kina to 83 runs, 80% to 104, 60% to 125, 40% to 146, 20% after. Transcendence 100% to 55, 80% to 69, 60% to 83, 40% to 97, 20% after. A doubled cube is one run. Per-character claim pools (21 / 14) are not tracked here</td><td>server</td></tr>
+    <tr><td>Conquest / Transcendence runs</td><td>Counted server-wide for the Kina tier. Conquest pays 100% Kina for the first 84 runs, then 80%, 60% and 40% for 21 runs each, 20% after. Transcendence pays 100% for the first 56, then 80%, 60% and 40% for 14 each, 20% after. Tap the count to type the play count the game shows. A doubled cube is one run. Per-character claim pools (21 / 14) are not tracked here</td><td>server</td></tr>
+    <tr><td>Transcendence rewards</td><td>Gold gear at 3, 6 and 10 Transcendence runs a week; a 40-energy claim counts as a run</td><td>character</td></tr>
     <tr><td>Ascension Trial / Subjugation</td><td>3 runs each per week, shown as runs left and counted down</td><td>character</td></tr>
     <tr><td>Abyss Corridor</td><td>One tick, cleared at the daily reset on Thursday and Saturday</td><td>character</td></tr>
     <tr><td>Substance Morph: Odyle Energy</td><td>40 energy each; main 20 a week, alts 4 (set the limit per character)</td><td>character</td></tr>
@@ -234,7 +235,7 @@ textarea{width:100%;min-height:140px;background:var(--panel2);color:var(--text);
     <tr><td>Unclaimed cube count</td><td>10 per week; at 0 every character is locked out of Conquest and Transcendence</td><td>server</td></tr>
   </table>
   <p><b>Run by.</b> The soonest moments anything would overcap, per character. Odyle Energy ticks +15 on the 3 h marks counted from the daily reset (07:00, 10:00, 13:00 UTC and so on); the row is the tick that fills the bar, and every tick after it is lost. The Nightmare row is the daily reset whose +2 no longer fits in the bank. Bonus energy from items holds 2,000, so the panel also says how many 40-energy items still fit.</p>
-  <p><b>Kina from energy.</b> One run is one cube at the character's setting (40 energy, or 80 doubled). <b>In hand</b> is the energy on the card now. <b>Per week</b> is 840 regen (+15 every 3 h), plus 40 for every Substance Morph and Wind Breeze stone the character is allowed, plus the pass energy you set on the panel. Kina is runs times the character's Kina per run, before what the morphs (50k) and stones (100k) cost. The totals apply the server Kina tier with the best-paying runs first and Conquest and Transcendence pooled: a fresh week has 138 full-Kina runs.</p>
+  <p><b>Kina from energy.</b> One run is one cube at the character's setting (40 energy, or 80 doubled). <b>In hand</b> is the energy on the card now. <b>Per week</b> is 840 regen (+15 every 3 h), plus 40 for every Substance Morph and Wind Breeze stone the character is allowed, plus the pass energy you set on the panel. Kina is runs times the character's Kina per run (half of it when the character runs single 40-energy cubes), before what the morphs (50k) and stones (100k) cost. The totals apply the server Kina tier with the best-paying runs first and Conquest and Transcendence pooled: a fresh week has 140 full-Kina runs (84 + 56).</p>
   <p>Refill trackers project from the last value you typed: set the number you see in-game and the card shows the current estimate and when it fills. Tap a number to correct it. Logging a run takes the cube's energy from the character and adds one run to the server counter; logging a morph or a stone adds 40 bonus energy. Sources: aion2maps, metabot, Raid Relay, space4games, the 13/14 Oct Global patch notes and in-game checks.</p>
 </details>
 </div>
@@ -251,7 +252,7 @@ textarea{width:100%;min-height:140px;background:var(--panel2);color:var(--text);
     <div class="frow"><label for="fGs">Gear score</label><input id="fGs" type="number" min="0" max="9999" step="1" placeholder="1900"></div>
     <div class="frow"><label for="fMorph">Morph limit</label><input id="fMorph" type="number" min="0" max="99" step="1" placeholder="20 main / 4 alt"><div class="help">Substance Morph Odyle crafts per week on this character</div></div>
     <div class="frow"><label for="fStone">Stone limit</label><input id="fStone" type="number" min="0" max="99" step="1" placeholder="20 main / 4 alt"><div class="help">Wind Breeze Odyle stones per week on this character (membership). 0 hides the row</div></div>
-    <div class="frow"><label for="fKpr">Kina per run</label><input id="fKpr" inputmode="decimal" maxlength="12" placeholder="e.g. 960k"><div class="help">What one run pays this character at full Kina. Fills the server's Kina table</div></div>
+    <div class="frow"><label for="fKpr">Kina per run</label><input id="fKpr" inputmode="decimal" maxlength="12" placeholder="e.g. 960k"><div class="help">What one doubled (80-energy) run pays this character at full Kina. A single 40-energy cube counts as half</div></div>
     <div class="frow"><label for="fNmCap">Nightmare bank</label><input id="fNmCap" type="number" min="1" max="99" step="1" placeholder="14"><div class="help">The most charges this character holds: for 4 / 12 in game, type 12</div></div>
     <div class="frow"><label for="fX2">Cubes</label><select id="fX2"><option value="1">Double inject (80 energy)</option><option value="0">Single (40 energy)</option></select></div>
     <div class="fbtns">
@@ -311,6 +312,7 @@ var CHAR_DAILY=[
   {id:"attend",   kind:"check", name:"Attendance / login reward", opt:true}
 ];
 var CHAR_WEEKLY=[
+  {id:"transw",   kind:"count", max:10, name:"Transcendence runs", note:"gold gear at 3, 6 and 10 runs · the Transcendence run button counts them"},
   {id:"ascension",kind:"count", max:3,  down:true, name:"Ascension Trial", note:"3 runs a week · enhance stones, Amp fragments"},
   {id:"subjug",   kind:"count", max:3,  down:true, name:"Subjugation", note:"3 runs a week · season rank"},
   {id:"morph",    kind:"count", max:20, maxKey:"morphMax", name:"Substance Morph: Odyle Energy", note:"50k Kina + 25 Odyle, 5 Fine, 1 Pure · +40 bonus", energy:40},
@@ -341,8 +343,8 @@ var SRV_WEEKLY=[
    (it needs H and D, an hour and a day in ms, from above). */
 /* [last run of the tier, % of Kina it pays], counted per server per week */
 var TIERS={
-  conq:[[83,100],[104,80],[125,60],[146,40],[Infinity,20]],
-  trans:[[55,100],[69,80],[83,60],[97,40],[Infinity,20]]
+  conq:[[84,100],[105,80],[126,60],[147,40],[Infinity,20]],
+  trans:[[56,100],[70,80],[84,60],[98,40],[Infinity,20]]
 };
 var REGEN_WEEK=15*8*7;                 /* +15 every 3 h */
 /* "960k", "4.2m", "1.1b" or "4,200,000" -> Kina; null when it is not a number */
@@ -375,6 +377,8 @@ function kinaFor(runs,used){
   list.forEach(function(k){ var m=a[ia]>=b[ib]?a[ia++]:b[ib++]; o.flat+=k; o.kina+=k*m; if(m===1) o.full++; });
   return o;
 }
+/* Kina per run is what a doubled (80-energy) claim pays at full Kina. A single 40-energy claim pays half and still counts as one run. */
+function runKina(kpr,doubled){ return (kpr||0)*(doubled?1:0.5); }
 /* Energy one character gets in a week: regen, 40 per morph and (with membership) per stone it is allowed, and the pass */
 function weekEnergy(c,member,pass){ return REGEN_WEEK+40*(c.morphMax||0)+(member?40*(c.stoneMax||0):0)+(pass||0); }
 /* The daily reset is 07:00 UTC, the weekly is Wednesday's, and the Abyss Corridor clears on Thursday's and Saturday's. */
@@ -511,12 +515,16 @@ function render(){
 }
 
 function runTile(n,sv,kind,label){
-  var runs=sv.runs[kind]||0, t=tierOf(kind,runs), full=TIERS[kind][0][0];
+  var runs=sv.runs[kind]||0, t=tierOf(kind,runs), full=TIERS[kind][0][0], ek='srv:'+n+':run:'+kind;
+  var count=editKeys[ek]?
+    '<form class="efrm" style="width:100%" data-srv="'+esc(n)+'" data-eform="runs" data-key="'+kind+'"><label>Play count<input type="number" name="v" min="0" max="999" step="1" value="'+runs+'" aria-label="'+label+' this week"></label>'+
+      '<div class="ebtns"><button type="submit" class="btn primary">Save</button><button type="button" class="btn" data-ecancel="1">Cancel</button></div></form>':
+    '<b class="editable num" data-editkey="'+ek+'" title="Tap to type the play count the game shows">'+runs+'</b>';
   var hint=t.pct===100?('<span class="good">'+(full-runs)+' full-Kina runs left</span> this week'):
            (t.next!=null?('Kina cut to '+t.pct+'% · next cut after '+t.cap+' runs'):('Kina at the '+t.pct+'% floor'));
   var pct=Math.min(100,Math.round(runs/full*100));
   return '<div class="tile '+kind+'"><div class="lbl"><span>'+label+'</span><span class="pct">server total</span></div>'+
-    '<div class="bignum"><b>'+runs+'</b><span>/ '+full+' full Kina</span><span class="tier p'+t.pct+'">'+t.pct+'% Kina</span></div>'+
+    '<div class="bignum">'+count+'<span>/ '+full+' full Kina</span><span class="tier p'+t.pct+'">'+t.pct+'% Kina</span></div>'+
     '<div class="meter"><i class="'+kind+(runs>=full?' full':'')+'" style="width:'+pct+'%"></i></div>'+
     '<div class="hint">'+hint+'</div>'+
     '<div class="pm"><button type="button" class="btn" data-srv="'+esc(n)+'" data-run="'+kind+'" data-d="-1" title="Remove a run">−1</button>'+
@@ -579,13 +587,13 @@ function runByTile(n,sv,chars){
 function kinaTile(n,sv,chars){
   var ctx='data-srv="'+esc(n)+'"', pass=sv.pass||0, hand=[], week=[], anyK=false, unset=0;
   var rows=chars.map(function(c){
-    var cost=cubeCost(c), od=odyleNow(c,sv), k=c.kpr||0;
+    var cost=cubeCost(c), od=odyleNow(c,sv), k=runKina(c.kpr,c.x2);
     var hr=od==null?null:Math.floor((od+(c.bonus||0))/cost), wr=Math.floor(weekEnergy(c,sv.membership,pass)/cost);
     if(k) anyK=true; else unset++;
     if(hr) hand.push({n:hr,k:k});
     week.push({n:wr,k:k});
     function kc(r){ return k&&r!=null?'<td class="k">'+fmtKina(r*k)+'</td>':'<td class="na">&mdash;</td>'; }
-    return '<tr><td>'+esc(c.name)+'</td><td'+(k?'':' class="na"')+'>'+(k?fmtKina(k):'not set')+'</td>'+
+    return '<tr><td>'+esc(c.name)+'</td><td'+(k?'':' class="na"')+'>'+(k?fmtKina(k)+(c.x2?'':' (half claim)'):'not set')+'</td>'+
       '<td'+(hr==null?' class="na"':'')+'>'+(hr==null?'&mdash;':hr)+'</td>'+kc(hr)+'<td>'+wr+'</td>'+kc(wr)+'</tr>';
   }).join("");
   var inH=kinaFor(hand,sv.runs), perW=kinaFor(week,null);
@@ -667,7 +675,7 @@ function charCard(c,sv){
       '<span class="bonus num editable" '+ctx+' data-editkey="'+ekO+'" title="Bonus energy from items. Tap to correct">(+'+bonus+')</span><span class="num">/ '+cap+'</span>'+
       '<button type="button" class="btn ghost small pen" '+ctx+' data-editkey="'+ekO+'" title="Type the numbers you see in game">&#9998;</button></div>'+
       '<div class="meter"><i class="'+(atCap?'full':'')+'" style="width:'+Math.round(od/cap*100)+'%"></i></div>'+
-      '<div class="hint">'+state+(state?' · ':'')+'<span class="num">'+Math.floor(total/cost)+'</span> cubes in hand'+(c.kpr?' · <span class="num">'+fmtKina(Math.floor(total/cost)*c.kpr)+'</span> Kina':'')+'</div>';
+      '<div class="hint">'+state+(state?' · ':'')+'<span class="num">'+Math.floor(total/cost)+'</span> cubes in hand'+(c.kpr?' · <span class="num">'+fmtKina(Math.floor(total/cost)*runKina(c.kpr,c.x2))+'</span> Kina':'')+'</div>';
   }
   var canRun=od==null||total>=cost;
   var runs='<div class="runs">'+
@@ -694,7 +702,7 @@ function charCard(c,sv){
   return '<article class="card'+(c.role==="main"?' main':'')+'">'+
     '<div class="chead"><span class="role'+(c.role==="main"?' main':'')+'">'+c.role+'</span><h3>'+esc(c.name)+'</h3>'+
       '<button type="button" class="btn small ghost edit" '+ctx+' data-edit="1" aria-label="Edit character">✎ Edit</button>'+
-      '<span class="sub">'+esc(c.cls)+gs+(c.kpr?' · '+fmtKina(c.kpr)+' Kina a run':'')+'</span></div>'+
+      '<span class="sub">'+esc(c.cls)+gs+(c.kpr?' · '+fmtKina(c.kpr)+' Kina per doubled run':'')+'</span></div>'+
     '<div class="block odyle"><div class="lbl"><span>Odyle Energy</span><span class="r num">+15 / 3 h</span></div>'+odHTML+runs+undo+'</div>'+
     '<div class="block nm"><div class="lbl"><span>Nightmare</span><span class="r">2 a day, banks '+ncap+'</span></div>'+nmHTML+'</div>'+
     listHTML('Daily',CHAR_DAILY,c.daily,ctx+' data-scope="daily"',{member:sv.membership,chr:c})+
@@ -754,6 +762,9 @@ root.addEventListener("submit",function(e){
     var sv=srv(f.getAttribute("data-srv")), key=f.getAttribute("data-key"), cap2=key==="shugo"?(sv.membership?21:12):7;
     var v3=num(f,"v",cap2); if(v3==null){ f.elements.v.focus(); return; }
     sv.track[key]={val:v3,at:Date.now()};
+  }else if(kind==="runs"){
+    var svr=srv(f.getAttribute("data-srv")), v4=num(f,"v",999); if(v4==null){ f.elements.v.focus(); return; }
+    svr.runs[f.getAttribute("data-key")]=v4;
   }
   editKeys={}; save(); render();
 });
@@ -793,12 +804,14 @@ function logRun(c,kind){
     last.regen=fromRegen; last.bonus=fromBonus;
   }
   sv.runs[kind]=(sv.runs[kind]||0)+1;
+  if(kind==="trans"&&(c.weekly.transw||0)<10){ c.weekly.transw=(c.weekly.transw||0)+1; last.tw=1; }
   c.last=last; save(); render();
 }
 function undoRun(c){
   if(!c||!c.last) return;
   var sv=srv(c.server), l=c.last;
   sv.runs[l.kind]=Math.max(0,(sv.runs[l.kind]||0)-1);
+  if(l.tw) c.weekly.transw=Math.max(0,(c.weekly.transw||0)-1);
   if(c.od&&l.regen) c.od=bumpInterval(c.od,odCap(sv),3*H,15,l.regen);
   c.bonus=Math.min(BONUS_CAP,(c.bonus||0)+(l.bonus||0));
   c.last=null; save(); render(); toast("Run removed");

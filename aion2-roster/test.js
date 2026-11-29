@@ -6,7 +6,7 @@ const path = require('path');
 const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
 const m = html.match(/\/\* KINA-MATH:BEGIN[\s\S]*?\/\* KINA-MATH:END \*\//);
 if (!m) { console.error('index.html: no KINA-MATH block'); process.exit(1); }
-const K = new Function('var H=3600e3, D=24*H;\n' + m[0] + '\nreturn {TIERS:TIERS,REGEN_WEEK:REGEN_WEEK,parseKina:parseKina,fmtKina:fmtKina,slotMults:slotMults,kinaFor:kinaFor,weekEnergy:weekEnergy,lastDaily:lastDaily,lastWeekly:lastWeekly,lastCycle:lastCycle,gridTick:gridTick,nmOverflow:nmOverflow};')();
+const K = new Function('var H=3600e3, D=24*H;\n' + m[0] + '\nreturn {TIERS:TIERS,REGEN_WEEK:REGEN_WEEK,parseKina:parseKina,fmtKina:fmtKina,slotMults:slotMults,kinaFor:kinaFor,weekEnergy:weekEnergy,runKina:runKina,lastDaily:lastDaily,lastWeekly:lastWeekly,lastCycle:lastCycle,gridTick:gridTick,nmOverflow:nmOverflow};')();
 
 let fails = 0;
 function eq(label, got, want) {
@@ -26,11 +26,14 @@ eq('show', [960000, 54400000, 93600000, 1243100000, 800000000, 4500, 950].map(K.
 eq('show then parse comes back', K.parseKina(K.fmtKina(800000000)), 800000000);
 
 // ---------- 2. the weekly Kina tiers ----------
-const c84 = K.slotMults('conq', 0, 84);
-eq('conquest: 83 runs at full Kina, the 84th at 80%', [c84.filter((x) => x === 1).length, c84[83]], [83, 0.8]);
-eq('transcendence run 56 pays 80%', K.slotMults('trans', 55, 1), [0.8]);
-eq('conquest runs 104 to 106', K.slotMults('conq', 103, 3), [0.8, 0.6, 0.6]);
-eq('conquest floor is 20%', K.slotMults('conq', 146, 2), [0.2, 0.2]);
+const c85 = K.slotMults('conq', 0, 85);
+eq('conquest: 84 runs at full Kina, the 85th at 80%', [c85.filter((x) => x === 1).length, c85[84]], [84, 0.8]);
+eq('transcendence: run 56 is full, run 57 pays 80%', K.slotMults('trans', 55, 2), [1, 0.8]);
+eq('conquest runs 105 to 107', K.slotMults('conq', 104, 3), [0.8, 0.6, 0.6]);
+eq('conquest 80%, 60% and 40% last 21 runs each', [0.8, 0.6, 0.4].map((p) => K.slotMults('conq', 84, 70).filter((x) => x === p).length), [21, 21, 21]);
+eq('transcendence 80%, 60% and 40% last 14 runs each', [0.8, 0.6, 0.4].map((p) => K.slotMults('trans', 56, 50).filter((x) => x === p).length), [14, 14, 14]);
+eq('conquest floor is 20%', K.slotMults('conq', 147, 2), [0.2, 0.2]);
+eq('a 40-energy claim pays half the Kina per run', [K.runKina(960000, true), K.runKina(960000, false), K.runKina(0, true)], [960000, 480000, 0]);
 
 // ---------- 3. energy a character gets in a week ----------
 eq('regen is 840 a week', K.REGEN_WEEK, 840);
@@ -40,16 +43,19 @@ eq('alt with no stones', K.weekEnergy({ morphMax: 4, stoneMax: 0 }, true, 120), 
 eq('no membership: stones do not count', K.weekEnergy({ morphMax: 4, stoneMax: 20 }, false, 0), 1000);
 
 // ---------- 4. runs into Kina ----------
-// a main and three alts at 960k, two alts at 600k: 108 runs a week, all inside the 138 full-Kina runs
+// a main and three alts at 960k, two alts at 600k: 108 runs a week, all inside the 140 full-Kina runs
 const week = K.kinaFor([{ n: 32, k: 960000 }, { n: 16, k: 960000 }, { n: 16, k: 960000 }, { n: 16, k: 960000 }, { n: 14, k: 600000 }, { n: 14, k: 600000 }], null);
 eq('a 108-run week pays 93.6m, nothing cut', [week.runs, week.kina, week.flat, week.full], [108, 93600000, 93600000, 108]);
 const three = K.kinaFor([{ n: 28, k: 600000 }, { n: 17, k: 800000 }, { n: 25, k: 960000 }], { conq: 0, trans: 0 });
 eq('28 + 17 + 25 runs in hand pay 54.4m', [three.runs, three.kina], [70, 54400000]);
 const over = K.kinaFor([{ n: 150, k: 1000000 }], null);
-eq('150 runs in a fresh week: 138 full, 12 at 80%', [over.full, over.kina, over.flat], [138, 147600000, 150000000]);
-const mixed = K.kinaFor([{ n: 10, k: 500000 }, { n: 138, k: 1000000 }], null);
-eq('the best-paying runs take the full-Kina slots', [mixed.full, mixed.kina], [138, 142000000]);
-eq('one run after both pools are spent pays 80%', K.kinaFor([{ n: 1, k: 1000000 }], { conq: 83, trans: 55 }).kina, 800000);
+eq('150 runs in a fresh week: 140 full, 10 at 80%', [over.full, over.kina, over.flat], [140, 148000000, 150000000]);
+const mixed = K.kinaFor([{ n: 10, k: 500000 }, { n: 140, k: 1000000 }], null);
+eq('the best-paying runs take the full-Kina slots', [mixed.full, mixed.kina], [140, 144000000]);
+eq('one run after both pools are spent pays 80%', K.kinaFor([{ n: 1, k: 1000000 }], { conq: 84, trans: 56 }).kina, 800000);
+// 48 Conquest and 41 Transcendence already played: 36 + 15 = 51 full-Kina runs left
+const played = K.kinaFor([{ n: 60, k: 1000000 }], { conq: 48, trans: 41 });
+eq('at 48 and 41 played, 51 of the next 60 runs pay full Kina', [played.full, played.kina], [51, 58200000]);
 eq('a character with no Kina per run counts as 0', K.kinaFor([{ n: 5, k: 0 }, { n: 2, k: 960000 }], null).kina, 1920000);
 eq('no runs', K.kinaFor([], null), { runs: 0, flat: 0, kina: 0, full: 0 });
 
