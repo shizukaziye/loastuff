@@ -223,7 +223,7 @@ textarea{width:100%;min-height:140px;background:var(--panel2);color:var(--text);
 <details class="method">
   <summary>How the run list works and where the limits come from</summary>
   <p><b>The run list.</b> A row is something still to run, with how many are left and when it has to be done by. Tap the row once per run. A finished row turns into a small green tag under the card; tap the tag to reopen it. The curved arrow gives one back, All finishes a long count in one tap, and the pencil lets you type the number the game shows. Runs come first in each card; crafting and buying energy come after.</p>
-  <p><b>Transcendence and Conquest.</b> Every character owes 10 Transcendence runs a week, for the gold gear at 3, 6 and 10. The Conquest row is the number worth running this week: the full-Kina Conquest runs left on the server go to the characters with the highest Kina per run first, after each has kept enough energy for the Transcendence it still owes. Energy past that is held for next week, when the tier is back at 100%. Settings picks whether a Conquest or a Transcendence claim is 80 or 40 energy; a 40-energy claim pays half the Kina and still counts as one run.</p>
+  <p><b>Transcendence and Conquest.</b> Every character owes 10 Transcendence runs a week, for the gold gear at 3, 6 and 10. The Conquest row is the number worth running this week: the full-Kina Conquest runs left on the server go to the characters with the highest Kina per run first, after each has kept enough energy for the Transcendence it still owes. Energy past that is held for next week, when the tier is back at 100%. To choose the number yourself, tap the pencil on a Conquest row or Set Conquest target under a card: that character then counts down from your number until the weekly reset, and the others share what is left of the full-Kina runs. Settings picks whether a Conquest or a Transcendence claim is 80 or 40 energy; a 40-energy claim pays half the Kina and still counts as one run.</p>
   <table>
     <tr><th>Item</th><th>Limit</th><th>Scope</th></tr>
     <tr><td>Odyle Energy</td><td>+15 per 3 h, cap 560 (840 with membership); regen past the cap is lost. The blue bonus number from items (Substance Morph, Wind Breeze stones, pass rewards) is a second pool up to 2,000 that does not regenerate; the game shows it as 120 (+675) / 840</td><td>character</td></tr>
@@ -394,13 +394,15 @@ function kinaKind(runs,kind,used){
   return o;
 }
 /* The Conquest runs worth doing this week. chars: [{id, k: Kina per run, e: energy in hand, t: Transcendence runs still owed,
-   u: ms until the energy bar fills}]. Each keeps t*tc energy for Transcendence and can spend the rest on Conquest (can).
-   The fullLeft full-Kina Conquest runs go to the best-paying characters first; on a tie, to the bar that fills soonest. */
+   u: ms until the energy bar fills, fix: the runs the player chose for it, if any}]. Each keeps t*tc energy for Transcendence
+   and can spend the rest on Conquest (can). A character with a target gets exactly that (fixed). What is then left of the
+   fullLeft full-Kina Conquest runs goes to the others, best-paying first; on a tie, to the bar that fills soonest. */
 function planConquest(chars,fullLeft,cc,tc){
-  var order=chars.map(function(c,i){ return {i:i,id:c.id,k:c.k||0,u:c.u==null?Infinity:c.u,can:Math.max(0,Math.floor(((c.e||0)-(c.t||0)*tc)/cc))}; });
+  var order=chars.map(function(c,i){ return {i:i,id:c.id,k:c.k||0,u:c.u==null?Infinity:c.u,fix:c.fix==null?null:Math.max(0,c.fix),can:Math.max(0,Math.floor(((c.e||0)-(c.t||0)*tc)/cc))}; });
   order.sort(function(a,b){ return b.k-a.k||a.u-b.u||a.i-b.i; });
   var left=Math.max(0,fullLeft||0), out={};
-  order.forEach(function(o){ var n=Math.min(o.can,left); out[o.id]={full:n,can:o.can}; left-=n; });
+  order.forEach(function(o){ if(o.fix!=null){ out[o.id]={full:o.fix,can:o.can,fixed:true}; left=Math.max(0,left-o.fix); } });
+  order.forEach(function(o){ if(o.fix==null){ var n=Math.min(o.can,left); out[o.id]={full:n,can:o.can}; left-=n; } });
   return out;
 }
 /* Energy one character gets in a week: regen, 40 per morph and (with membership) per stone it is allowed, and the pass */
@@ -538,7 +540,7 @@ function serverPlan(sv,chars){
   var cap=odCap(sv);
   return planConquest(chars.map(function(c){
     var e=energyOf(c,sv);
-    return {id:c.id,k:c.kpr||0,e:e==null?0:e,t:transLeft(c),u:c.od?fillIn(c.od,cap,3*H,15):null};
+    return {id:c.id,k:c.kpr||0,e:e==null?0:e,t:transLeft(c),u:c.od?fillIn(c.od,cap,3*H,15):null,fix:c.weekly.cqLeft!=null?c.weekly.cqLeft:null};
   }),fullLeft(sv,"conq"),costOf("conq"),costOf("trans"));
 }
 
@@ -613,7 +615,7 @@ function weekChips(sv,chars,plan){
     if(n!=null){ nm+=n; var nt=lastDaily(now)+nmOverflow(n,nmCap(c)).resets*D; if(nt-now<36*H) alerts.push(esc(c.name)+': Nightmare overflows '+fmtDue(nt)); }
   });
   function chip(cls,n,label){ return n>0?'<span class="chip '+cls+'"><b>'+n+'</b>'+label+'</span>':''; }
-  var chips=chip('trans',t,'Transcendence')+chip('conq',cq,'Conquest at full Kina')+chip('',asc,'Ascension Trial')+chip('',sub,'Subjugation')+chip('',cor,'Abyss Corridor')+chip('nm',nm,'Nightmare charges');
+  var chips=chip('trans',t,'Transcendence')+chip('conq',cq,'Conquest')+chip('',asc,'Ascension Trial')+chip('',sub,'Subjugation')+chip('',cor,'Abyss Corridor')+chip('nm',nm,'Nightmare charges');
   return '<div class="week"><span class="lead">Left to run</span>'+(chips||'<span class="chip clear">&#10003; All caught up</span>')+
     alerts.map(function(a){ return '<span class="chip alert">'+a+'</span>'; }).join("")+'</div>';
 }
@@ -624,7 +626,7 @@ function runMeter(n,sv,kind,label){
   var hint=left>0?('<span class="good">'+left+' full-Kina run'+(left===1?'':'s')+' left</span> this week'):
            (t.next!=null?('<span class="bad">Kina is cut to '+t.pct+'%</span> · next cut after '+t.cap+' runs'):('<span class="bad">Kina is at the '+t.pct+'% floor</span>'));
   var count=editKeys[ek]?
-    '<form class="efrm" style="width:100%" '+ctx+' data-eform="runs" data-key="'+kind+'"><label>Play count<input type="number" name="v" min="0" max="999" step="1" value="'+runs+'" aria-label="'+label+' runs this week"></label>'+
+    '<form class="efrm" style="width:100%" '+ctx+' data-eform="runs" data-key="'+kind+'" data-ek="'+esc(ek)+'"><label>Play count<input type="number" name="v" min="0" max="999" step="1" value="'+runs+'" aria-label="'+label+' runs this week"></label>'+
       '<div class="ebtns"><button type="submit" class="btn primary">Save</button><button type="button" class="btn" data-ecancel="1">Cancel</button></div></form>':
     '<b class="editable num" data-editkey="'+ek+'" title="Tap to type the play count the game shows">'+runs+'</b><span class="of num">/ '+full+' at full Kina</span>'+
     '<span class="pm"><button type="button" class="btn" '+ctx+' data-run="'+kind+'" data-d="-1" title="Remove a run">&minus;1</button>'+
@@ -643,7 +645,7 @@ function charCard(c,sv,pl){
   /* energy */
   var eHTML;
   if(od==null||editKeys[ekO]){
-    eHTML='<form class="efrm energy" '+ctx+' data-eform="od"><span class="ftitle">Odyle Energy</span>'+
+    eHTML='<form class="efrm energy" '+ctx+' data-eform="od" data-ek="'+esc(ekO)+'"><span class="ftitle">Odyle Energy</span>'+
       '<label>Energy<input type="number" name="od" min="0" max="'+cap+'" step="1" value="'+(od==null?'':od)+'" placeholder="0" aria-label="Odyle Energy"></label>'+
       '<label class="blue">(+ Bonus)<input type="number" name="bonus" min="0" max="'+BONUS_CAP+'" step="1" value="'+bonus+'" aria-label="Bonus energy"></label>'+
       '<span class="cap">/ '+cap+'</span>'+
@@ -667,13 +669,24 @@ function charCard(c,sv,pl){
   }else done.push({txt:'Transcendence '+tw+' / '+TRANS_GOAL});
 
   /* Conquest: this character's share of the full-Kina runs left on the server */
-  var cq=pl?pl.full:0, can=pl?pl.can:0, fl=fullLeft(sv,"conq"), hold='';
-  if(cq>0) tasks.push({grp:0,ord:1,due:wk,html:taskRow({cls:'conq',n:cq,name:'Conquest',due:wk,
-      note:'&minus;'+cc+' energy · full Kina'+(c.kpr?' · '+fmtKina(claimKina(c.kpr,cc))+' each':'')+' · '+dueNote(wk),
-      attrs:ctx+' data-log="conq"',go:'Ran 1'})});
+  var cq=pl?pl.full:0, can=pl?pl.can:0, fl=fullLeft(sv,"conq"), hold='', ekC=c.id+':cq', fixed=c.weekly.cqLeft!=null, cqForm='';
+  var pctNow=tierOf("conq",(sv.runs.conq||0)+1).pct;
+  if(editKeys[ekC]){
+    cqForm='<form class="efrm energy" '+ctx+' data-eform="cq" data-ek="'+esc(ekC)+'"><span class="ftitle">Conquest target this week</span>'+
+      '<label>Runs left<input type="number" name="v" min="0" max="999" step="1" value="'+cq+'" aria-label="Conquest runs left this week"></label>'+
+      '<div class="ebtns"><button type="submit" class="btn primary">Save</button>'+(fixed?'<button type="button" class="btn" '+ctx+' data-cqauto="1">Automatic</button>':'')+'<button type="button" class="btn" data-ecancel="1">Cancel</button></div>'+
+      '<div class="hint">How many Conquest runs you still want on this character before the weekly reset. The row counts down as you run them, and the other characters share what is left of the full-Kina runs.'+(fixed?' Automatic hands the choice back to the planner.':'')+'</div></form>';
+  }
+  if(cq>0){
+    var okC=total==null||total>=cc;
+    tasks.push({grp:0,ord:1,due:wk,html:taskRow({cls:'conq',n:cq,name:'Conquest',due:wk,
+      note:(okC?'&minus;'+cc+' energy':'<span class="bad">needs '+cc+' energy</span>')+' · '+(fixed?'your target':'full Kina')+(pctNow<100?' · <span class="bad">Kina at '+pctNow+'%</span>':'')+
+        (c.kpr?' · '+fmtKina(claimKina(c.kpr,cc)*pctNow/100)+' each':'')+' · '+dueNote(wk),
+      attrs:ctx+' data-log="conq"',disabled:!okC,go:'Ran 1',back:ctx+' data-editkey="'+ekC+'"',backIcon:'&#9998;',backTitle:'Set how many Conquest runs you want here this week'})});
+  }else if(fixed) done.push({txt:'Conquest target done',attrs:ctx+' data-editkey="'+ekC+'"',title:'Tap to change the target'});
   if(total!=null&&can>cq){
     hold='<div class="hold">'+(cq>0?'After that, hold':'Hold')+' <b class="num">'+(can-cq)+'</b> Conquest run'+(can-cq===1?'':'s')+' for next week: '+
-      (fl>0?'the full-Kina runs left go to better-paying characters.':'Conquest pays '+tierOf("conq",(sv.runs.conq||0)+1).pct+'% Kina until the reset.')+'</div>';
+      (fixed?'that is past your target.':fl>0?'the full-Kina runs left go to other characters.':'Conquest pays '+pctNow+'% Kina until the reset.')+'</div>';
   }
 
   /* weekly, daily and Thursday / Saturday rows */
@@ -682,7 +695,7 @@ function charCard(c,sv,pl){
   /* Nightmare */
   var nm=nmNow(c), ncap=nmCap(c), nmForm='';
   if(nm==null||editKeys[ekN]){
-    nmForm='<form class="efrm energy" '+ctx+' data-eform="nm"><span class="ftitle">Nightmare</span>'+
+    nmForm='<form class="efrm energy" '+ctx+' data-eform="nm" data-ek="'+esc(ekN)+'"><span class="ftitle">Nightmare</span>'+
       '<label>Charges<input type="number" name="v" min="0" max="'+ncap+'" step="1" value="'+(nm==null?'':nm)+'" placeholder="0" aria-label="Nightmare charges"></label><span class="cap">/ '+ncap+'</span>'+
       '<div class="ebtns"><button type="submit" class="btn primary">Save</button>'+(nm==null?'':'<button type="button" class="btn" data-ecancel="1">Cancel</button>')+'</div>'+
       '<div class="hint">Type the charges you see in game. +2 at every daily reset.</div></form>';
@@ -700,10 +713,10 @@ function charCard(c,sv,pl){
     '<div class="chead"><span class="role'+(c.role==="main"?' main':'')+'">'+c.role+'</span><h3>'+esc(c.name)+'</h3>'+
       '<button type="button" class="btn small ghost edit" '+ctx+' data-edit="1" aria-label="Edit character">&#9998; Edit</button>'+
       '<span class="sub">'+esc(c.cls)+gs+(c.kpr?' · '+fmtKina(c.kpr)+' Kina a run':' · Kina per run not set')+(total!=null?' · '+fmtN(total)+' energy':'')+'</span></div>'+
-    eHTML+nmForm+
+    eHTML+nmForm+cqForm+
     '<div class="tasks">'+(tasks.length?tasks.map(function(t){ return t.html; }).join(""):'<div class="alldone">&#10003; Nothing left to run here</div>')+'</div>'+
     hold+undo+
-    '<div class="extra">Log another run: <button type="button" class="link" '+ctx+' data-log="conq">Conquest</button> · <button type="button" class="link" '+ctx+' data-log="trans">Transcendence</button></div>'+
+    '<div class="extra">Log another run: <button type="button" class="link" '+ctx+' data-log="conq">Conquest</button> · <button type="button" class="link" '+ctx+' data-log="trans">Transcendence</button> · <button type="button" class="link" '+ctx+' data-editkey="'+ekC+'">Set Conquest target</button></div>'+
     doneChips(done)+
   '</article>';
 }
@@ -715,7 +728,7 @@ function serverCard(n,sv){
   KEYS.forEach(function(k){
     var cap=k.cap(sv), cur=projectDaily(sv.track[k.id],cap,k.rate), ek='srv:'+n+':'+k.id;
     if(cur==null||editKeys[ek]){
-      forms+='<form class="efrm energy" '+ctx+' data-eform="key" data-key="'+k.id+'"><span class="ftitle">'+k.name+' · +'+k.rate+' a day</span>'+
+      forms+='<form class="efrm energy" '+ctx+' data-eform="key" data-key="'+k.id+'" data-ek="'+esc(ek)+'"><span class="ftitle">'+k.name+' · +'+k.rate+' a day</span>'+
         '<label>Keys<input type="number" name="v" min="0" max="'+cap+'" step="1" value="'+(cur==null?'':cur)+'" placeholder="0" aria-label="'+k.name+'"></label><span class="cap">/ '+cap+'</span>'+
         '<div class="ebtns"><button type="submit" class="btn primary">Save</button>'+(cur==null?'':'<button type="button" class="btn" data-ecancel="1">Cancel</button>')+'</div></form>';
     }else if(cur>0){
@@ -850,6 +863,10 @@ root.addEventListener("submit",function(e){
     var sv=srv(f.getAttribute("data-srv")), key=f.getAttribute("data-key"), cap2=key==="shugo"?(sv.membership?21:12):7;
     var v3=num(f,"v",cap2); if(v3==null){ f.elements.v.focus(); return; }
     sv.track[key]={val:v3,at:Date.now()};
+  }else if(kind==="cq"){
+    var c3=charById(f.getAttribute("data-chr")); if(!c3) return;
+    var v5=num(f,"v",999); if(v5==null){ f.elements.v.focus(); return; }
+    c3.weekly.cqLeft=v5;
   }else if(kind==="runs"){
     var svr=srv(f.getAttribute("data-srv")), v4=num(f,"v",999); if(v4==null){ f.elements.v.focus(); return; }
     svr.runs[f.getAttribute("data-key")]=v4;
@@ -858,10 +875,17 @@ root.addEventListener("submit",function(e){
 });
 root.addEventListener("click",function(e){
   var ed=e.target.closest("[data-editkey]");
-  if(ed){ editKeys[ed.getAttribute("data-editkey")]=true; render(); var inp=root.querySelector('form.efrm input'); if(inp){ inp.focus(); inp.select(); } return; }
+  if(ed){
+    var ekey=ed.getAttribute("data-editkey"), inp=null;
+    editKeys={}; editKeys[ekey]=true; render();
+    [].forEach.call(root.querySelectorAll("form[data-ek]"),function(f){ if(!inp&&f.getAttribute("data-ek")===ekey) inp=f.querySelector("input"); });
+    if(inp){ inp.focus(); inp.select(); }
+    return;
+  }
   var btn=e.target.closest("button");
   if(!btn) return;
   if(btn.hasAttribute("data-ecancel")){ editKeys={}; render(); return; }
+  if(btn.hasAttribute("data-cqauto")){ var ca=charById(btn.getAttribute("data-chr")); if(ca) delete ca.weekly.cqLeft; editKeys={}; save(); render(); return; }
   if(btn.hasAttribute("data-efull")){ var fo=btn.closest("form"); fo.elements.od.value=btn.getAttribute("data-efull"); fo.elements.od.focus(); return; }
   if(btn.hasAttribute("data-ezero")){ var fz=btn.closest("form"); fz.elements.od.value=0; fz.elements.bonus.value=0; fz.elements.od.focus(); return; }
   if(btn.hasAttribute("data-log")){ logRun(charById(btn.getAttribute("data-chr")),btn.getAttribute("data-log")); return; }
@@ -892,6 +916,7 @@ function logRun(c,kind){
   }
   sv.runs[kind]=(sv.runs[kind]||0)+1;
   if(kind==="trans"&&(c.weekly.transw||0)<TRANS_GOAL){ c.weekly.transw=(c.weekly.transw||0)+1; last.tw=1; }
+  if(kind==="conq"&&c.weekly.cqLeft>0){ c.weekly.cqLeft--; last.cq=1; }
   c.last=last; save(); render();
 }
 function undoRun(c){
@@ -899,6 +924,7 @@ function undoRun(c){
   var sv=srv(c.server), l=c.last;
   sv.runs[l.kind]=Math.max(0,(sv.runs[l.kind]||0)-1);
   if(l.tw) c.weekly.transw=Math.max(0,(c.weekly.transw||0)-1);
+  if(l.cq&&c.weekly.cqLeft!=null) c.weekly.cqLeft++;
   if(c.od&&l.regen) c.od=bumpInterval(c.od,odCap(sv),3*H,15,l.regen);
   c.bonus=Math.min(BONUS_CAP,(c.bonus||0)+(l.bonus||0));
   c.last=null; save(); render(); toast("Run removed");

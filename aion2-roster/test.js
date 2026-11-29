@@ -72,6 +72,15 @@ eq('the planned runs never exceed the full-Kina runs left', Object.values(p).red
 const p2 = K.planConquest(roster, 100, 80, 40);
 eq('with 100 left, 960k first, then 800k, then 600k', ['ranger2', 'cleric', 'main', 'chanter', 'templar', 'chanter2'].map((id) => p2[id].full), [25, 13, 24, 16, 13, 9]);
 eq('nothing is planned once the full-Kina runs are gone', Object.values(K.planConquest(roster, 0, 80, 40)).map((x) => x.full), [0, 0, 0, 0, 0, 0]);
+// the player sets targets on four characters: they get exactly those, and the rest share what is left
+const fixed = roster.map((c) => Object.assign({}, c, { fix: { ranger2: 14, chanter: 10, cleric: 8, main: 4 }[c.id] }));
+const pf = K.planConquest(fixed, 36, 80, 40);
+eq('chosen targets are used as typed', ['ranger2', 'chanter', 'cleric', 'main'].map((id) => [pf[id].full, pf[id].fixed]), [[14, true], [10, true], [8, true], [4, true]]);
+eq('targets that use every full-Kina run leave the others none', [pf.templar.full, pf.chanter2.full], [0, 0]);
+const pf2 = K.planConquest(roster.map((c) => Object.assign({}, c, { fix: c.id === 'ranger2' ? 5 : undefined })), 36, 80, 40);
+eq('one small target: the other 31 runs are shared out', ['ranger2', 'cleric', 'main', 'chanter'].map((id) => pf2[id].full), [5, 13, 18, 0]);
+eq('a target of 0 keeps a character out', K.planConquest([{ id: 'a', k: 9, e: 800, t: 0, fix: 0 }, { id: 'b', k: 1, e: 800, t: 0 }], 84, 80, 40), { a: { full: 0, can: 10, fixed: true }, b: { full: 10, can: 10 } });
+eq('a target may go past the full-Kina runs left', K.planConquest([{ id: 'a', k: 1, e: 8000, t: 0, fix: 50 }, { id: 'b', k: 9, e: 800, t: 0 }], 36, 80, 40), { a: { full: 50, can: 100, fixed: true }, b: { full: 0, can: 10 } });
 eq('energy owed to Transcendence is kept back', K.planConquest([{ id: 'a', k: 1, e: 400, t: 10 }], 84, 80, 40).a, { full: 0, can: 0 });
 eq('an 80-energy Transcendence keeps back twice as much', K.planConquest([{ id: 'a', k: 1, e: 1000, t: 5 }], 84, 80, 80).a, { full: 7, can: 7 });
 
