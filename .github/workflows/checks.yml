@@ -80,6 +80,11 @@ jobs:
         working-directory: aion2-genus
         run: node test.js
 
+      - name: Aion 2 roster checklist, Kina maths (test.js)
+        if: ${{ !cancelled() }}
+        working-directory: aion2-roster
+        run: node test.js
+
       - name: Shared market maths (tools/marketlib.py self-test)
         if: ${{ !cancelled() }}
         run: python tools/marketlib.py

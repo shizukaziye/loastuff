@@ -39,7 +39,7 @@ Tools (each folder is served at `/<folder>/`):
 - `loa-hell-key-calc/` — Hell Key Calculator
 - `loa-on-2026-summer/` — LOA ON 2026 Summer recap
 - `loa-part-2-rework/` — Part 2 Rework recap: the Nov 20, 2026 Korean On-Air stream in English (one static page, no script)
-- `aion2-roster/` — Aion 2 Roster Checklist (main + alts, per-character vs per-server limits, refill trackers, auto resets)
+- `aion2-roster/` — Aion 2 Roster Checklist (main + alts, per-character vs per-server limits, refill trackers, auto resets, energy into runs and Kina per server)
 - `aion2-ranger-guide/` — Ranger Point Guide, a mirror of tgustafsson's ranger.tgustafsson.se (offline Oct 2026) restored from the Internet Archive, credited
 - `aion2-damage-math/` — Aion 2 Damage Math (the damage formula, every stat priced for one character, upgrades in Kinah per 1% damage); see its [README](aion2-damage-math/README.md)
 - `aion2-genus/` — Aion 2 Genus Boards (the most Genus Insight damage for the fewest Soul Crystals: what to lock, when, and when to stop); loads Damage Math's model and stylesheet; see its [README](aion2-genus/README.md)
@@ -70,6 +70,7 @@ Each step can fail on its own without blocking the others. A bake that sees a de
 - `verify.py` in the crafting and hell key tools, and the `tools/marketlib.py` self-test
 - `aion2-damage-math`: `test.js` (the model against published Korean figures and against itself)
 - `aion2-genus`: `test.js` (the solver against Raid Relay's cost table, its own books, and boards played roll by roll)
+- `aion2-roster`: `test.js` (the Kina maths block inside `index.html`: weekly energy, the Kina tiers, runs into Kina)
 
 Not run in CI: the astrogem `npm run eval-gate` (its OCR corpus lives only on the desktop PC) and anything that needs a deployed Worker.
 

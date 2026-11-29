@@ -1,0 +1,57 @@
+/* node test.js — the roster page's Kina maths. The page is one self-contained file, so this pulls the block
+   between KINA-MATH:BEGIN and KINA-MATH:END out of index.html and runs it. */
+const fs = require('fs');
+const path = require('path');
+
+const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+const m = html.match(/\/\* KINA-MATH:BEGIN[\s\S]*?\/\* KINA-MATH:END \*\//);
+if (!m) { console.error('index.html: no KINA-MATH block'); process.exit(1); }
+const K = new Function(m[0] + '\nreturn {TIERS:TIERS,REGEN_WEEK:REGEN_WEEK,parseKina:parseKina,fmtKina:fmtKina,slotMults:slotMults,kinaFor:kinaFor,weekEnergy:weekEnergy};')();
+
+let fails = 0;
+function eq(label, got, want) {
+  const ok = JSON.stringify(got) === JSON.stringify(want);
+  if (!ok) fails++;
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${label.padEnd(62)} ${JSON.stringify(got)}${ok ? '' : '   want ' + JSON.stringify(want)}`);
+}
+
+// ---------- 1. typing and showing Kina ----------
+eq('parse 960k', K.parseKina('960k'), 960000);
+eq('parse 4.2m', K.parseKina('4.2m'), 4200000);
+eq('parse 1.1B', K.parseKina('1.1B'), 1100000000);
+eq('parse 4,200,000', K.parseKina('4,200,000'), 4200000);
+eq('parse 800 m (space)', K.parseKina('800 m'), 800000000);
+eq('parse junk', [K.parseKina('abc'), K.parseKina(''), K.parseKina('12x')], [null, null, null]);
+eq('show', [960000, 54400000, 93600000, 1243100000, 800000000, 4500, 950].map(K.fmtKina), ['960k', '54.4m', '93.6m', '1.24b', '800m', '4.5k', '950']);
+eq('show then parse comes back', K.parseKina(K.fmtKina(800000000)), 800000000);
+
+// ---------- 2. the weekly Kina tiers ----------
+const c84 = K.slotMults('conq', 0, 84);
+eq('conquest: 83 runs at full Kina, the 84th at 80%', [c84.filter((x) => x === 1).length, c84[83]], [83, 0.8]);
+eq('transcendence run 56 pays 80%', K.slotMults('trans', 55, 1), [0.8]);
+eq('conquest runs 104 to 106', K.slotMults('conq', 103, 3), [0.8, 0.6, 0.6]);
+eq('conquest floor is 20%', K.slotMults('conq', 146, 2), [0.2, 0.2]);
+
+// ---------- 3. energy a character gets in a week ----------
+eq('regen is 840 a week', K.REGEN_WEEK, 840);
+eq('main: 20 morphs, 20 stones, 120 pass', K.weekEnergy({ morphMax: 20, stoneMax: 20 }, true, 120), 2560);
+eq('alt: 4 morphs, 4 stones, 120 pass', K.weekEnergy({ morphMax: 4, stoneMax: 4 }, true, 120), 1280);
+eq('alt with no stones', K.weekEnergy({ morphMax: 4, stoneMax: 0 }, true, 120), 1120);
+eq('no membership: stones do not count', K.weekEnergy({ morphMax: 4, stoneMax: 20 }, false, 0), 1000);
+
+// ---------- 4. runs into Kina ----------
+// a main and three alts at 960k, two alts at 600k: 108 runs a week, all inside the 138 full-Kina runs
+const week = K.kinaFor([{ n: 32, k: 960000 }, { n: 16, k: 960000 }, { n: 16, k: 960000 }, { n: 16, k: 960000 }, { n: 14, k: 600000 }, { n: 14, k: 600000 }], null);
+eq('a 108-run week pays 93.6m, nothing cut', [week.runs, week.kina, week.flat, week.full], [108, 93600000, 93600000, 108]);
+const three = K.kinaFor([{ n: 28, k: 600000 }, { n: 17, k: 800000 }, { n: 25, k: 960000 }], { conq: 0, trans: 0 });
+eq('28 + 17 + 25 runs in hand pay 54.4m', [three.runs, three.kina], [70, 54400000]);
+const over = K.kinaFor([{ n: 150, k: 1000000 }], null);
+eq('150 runs in a fresh week: 138 full, 12 at 80%', [over.full, over.kina, over.flat], [138, 147600000, 150000000]);
+const mixed = K.kinaFor([{ n: 10, k: 500000 }, { n: 138, k: 1000000 }], null);
+eq('the best-paying runs take the full-Kina slots', [mixed.full, mixed.kina], [138, 142000000]);
+eq('one run after both pools are spent pays 80%', K.kinaFor([{ n: 1, k: 1000000 }], { conq: 83, trans: 55 }).kina, 800000);
+eq('a character with no Kina per run counts as 0', K.kinaFor([{ n: 5, k: 0 }, { n: 2, k: 960000 }], null).kina, 1920000);
+eq('no runs', K.kinaFor([], null), { runs: 0, flat: 0, kina: 0, full: 0 });
+
+console.log(fails ? `\n${fails} FAILED` : '\nall ok');
+process.exit(fails ? 1 : 0);
