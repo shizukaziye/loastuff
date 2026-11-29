@@ -141,7 +141,13 @@ button{font-family:inherit;font-size:inherit;color:inherit}
 .row.energy .cnt::after{content:" ⚡";font-size:12px;color:var(--gold)}
 
 /* kina from energy */
-.tile.kina{grid-column:1/-1}
+.tile.kina,.tile.runby{grid-column:1/-1}
+.tile.runby .lbl{color:var(--warn)}
+.ktab.rb th,.ktab.rb td{text-align:left}
+.ktab.rb td{white-space:normal}
+.ktab.rb td:first-child,.ktab.rb td:nth-child(2){white-space:nowrap}
+.ktab td.soon{color:var(--bad);font-weight:700}
+.ktab td.near{color:var(--warn);font-weight:700}
 .tile.kina .lbl{color:var(--gold)}
 .kscroll{overflow-x:auto}
 .ktab{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}
@@ -214,7 +220,7 @@ textarea{width:100%;min-height:140px;background:var(--panel2);color:var(--text);
     <tr><td>Nightmare</td><td>+2 at every daily reset, banks 14 (12 on some characters: set the bank per character)</td><td>character</td></tr>
     <tr><td>Conquest / Transcendence runs</td><td>Counted server-wide for the Kina tier. Conquest pays 100% Kina to 83 runs, 80% to 104, 60% to 125, 40% to 146, 20% after. Transcendence 100% to 55, 80% to 69, 60% to 83, 40% to 97, 20% after. A doubled cube is one run. Per-character claim pools (21 / 14) are not tracked here</td><td>server</td></tr>
     <tr><td>Ascension Trial / Subjugation</td><td>3 runs each per week, shown as runs left and counted down</td><td>character</td></tr>
-    <tr><td>Abyss Corridor</td><td>Opens after an Artifact siege win; one tick a week here</td><td>character</td></tr>
+    <tr><td>Abyss Corridor</td><td>One tick, cleared at the daily reset on Thursday and Saturday</td><td>character</td></tr>
     <tr><td>Substance Morph: Odyle Energy</td><td>40 energy each; main 20 a week, alts 4 (set the limit per character)</td><td>character</td></tr>
     <tr><td>Wind Breeze: Odyle stone (membership)</td><td>100k Kina, 40 energy each; main 20 a week, alts 4 (set the limit per character)</td><td>character</td></tr>
     <tr><td>Abyss time</td><td>7 h per week</td><td>character</td></tr>
@@ -227,6 +233,7 @@ textarea{width:100%;min-height:140px;background:var(--panel2);color:var(--text);
     <tr><td>Sealed Wings morph</td><td>20 per week</td><td>server</td></tr>
     <tr><td>Unclaimed cube count</td><td>10 per week; at 0 every character is locked out of Conquest and Transcendence</td><td>server</td></tr>
   </table>
+  <p><b>Run by.</b> The soonest moments anything would overcap, per character. Odyle Energy ticks +15 on the 3 h marks counted from the daily reset (07:00, 10:00, 13:00 UTC and so on); the row is the tick that fills the bar, and every tick after it is lost. The Nightmare row is the daily reset whose +2 no longer fits in the bank. Bonus energy from items holds 2,000, so the panel also says how many 40-energy items still fit.</p>
   <p><b>Kina from energy.</b> One run is one cube at the character's setting (40 energy, or 80 doubled). <b>In hand</b> is the energy on the card now. <b>Per week</b> is 840 regen (+15 every 3 h), plus 40 for every Substance Morph and Wind Breeze stone the character is allowed, plus the pass energy you set on the panel. Kina is runs times the character's Kina per run, before what the morphs (50k) and stones (100k) cost. The totals apply the server Kina tier with the best-paying runs first and Conquest and Transcendence pooled: a fresh week has 138 full-Kina runs.</p>
   <p>Refill trackers project from the last value you typed: set the number you see in-game and the card shows the current estimate and when it fills. Tap a number to correct it. Logging a run takes the cube's energy from the character and adds one run to the server counter; logging a morph or a stone adds 40 bonus energy. Sources: aion2maps, metabot, Raid Relay, space4games, the 13/14 Oct Global patch notes and in-game checks.</p>
 </details>
@@ -306,7 +313,6 @@ var CHAR_DAILY=[
 var CHAR_WEEKLY=[
   {id:"ascension",kind:"count", max:3,  down:true, name:"Ascension Trial", note:"3 runs a week · enhance stones, Amp fragments"},
   {id:"subjug",   kind:"count", max:3,  down:true, name:"Subjugation", note:"3 runs a week · season rank"},
-  {id:"corridor", kind:"check", name:"Abyss Corridor", note:"opens after an Artifact siege win"},
   {id:"morph",    kind:"count", max:20, maxKey:"morphMax", name:"Substance Morph: Odyle Energy", note:"50k Kina + 25 Odyle, 5 Fine, 1 Pure · +40 bonus", energy:40},
   {id:"stones",   kind:"count", max:20, maxKey:"stoneMax", name:"Wind Breeze Odyle stones", note:"100k Kina each · +40 bonus", memberOnly:true, energy:40},
   {id:"abshop",   kind:"check", name:"Abyss shop weekly stones", note:"50 manastones, 50 soulstones", opt:true},
@@ -314,6 +320,10 @@ var CHAR_WEEKLY=[
   {id:"bfwin",    kind:"count", max:3,  name:"Battlefield wins", note:"3,000 AP + 2 medals each", opt:true},
   {id:"arena",    kind:"count", max:30, name:"Arena wins", note:"10 entries + 30 wins rewarded", opt:true},
   {id:"abyss",    kind:"count", max:14, name:"Abyss time (half hours)", note:"7 h a week", opt:true}
+];
+/* cleared at the daily reset on Thursday and Saturday, not on the weekly */
+var CHAR_CYCLE=[
+  {id:"corridor", kind:"check", name:"Abyss Corridor", note:"resets Thursday and Saturday"}
 ];
 var SRV_DAILY=[
   {id:"duties",   kind:"count", max:5,  name:"Duties", note:"50k bound Kina + 1,000 AP each"},
@@ -327,7 +337,8 @@ var SRV_WEEKLY=[
   {id:"wings",    kind:"count", max:20, name:"Sealed Wings morph", opt:true},
   {id:"siege",    kind:"count", max:3,  name:"Artifact sieges", note:"Mon / Thu / Sat 21:00", opt:true}
 ];
-/* KINA-MATH:BEGIN  pure maths for the Kina table. aion2-roster/test.js runs this block in node. */
+/* KINA-MATH:BEGIN  pure maths: resets, refills and the Kina table. aion2-roster/test.js runs this block in node
+   (it needs H and D, an hour and a day in ms, from above). */
 /* [last run of the tier, % of Kina it pays], counted per server per week */
 var TIERS={
   conq:[[83,100],[104,80],[125,60],[146,40],[Infinity,20]],
@@ -366,6 +377,14 @@ function kinaFor(runs,used){
 }
 /* Energy one character gets in a week: regen, 40 per morph and (with membership) per stone it is allowed, and the pass */
 function weekEnergy(c,member,pass){ return REGEN_WEEK+40*(c.morphMax||0)+(member?40*(c.stoneMax||0):0)+(pass||0); }
+/* The daily reset is 07:00 UTC, the weekly is Wednesday's, and the Abyss Corridor clears on Thursday's and Saturday's. */
+function lastDaily(now){ var d=new Date(now); var t=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate(),7); if(t>now) t-=D; return t; }
+function lastWeekly(now){ var t=lastDaily(now); var dow=new Date(t).getUTCDay(); var back=(dow-3+7)%7; return t-back*D; }
+function lastCycle(now){ var t=lastDaily(now); for(;;){ var dow=new Date(t).getUTCDay(); if(dow===4||dow===6) return t; t-=D; } }
+/* Odyle Energy ticks every 3 h counted from the daily reset: 01:00, 04:00, 07:00 UTC ... This is the last tick at or before t. */
+function gridTick(t){ return Math.floor((t-H)/(3*H))*3*H+H; }
+/* A Nightmare bank at nm of cap gains 2 at every daily reset. resets = which coming reset is the first to lose charges, lost = how many. */
+function nmOverflow(nm,cap){ var k=Math.floor(Math.max(0,cap-nm)/2)+1; return {resets:k,lost:Math.max(1,Math.min(2,nm+2*k-cap))}; }
 /* KINA-MATH:END */
 var CLASSES=["Ranger","Assassin","Gladiator","Templar","Chanter","Cleric","Sorcerer","Spiritmaster"];
 
@@ -395,6 +414,13 @@ function migrate(o){
     }
     if(c.bonus==null) c.bonus=0; if(c.x2==null||(o.v||1)<3) c.x2=true; if(c.morphMax==null) c.morphMax=c.role==="main"?20:4;
     if(c.stoneMax==null) c.stoneMax=c.role==="main"?20:4; if(c.kpr==null) c.kpr=0; if(c.nmCap==null) c.nmCap=14;
+    c.cycle=c.cycle||{};
+    /* put the energy tracker on the 3 h tick grid: bring the value up to date, then anchor it to the last tick */
+    if(c.od&&c.od.at!=null){
+      var svm=o.servers[c.server], capm=svm&&svm.membership?840:560, nowm=Date.now();
+      c.od={val:Math.max(0,Math.min(Math.max(capm,c.od.val),c.od.val+Math.max(0,Math.floor((nowm-c.od.at)/(3*H)))*15)),at:gridTick(nowm)};
+      if(c.od.val>capm) c.od.val=capm;
+    }
   });
   o.v=3; return o;
 }
@@ -406,12 +432,11 @@ function srv(name){
 function uid(){ return Math.random().toString(36).slice(2,9); }
 
 /* ---- resets --------------------------------------------------------- */
-function lastDaily(now){ var d=new Date(now); var t=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate(),7); if(t>now) t-=D; return t; }
-function lastWeekly(now){ var t=lastDaily(now); var dow=new Date(t).getUTCDay(); var back=(dow-3+7)%7; return t-back*D; }
 function applyResets(){
-  var now=Date.now(), ld=lastDaily(now), lw=lastWeekly(now), changed=false;
+  var now=Date.now(), ld=lastDaily(now), lw=lastWeekly(now), lc=lastCycle(now), changed=false;
   if(S.resetD<ld){ S.chars.forEach(function(c){c.daily={};}); Object.keys(S.servers).forEach(function(k){S.servers[k].daily={};}); S.resetD=ld; changed=true; }
   if(S.resetW<lw){ S.chars.forEach(function(c){c.weekly={};c.last=null;}); Object.keys(S.servers).forEach(function(k){S.servers[k].weekly={};S.servers[k].runs={conq:0,trans:0};}); S.resetW=lw; changed=true; }
+  if((S.resetC||0)<lc){ S.chars.forEach(function(c){c.cycle={};}); S.resetC=lc; changed=true; }
   if(changed) save();
   return changed;
 }
@@ -477,6 +502,7 @@ function render(){
       '<div class="tiles">'+runTile(n,sv,"conq","Conquest runs")+runTile(n,sv,"trans","Transcendence runs")+keyTile(n,sv)+
         '<div class="tile">'+listHTML("Daily",SRV_DAILY,sv.daily,'data-srv="'+esc(n)+'" data-scope="daily"',{member:sv.membership})+'</div>'+
         '<div class="tile">'+listHTML("Weekly",SRV_WEEKLY,sv.weekly,'data-srv="'+esc(n)+'" data-scope="weekly"',{member:sv.membership})+'</div>'+
+        runByTile(n,sv,chars)+
         kinaTile(n,sv,chars)+
       '</div>'+
       '<div class="chars">'+chars.map(function(c){return charCard(c,sv);}).join("")+'</div>'+
@@ -516,6 +542,36 @@ function keyTile(n,sv){
   return '<div class="tile"><div class="lbl"><span>Keys (server pool)</span></div>'+
     row('Shugo Festa keys','shugo',sh,scap,3,'Use &minus;1')+
     row('Invasion keys','inv',inv,7,1,'Use &minus;1')+
+  '</div>';
+}
+
+/* when each bar or bank would start losing regen, soonest first */
+function fmtWhen(t){ try{ return new Date(t).toLocaleString([],{weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}); }catch(e){ return new Date(t).toUTCString(); } }
+function runByTile(n,sv,chars){
+  var now=Date.now(), cap=odCap(sv), rows=[], fit=[];
+  chars.forEach(function(c){
+    var od=odyleNow(c,sv);
+    if(od!=null){
+      if(od>=cap) rows.push({t:now,c:c,what:'Odyle Energy is full',todo:'Run a cube now: regen is being lost'});
+      else rows.push({t:now+fillIn(c.od,cap,3*H,15),c:c,what:'Odyle Energy fills ('+od+' / '+cap+' now)',todo:'Run a cube before then'});
+      var room=BONUS_CAP-(c.bonus||0);
+      if(room<400) fit.push(esc(c.name)+' '+Math.max(0,Math.floor(room/40)));
+    }
+    var nm=nmNow(c);
+    if(nm!=null){
+      var o=nmOverflow(nm,nmCap(c));
+      rows.push({t:lastDaily(now)+o.resets*D,c:c,what:'Nightmare bank overflows ('+nm+' / '+nmCap(c)+' now)',todo:'Use '+o.lost+' charge'+(o.lost===1?'':'s')+' before then'});
+    }
+  });
+  if(!rows.length) return '';
+  rows.sort(function(a,b){ return a.t-b.t; });
+  var body=rows.map(function(r){
+    var left=r.t-now, cls=left<12*H?' class="soon"':(left<36*H?' class="near"':'');
+    return '<tr><td'+cls+'>'+(left<=0?'Now':fmtWhen(r.t))+'</td><td'+cls+'>'+(left<=0?'&mdash;':fmtDur(left))+'</td><td>'+esc(r.c.name)+'</td><td>'+r.what+'</td><td>'+r.todo+'</td></tr>';
+  }).join("");
+  return '<div class="tile runby"><div class="lbl"><span>Run by</span><span class="pct">so nothing overcaps</span></div>'+
+    '<div class="kscroll"><table class="ktab rb"><thead><tr><th>When</th><th>In</th><th>Character</th><th>What happens</th><th>Do this</th></tr></thead><tbody>'+body+'</tbody></table></div>'+
+    (fit.length?'<div class="hint">Bonus energy holds '+fmtN(BONUS_CAP)+'. 40-energy items that still fit: '+fit.join(', ')+'.</div>':'')+
   '</div>';
 }
 
@@ -642,6 +698,7 @@ function charCard(c,sv){
     '<div class="block odyle"><div class="lbl"><span>Odyle Energy</span><span class="r num">+15 / 3 h</span></div>'+odHTML+runs+undo+'</div>'+
     '<div class="block nm"><div class="lbl"><span>Nightmare</span><span class="r">2 a day, banks '+ncap+'</span></div>'+nmHTML+'</div>'+
     listHTML('Daily',CHAR_DAILY,c.daily,ctx+' data-scope="daily"',{member:sv.membership,chr:c})+
+    listHTML('Resets Thu and Sat',CHAR_CYCLE,c.cycle,ctx+' data-scope="cycle"',{member:sv.membership,chr:c})+
     listHTML('Weekly',CHAR_WEEKLY,c.weekly,ctx+' data-scope="weekly"',{member:sv.membership,chr:c})+
   '</article>';
 }
@@ -655,6 +712,7 @@ function stateFor(el){
 }
 function defsFor(el){
   var chr=el.hasAttribute("data-chr"), daily=el.getAttribute("data-scope")==="daily";
+  if(chr&&el.getAttribute("data-scope")==="cycle") return CHAR_CYCLE;
   return chr?(daily?CHAR_DAILY:CHAR_WEEKLY):(daily?SRV_DAILY:SRV_WEEKLY);
 }
 function bumpItem(el,d,toMax){
@@ -687,7 +745,7 @@ root.addEventListener("submit",function(e){
     var c=charById(f.getAttribute("data-chr")); if(!c) return;
     var cap=odCap(srv(c.server)), v=num(f,"od",cap), b=num(f,"bonus",BONUS_CAP);
     if(v==null){ f.elements.od.focus(); return; }
-    c.od={val:v,at:Date.now()}; c.bonus=b==null?0:b;
+    c.od={val:v,at:gridTick(Date.now())}; c.bonus=b==null?0:b;
   }else if(kind==="nm"){
     var c2=charById(f.getAttribute("data-chr")); if(!c2) return;
     var v2=num(f,"v",nmCap(c2)); if(v2==null){ f.elements.v.focus(); return; }
@@ -772,7 +830,7 @@ document.getElementById("charForm").addEventListener("submit",function(e){
   var name=document.getElementById("fName").value.trim(), server=document.getElementById("fServer").value.trim();
   if(!name||!server) return;
   var role=document.getElementById("fRole").value;
-  var o=editingChar||{id:uid(),daily:{},weekly:{},od:null,nm:null,bonus:0,last:null};
+  var o=editingChar||{id:uid(),daily:{},weekly:{},cycle:{},od:null,nm:null,bonus:0,last:null};
   o.name=name; o.cls=document.getElementById("fClass").value; o.role=role; o.server=server;
   o.gs=parseInt(document.getElementById("fGs").value,10)||0;
   var mm=parseInt(document.getElementById("fMorph").value,10); o.morphMax=isNaN(mm)?(role==="main"?20:4):Math.max(0,mm);

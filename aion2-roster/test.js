@@ -6,7 +6,7 @@ const path = require('path');
 const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
 const m = html.match(/\/\* KINA-MATH:BEGIN[\s\S]*?\/\* KINA-MATH:END \*\//);
 if (!m) { console.error('index.html: no KINA-MATH block'); process.exit(1); }
-const K = new Function(m[0] + '\nreturn {TIERS:TIERS,REGEN_WEEK:REGEN_WEEK,parseKina:parseKina,fmtKina:fmtKina,slotMults:slotMults,kinaFor:kinaFor,weekEnergy:weekEnergy};')();
+const K = new Function('var H=3600e3, D=24*H;\n' + m[0] + '\nreturn {TIERS:TIERS,REGEN_WEEK:REGEN_WEEK,parseKina:parseKina,fmtKina:fmtKina,slotMults:slotMults,kinaFor:kinaFor,weekEnergy:weekEnergy,lastDaily:lastDaily,lastWeekly:lastWeekly,lastCycle:lastCycle,gridTick:gridTick,nmOverflow:nmOverflow};')();
 
 let fails = 0;
 function eq(label, got, want) {
@@ -52,6 +52,30 @@ eq('the best-paying runs take the full-Kina slots', [mixed.full, mixed.kina], [1
 eq('one run after both pools are spent pays 80%', K.kinaFor([{ n: 1, k: 1000000 }], { conq: 83, trans: 55 }).kina, 800000);
 eq('a character with no Kina per run counts as 0', K.kinaFor([{ n: 5, k: 0 }, { n: 2, k: 960000 }], null).kina, 1920000);
 eq('no runs', K.kinaFor([], null), { runs: 0, flat: 0, kina: 0, full: 0 });
+
+// ---------- 5. resets ----------
+const U = (d, h, mi) => Date.UTC(2026, 10, d, h, mi || 0);       // November 2026; the 29th is a Sunday
+const iso = (t) => new Date(t).toISOString().slice(0, 16);
+eq('daily reset before Sun 29 Nov 22:45 UTC', iso(K.lastDaily(U(29, 22, 45))), '2026-11-29T07:00');
+eq('daily reset before Sun 29 Nov 06:59 UTC', iso(K.lastDaily(U(29, 6, 59))), '2026-11-28T07:00');
+eq('weekly reset is Wednesday 07:00 UTC', iso(K.lastWeekly(U(29, 22, 45))), '2026-11-25T07:00');
+eq('corridor: on Sunday the last clear was Saturday', iso(K.lastCycle(U(29, 22, 45))), '2026-11-28T07:00');
+eq('corridor: Wednesday still counts from Saturday', iso(K.lastCycle(U(32, 12))), '2026-11-28T07:00');
+eq('corridor: a minute before Thursday reset', iso(K.lastCycle(U(33, 6, 59))), '2026-11-28T07:00');
+eq('corridor: clears at Thursday reset', iso(K.lastCycle(U(33, 7))), '2026-12-03T07:00');
+eq('corridor: Friday counts from Thursday', iso(K.lastCycle(U(34, 20))), '2026-12-03T07:00');
+eq('corridor: clears at Saturday reset', iso(K.lastCycle(U(35, 7))), '2026-12-05T07:00');
+
+// ---------- 6. the 3 h energy tick grid and the Nightmare bank ----------
+eq('last tick before 22:45 UTC is 22:00', iso(K.gridTick(U(29, 22, 45))), '2026-11-29T22:00');
+eq('the daily reset is a tick', iso(K.gridTick(U(29, 7))), '2026-11-29T07:00');
+eq('a minute before it, the last tick was 04:00', iso(K.gridTick(U(29, 6, 59))), '2026-11-29T04:00');
+eq('Nightmare 4 / 14: full after 5 resets, the 6th loses 2', K.nmOverflow(4, 14), { resets: 6, lost: 2 });
+eq('Nightmare 3 / 14: the 6th reset loses 1', K.nmOverflow(3, 14), { resets: 6, lost: 1 });
+eq('Nightmare 0 / 14: the 8th reset loses 2', K.nmOverflow(0, 14), { resets: 8, lost: 2 });
+eq('Nightmare 1 / 12: the 6th reset loses 1', K.nmOverflow(1, 12), { resets: 6, lost: 1 });
+eq('Nightmare full: the next reset loses 2', K.nmOverflow(14, 14), { resets: 1, lost: 2 });
+eq('Nightmare 13 / 14: the next reset loses 1', K.nmOverflow(13, 14), { resets: 1, lost: 1 });
 
 console.log(fails ? `\n${fails} FAILED` : '\nall ok');
 process.exit(fails ? 1 : 0);
