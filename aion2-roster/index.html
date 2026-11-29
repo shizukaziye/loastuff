@@ -3,9 +3,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Aion 2 Roster Checklist — Loseii</title>
-<meta name="description" content="Aion 2 daily and weekly checklist for a main and alts. Odyle Energy and Nightmare charges refill on their own, one tap logs a cube run, and the server-wide Kina tier counts every run. Resets at 07:00 UTC and on the Wednesday weekly.">
+<meta name="description" content="Aion 2 run list for a main and alts: what is left to run on every character, soonest deadline first. One tap logs a run and the Odyle Energy, Kina tier, Nightmare charges and weekly limits keep themselves. Resets at 07:00 UTC and on the Wednesday weekly.">
 <meta property="og:title" content="Aion 2 Roster Checklist">
-<meta property="og:description" content="Big-button roster tracker: Odyle Energy, Nightmare, Kina tiers and every weekly limit, with automatic resets.">
+<meta property="og:description" content="What is left to run on every character, with one big button per run: Odyle Energy, Kina tiers, Nightmare and every weekly limit, with automatic resets.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://www.loseii.com/aion2-roster/">
 <link rel="canonical" href="https://www.loseii.com/aion2-roster/">
@@ -25,6 +25,8 @@ h1{font-size:26px;margin:0;letter-spacing:-.02em}
 .tag{color:var(--dim);font-size:15px;margin:4px 0 0;max-width:80ch}
 button{font-family:inherit;font-size:inherit;color:inherit}
 .num{font-variant-numeric:tabular-nums}
+.bad{color:var(--bad);font-weight:700}
+.good{color:var(--good);font-weight:700}
 
 /* top bar */
 .bar{position:sticky;top:var(--loseii-nav-offset,0px);z-index:20;background:rgba(13,16,23,.96);backdrop-filter:blur(8px);
@@ -41,6 +43,7 @@ button{font-family:inherit;font-size:inherit;color:inherit}
 .btn.danger{color:var(--bad)}
 .btn.ghost{background:transparent}
 .btn:disabled{opacity:.35;cursor:default}
+.link{background:none;border:0;padding:0;color:var(--accent);font-weight:600;cursor:pointer;text-decoration:underline dotted}
 
 /* server block */
 .server{margin-top:8px;border:1px solid var(--border);border-radius:16px;background:var(--panel);padding:16px}
@@ -49,43 +52,58 @@ button{font-family:inherit;font-size:inherit;color:inherit}
 .srv-head .meta{color:var(--dim);font-size:15px}
 .toggle{display:inline-flex;align-items:center;gap:8px;font-size:15px;color:var(--dim);cursor:pointer;user-select:none}
 .toggle input{accent-color:var(--accent);width:18px;height:18px}
-.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:12px;margin-bottom:14px}
-.tile{background:var(--panel2);border:1px solid var(--border);border-radius:14px;padding:14px 16px;min-width:0;display:flex;flex-direction:column;gap:8px}
-.tile .lbl{font-size:12px;text-transform:uppercase;letter-spacing:.1em;color:var(--dim);font-weight:700;display:flex;justify-content:space-between;gap:8px}
-.tile .lbl .pct{font-variant-numeric:tabular-nums;text-transform:none;letter-spacing:0}
-.tile.conq .lbl{color:var(--conq)} .tile.trans .lbl{color:var(--trans)}
-.bignum{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;line-height:1}
-.bignum b{font-size:40px;font-variant-numeric:tabular-nums;font-weight:800}
-.bignum span{font-size:18px;color:var(--dim);font-variant-numeric:tabular-nums}
-.bignum .tier{font-size:16px;font-weight:700;margin-left:auto}
+
+/* what is left this week */
+.week{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.week .lead{font-size:12px;text-transform:uppercase;letter-spacing:.1em;color:var(--dim);font-weight:700;margin-right:4px}
+.chip{background:var(--panel2);border:1px solid var(--border);border-radius:999px;padding:6px 13px;font-size:14px;color:var(--dim);white-space:nowrap}
+.chip b{color:var(--text);font-size:17px;margin-right:6px;font-variant-numeric:tabular-nums}
+.chip.trans b{color:var(--trans)} .chip.conq b{color:var(--conq)} .chip.nm b{color:var(--nm)}
+.chip.alert{border-color:var(--bad);color:var(--bad);font-weight:700;white-space:normal}
+.chip.clear{border-color:var(--good);color:var(--good);font-weight:700}
+
+/* server run counters */
+.meters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:12px;margin-bottom:14px}
+.mtr{background:var(--panel2);border:1px solid var(--border);border-radius:14px;padding:12px 14px;min-width:0;display:flex;flex-direction:column;gap:7px}
+.mtr .lbl{font-size:12px;text-transform:uppercase;letter-spacing:.1em;font-weight:700;display:flex;justify-content:space-between;gap:8px}
+.mtr.conq .lbl{color:var(--conq)} .mtr.trans .lbl{color:var(--trans)}
+.mtr .lbl .pct{text-transform:none;letter-spacing:0;font-variant-numeric:tabular-nums}
+.mrow{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;line-height:1}
+.mrow b{font-size:32px;font-weight:800;font-variant-numeric:tabular-nums}
+.mrow .of{font-size:16px;color:var(--dim)}
+.mrow .pm{margin-left:auto;display:flex;gap:6px}
+.mrow .pm .btn{padding:6px 12px;font-size:15px}
 .tier.p100{color:var(--good)}.tier.p80{color:var(--warn)}.tier.p60,.tier.p40,.tier.p20{color:var(--bad)}
 .meter{height:9px;border-radius:5px;background:var(--panel);overflow:hidden;display:flex}
 .meter i{display:block;height:100%;background:var(--accent)}
-.meter i.conq{background:var(--conq)} .meter i.trans{background:var(--trans)} .meter i.bonus{background:var(--gold)} .meter i.nm{background:var(--nm)}
+.meter i.conq{background:var(--conq)} .meter i.trans{background:var(--trans)} .meter i.nm{background:var(--nm)}
 .meter i.full{background:var(--good)}
 .hint{font-size:14px;color:var(--dim)}
-.hint .bad{color:var(--bad);font-weight:700}
-.hint .good{color:var(--good);font-weight:700}
-.pm{display:flex;gap:8px;margin-top:auto}
-.pm .btn{flex:1;text-align:center;font-size:18px;padding:9px 10px}
+.editable{cursor:pointer}
+.editable:hover{text-decoration:underline dotted}
 
 /* character cards */
-.chars{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(400px,100%),1fr));gap:12px}
+.chars{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr));gap:12px;align-items:start}
 .card{background:var(--panel2);border:1px solid var(--border);border-radius:14px;padding:14px;min-width:0;display:flex;flex-direction:column;gap:10px}
 .card.main{border-color:#4a3c1a}
+.card.clear{opacity:.75}
 .chead{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .chead .role{font-size:11px;text-transform:uppercase;letter-spacing:.1em;padding:3px 9px;border-radius:10px;background:#2a2140;color:var(--mid);font-weight:700}
 .chead .role.main{background:#3a2e14;color:var(--gold)}
+.chead .role.srv{background:#16303f;color:var(--accent)}
 .chead h3{font-size:21px;margin:0;line-height:1.1}
 .chead .sub{font-size:14px;color:var(--dim);width:100%}
 .chead .edit{margin-left:auto}
-.block{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:12px}
-.block .lbl{font-size:12px;text-transform:uppercase;letter-spacing:.1em;color:var(--dim);font-weight:700;display:flex;justify-content:space-between;gap:8px;margin-bottom:6px}
-.block.odyle .lbl{color:var(--accent)} .block.nm .lbl{color:var(--nm)}
-.block .lbl .r{text-transform:none;letter-spacing:0;font-weight:600}
-.odyle .bignum b{font-size:36px}
-.odyle .bonus{font-size:22px;color:var(--accent);font-weight:800;cursor:pointer}
-.odyle .bignum .pen{margin-left:auto}
+
+/* energy line */
+.energy{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:7px}
+.ebtn{display:flex;align-items:baseline;gap:7px;flex-wrap:wrap;background:none;border:0;padding:0;cursor:pointer;text-align:left;line-height:1;width:100%}
+.ebtn .lab{font-size:12px;text-transform:uppercase;letter-spacing:.1em;color:var(--accent);font-weight:700;width:100%;margin-bottom:5px}
+.ebtn b{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums}
+.ebtn .bonus{font-size:20px;color:var(--accent);font-weight:800}
+.ebtn .cap{font-size:16px;color:var(--dim)}
+.ebtn .pen{margin-left:auto;color:var(--dim);font-size:16px}
+.ebtn:hover .pen{color:var(--text)}
 .efrm{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-end}
 .efrm label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--dim);font-weight:600}
 .efrm label.blue{color:var(--accent)}
@@ -95,60 +113,44 @@ button{font-family:inherit;font-size:inherit;color:inherit}
 .efrm .ebtns{display:flex;gap:8px;width:100%}
 .efrm .ebtns .btn{flex:1;text-align:center}
 .efrm .hint{width:100%}
-.btns{display:flex;gap:8px;flex-wrap:wrap}
-.btns .btn{flex:1;text-align:center;padding:9px 8px}
-.nm .btns{margin-top:8px}
-.odyle .bonus:hover,.editable:hover{text-decoration:underline dotted}
-.editable{cursor:pointer}
-.setrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.setrow input{width:110px;background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-size:18px;font-family:inherit}
-.setrow label{font-size:14px;color:var(--dim)}
-.runs{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;margin-top:10px}
-.runs .btn{padding:12px 8px;font-size:16px;line-height:1.15;text-align:center;border-width:2px}
-.runs .btn.conq{border-color:var(--conq)} .runs .btn.trans{border-color:var(--trans)}
-.runs .btn small{display:block;font-size:13px;color:var(--dim);font-weight:500;margin-top:2px}
-.runs .x2{font-size:15px;font-weight:800;padding:8px 10px;color:var(--dim)}
-.runs .x2.on{background:var(--gold);color:#1a1200;border-color:var(--gold)}
-.undo{margin-top:8px;display:flex;gap:8px;align-items:center;font-size:14px;color:var(--dim)}
-.nm .row2{display:flex;align-items:center;gap:10px}
-.nm .bignum b{font-size:30px}
-.nm .btn{margin-left:auto;padding:10px 16px;border:2px solid var(--nm)}
+.efrm .ftitle{width:100%;font-size:12px;text-transform:uppercase;letter-spacing:.1em;color:var(--dim);font-weight:700}
 
-/* task lists */
-.list{display:flex;flex-direction:column;gap:6px}
-.lhead{display:flex;justify-content:space-between;align-items:baseline;font-size:12px;text-transform:uppercase;letter-spacing:.1em;color:var(--dim);font-weight:700;margin:4px 0 0}
-.lhead .n{font-variant-numeric:tabular-nums;font-size:13px}
-.lhead .n.all{color:var(--good)}
-.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:10px 12px;cursor:pointer;user-select:none;min-height:50px;text-align:left}
-.row:hover{background:var(--panel3)}
-.row .chk{width:26px;height:26px;border-radius:7px;border:2px solid var(--border);display:flex;align-items:center;justify-content:center;flex:none;font-size:16px;font-weight:800;color:transparent}
-.row.done .chk{background:var(--good);border-color:var(--good);color:#06121f}
-.row.warn.done .chk{background:var(--bad);border-color:var(--bad)}
-.row .name{flex:1 1 160px;min-width:0;font-size:16px;font-weight:600;line-height:1.2}
-.row .name small{display:block;color:var(--dim);font-size:13px;font-weight:500;margin-top:2px}
-.row.done .name{color:var(--dim);text-decoration:line-through}
-.row.warn.done .name{color:var(--bad);text-decoration:none}
-.row .ctl{display:flex;align-items:center;gap:6px;margin-left:auto;flex:none}
-.row .cnt{font-variant-numeric:tabular-nums;font-size:17px;font-weight:800;flex:none;min-width:44px;text-align:right;margin-right:4px}
-.row.done .cnt{color:var(--good)} .row.warn.done .cnt{color:var(--bad)}
-.row .minus,.row .plus,.row .maxb,.row .chkb{flex:none;height:36px;border-radius:8px;border:1px solid var(--border);background:var(--panel2);font-size:20px;line-height:1;cursor:pointer;color:var(--text);font-weight:700}
-.row .minus,.row .plus{width:36px}
-.row .plus{border-color:var(--accent);color:var(--accent)}
-.row .maxb,.row .chkb{font-size:13px;padding:0 10px;color:var(--dim)}
-.row.done .maxb,.row.done .chkb{color:var(--good);border-color:var(--good)}
-.row .minus:hover,.row .plus:hover,.row .maxb:hover,.row .chkb:hover{background:var(--panel3)}
-.row .minus:disabled,.row .plus:disabled{opacity:.25;cursor:default}
-.row.energy .cnt::after{content:" ⚡";font-size:12px;color:var(--gold)}
+/* the run list: one big button per thing left to run */
+.tasks{display:flex;flex-direction:column;gap:7px}
+.trow{display:flex;gap:6px;align-items:stretch}
+.task{flex:1;min-width:0;display:flex;align-items:center;gap:12px;text-align:left;background:var(--panel);border:1px solid var(--border);border-left:5px solid var(--good);
+  border-radius:12px;padding:9px 12px;min-height:60px;cursor:pointer;color:var(--text)}
+.task:hover{background:var(--panel3)}
+.task:active{transform:scale(.99)}
+.task .n{flex:none;min-width:40px;text-align:center;font-size:27px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.task .t{flex:1;min-width:0;font-size:17px;font-weight:700;line-height:1.2}
+.task .t small{display:block;font-size:13px;font-weight:500;color:var(--dim);margin-top:3px}
+.task .go{flex:none;font-size:14px;font-weight:800;color:#06121f;background:var(--good);border-radius:9px;padding:8px 11px;white-space:nowrap}
+.task.trans{border-left-color:var(--trans)} .task.trans .go{background:var(--trans)}
+.task.conq{border-left-color:var(--conq)} .task.conq .go{background:var(--conq)}
+.task.nm{border-left-color:var(--nm)} .task.nm .go{background:var(--nm)}
+.task.soon{border-color:var(--bad);border-left-color:var(--bad)}
+.task:disabled{opacity:.5;cursor:default}
+.task:disabled .go{background:var(--panel3);color:var(--dim)}
+.mini{flex:none;width:44px;border-radius:12px;border:1px solid var(--border);background:var(--panel);color:var(--dim);font-size:19px;cursor:pointer}
+.mini:hover{background:var(--panel3);color:var(--text)}
+.mini.all{width:auto;padding:0 11px;font-size:13px;font-weight:700}
+.alldone{border:2px dashed var(--border);border-radius:12px;padding:14px;text-align:center;color:var(--good);font-weight:700}
+.hold{font-size:14px;color:var(--dim);background:var(--panel);border:1px dashed var(--border);border-radius:10px;padding:8px 12px}
+.hold b{color:var(--text)}
+.extra{font-size:13px;color:var(--dim)}
+.undo{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--dim)}
+.done{display:flex;flex-wrap:wrap;gap:6px}
+.dchip{background:transparent;border:1px solid var(--border);border-radius:999px;padding:4px 11px;font-size:13px;color:var(--good);font-weight:600}
+button.dchip{cursor:pointer}
+button.dchip:hover{background:var(--panel3)}
 
-/* kina from energy */
-.tile.kina,.tile.runby{grid-column:1/-1}
-.tile.runby .lbl{color:var(--warn)}
-.ktab.rb th,.ktab.rb td{text-align:left}
-.ktab.rb td{white-space:normal}
-.ktab.rb td:first-child,.ktab.rb td:nth-child(2){white-space:nowrap}
-.ktab td.soon{color:var(--bad);font-weight:700}
-.ktab td.near{color:var(--warn);font-weight:700}
-.tile.kina .lbl{color:var(--gold)}
+/* folded detail panels */
+details.fold{margin-top:12px;background:var(--panel2);border:1px solid var(--border);border-radius:14px;padding:2px 14px}
+details.fold summary{cursor:pointer;padding:11px 0;font-size:12px;text-transform:uppercase;letter-spacing:.1em;font-weight:700;color:var(--gold)}
+details.fold summary span{text-transform:none;letter-spacing:0;color:var(--dim);font-weight:500;font-size:14px;margin-left:8px}
+details.fold.rb summary{color:var(--warn)}
+details.fold .in{display:flex;flex-direction:column;gap:8px;padding-bottom:12px}
 .kscroll{overflow-x:auto}
 .ktab{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}
 .ktab th,.ktab td{padding:6px 8px;border-bottom:1px solid var(--border);text-align:right;white-space:nowrap}
@@ -157,6 +159,11 @@ button{font-family:inherit;font-size:inherit;color:inherit}
 .ktab td.k{color:var(--gold);font-weight:700}
 .ktab td.na{color:var(--dim);font-weight:400}
 .ktab tr.sum td{font-weight:800;border-bottom:0;font-size:17px}
+.ktab.rb th,.ktab.rb td{text-align:left}
+.ktab.rb td{white-space:normal}
+.ktab.rb td:first-child,.ktab.rb td:nth-child(2){white-space:nowrap}
+.ktab td.soon{color:var(--bad);font-weight:700}
+.ktab td.near{color:var(--warn);font-weight:700}
 .kopts{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;font-size:14px;color:var(--dim)}
 .kopts label{display:flex;align-items:center;gap:8px}
 .kopts input{width:100px;background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:7px 9px;font-size:16px;font-weight:700;font-family:inherit;font-variant-numeric:tabular-nums}
@@ -176,6 +183,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
 .sopt label{display:flex;gap:10px;align-items:flex-start;font-size:15px;cursor:pointer}
 .sopt input{accent-color:var(--accent);width:18px;height:18px;flex:none;margin-top:2px}
 .sopt small{display:block;color:var(--dim);font-size:13px}
+.sopt .sgrp{font-size:12px;text-transform:uppercase;letter-spacing:.1em;color:var(--dim);font-weight:700;margin-top:6px}
 details.method{margin-top:28px;background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:4px 16px}
 details.method summary{cursor:pointer;font-size:12px;text-transform:uppercase;letter-spacing:.12em;color:var(--accent);font-weight:700;padding:10px 0}
 details.method p,details.method li{font-size:15px}
@@ -189,20 +197,21 @@ textarea{width:100%;min-height:140px;background:var(--panel2);color:var(--text);
   .frow{grid-template-columns:1fr} .frow .help{grid-column:1}
   .bar{padding:10px 12px;gap:8px 14px}
   .clock b{font-size:19px}
-  .runs{grid-template-columns:1fr 1fr}
-  .runs .x2{grid-column:1/-1}
-  .row .maxb,.row .chkb{padding:0 7px}
+  .task{gap:9px;padding:9px 10px}
+  .task .n{min-width:32px;font-size:23px}
+  .task .go{padding:8px 9px}
 }
 </style>
 </head>
 <body>
 <div class="wrap">
 <h1>Aion 2 Roster Checklist</h1>
-<p class="tag">Set each character's Odyle Energy and Nightmare charges once. After that, tap a run button after every cube and the energy, the server Kina tier and the Nightmare bank keep themselves. Give a character its Kina per run and the server panel turns the energy into runs and Kina. Everything resets at 07:00 UTC daily and on the Wednesday weekly. Saved in this browser.</p>
+<p class="tag">Each card lists what is left to run on that character, soonest deadline first. Tap a row when you have run it: the energy, the server Kina tier, Nightmare charges and weekly limits keep themselves. Everything resets at 07:00 UTC daily and on the Wednesday weekly. Saved in this browser.</p>
 
 <div class="bar">
   <div class="clock"><span>Daily reset</span><b id="dcount">—</b></div>
   <div class="clock"><span>Weekly reset</span><b id="wcount">—</b></div>
+  <div class="clock"><span>Corridor reset</span><b id="ccount">—</b></div>
   <span class="spacer"></span>
   <button class="btn primary" id="addChar">+ Character</button>
   <button class="btn" id="settingsBtn">Settings</button>
@@ -212,15 +221,16 @@ textarea{width:100%;min-height:140px;background:var(--panel2);color:var(--text);
 <div class="empty" id="empty" hidden>No characters yet. Add your main first, then your alts. Characters on the same server share one server panel.</div>
 
 <details class="method">
-  <summary>What the limits are and where they come from</summary>
-  <p>A <b>per-character</b> limit sits on the character card. A <b>per-server</b> limit is shared by every character you own on that server, so it sits once on the server panel.</p>
+  <summary>How the run list works and where the limits come from</summary>
+  <p><b>The run list.</b> A row is something still to run, with how many are left and when it has to be done by. Tap the row once per run. A finished row turns into a small green tag under the card; tap the tag to reopen it. The curved arrow gives one back, All finishes a long count in one tap, and the pencil lets you type the number the game shows. Runs come first in each card; crafting and buying energy come after.</p>
+  <p><b>Transcendence and Conquest.</b> Every character owes 10 Transcendence runs a week, for the gold gear at 3, 6 and 10. The Conquest row is the number worth running this week: the full-Kina Conquest runs left on the server go to the characters with the highest Kina per run first, after each has kept enough energy for the Transcendence it still owes. Energy past that is held for next week, when the tier is back at 100%. Settings picks whether a Conquest or a Transcendence claim is 80 or 40 energy; a 40-energy claim pays half the Kina and still counts as one run.</p>
   <table>
     <tr><th>Item</th><th>Limit</th><th>Scope</th></tr>
-    <tr><td>Odyle Energy</td><td>+15 per 3 h, cap 560 (840 with membership); regen past the cap is lost. The blue bonus number from items (Substance Morph, Wind Breeze stones, pass rewards) is a second pool up to 2,000 that does not regenerate; the game shows it as 120 (+675) / 840. One cube = 40, a doubled cube (×2) = 80</td><td>character</td></tr>
+    <tr><td>Odyle Energy</td><td>+15 per 3 h, cap 560 (840 with membership); regen past the cap is lost. The blue bonus number from items (Substance Morph, Wind Breeze stones, pass rewards) is a second pool up to 2,000 that does not regenerate; the game shows it as 120 (+675) / 840</td><td>character</td></tr>
     <tr><td>Nightmare</td><td>+2 at every daily reset, banks 14 (12 on some characters: set the bank per character)</td><td>character</td></tr>
-    <tr><td>Conquest / Transcendence runs</td><td>Counted server-wide for the Kina tier. Conquest pays 100% Kina for the first 84 runs, then 80%, 60% and 40% for 21 runs each, 20% after. Transcendence pays 100% for the first 56, then 80%, 60% and 40% for 14 each, 20% after. Tap the count to type the play count the game shows. A doubled cube is one run. Per-character claim pools (21 / 14) are not tracked here</td><td>server</td></tr>
+    <tr><td>Conquest / Transcendence runs</td><td>Counted server-wide for the Kina tier. Conquest pays 100% Kina for the first 84 runs, then 80%, 60% and 40% for 21 runs each, 20% after. Transcendence pays 100% for the first 56, then 80%, 60% and 40% for 14 each, 20% after. Tap the count to type the play count the game shows</td><td>server</td></tr>
     <tr><td>Transcendence rewards</td><td>Gold gear at 3, 6 and 10 Transcendence runs a week; a 40-energy claim counts as a run</td><td>character</td></tr>
-    <tr><td>Ascension Trial / Subjugation</td><td>3 runs each per week, shown as runs left and counted down</td><td>character</td></tr>
+    <tr><td>Ascension Trial / Subjugation</td><td>3 runs each per week</td><td>character</td></tr>
     <tr><td>Abyss Corridor</td><td>One tick, cleared at the daily reset on Thursday and Saturday</td><td>character</td></tr>
     <tr><td>Substance Morph: Odyle Energy</td><td>40 energy each; main 20 a week, alts 4 (set the limit per character)</td><td>character</td></tr>
     <tr><td>Wind Breeze: Odyle stone (membership)</td><td>100k Kina, 40 energy each; main 20 a week, alts 4 (set the limit per character)</td><td>character</td></tr>
@@ -234,9 +244,9 @@ textarea{width:100%;min-height:140px;background:var(--panel2);color:var(--text);
     <tr><td>Sealed Wings morph</td><td>20 per week</td><td>server</td></tr>
     <tr><td>Unclaimed cube count</td><td>10 per week; at 0 every character is locked out of Conquest and Transcendence</td><td>server</td></tr>
   </table>
-  <p><b>Run by.</b> The soonest moments anything would overcap, per character. Odyle Energy ticks +15 on the 3 h marks counted from the daily reset (07:00, 10:00, 13:00 UTC and so on); the row is the tick that fills the bar, and every tick after it is lost. The Nightmare row is the daily reset whose +2 no longer fits in the bank. Bonus energy from items holds 2,000, so the panel also says how many 40-energy items still fit.</p>
-  <p><b>Kina from energy.</b> One run is one cube at the character's setting (40 energy, or 80 doubled). <b>In hand</b> is the energy on the card now. <b>Per week</b> is 840 regen (+15 every 3 h), plus 40 for every Substance Morph and Wind Breeze stone the character is allowed, plus the pass energy you set on the panel. Kina is runs times the character's Kina per run (half of it when the character runs single 40-energy cubes), before what the morphs (50k) and stones (100k) cost. The totals apply the server Kina tier with the best-paying runs first and Conquest and Transcendence pooled: a fresh week has 140 full-Kina runs (84 + 56).</p>
-  <p>Refill trackers project from the last value you typed: set the number you see in-game and the card shows the current estimate and when it fills. Tap a number to correct it. Logging a run takes the cube's energy from the character and adds one run to the server counter; logging a morph or a stone adds 40 bonus energy. Sources: aion2maps, metabot, Raid Relay, space4games, the 13/14 Oct Global patch notes and in-game checks.</p>
+  <p><b>Overcap times.</b> The soonest moments anything would overcap. Odyle Energy ticks +15 on the 3 h marks counted from the daily reset (07:00, 10:00, 13:00 UTC and so on); the row is the tick that fills the bar, and every tick after it is lost. The Nightmare row is the daily reset whose +2 no longer fits in the bank. Bonus energy from items holds 2,000.</p>
+  <p><b>Kina outlook.</b> <b>In hand</b> is the energy on the cards now: the Transcendence each character still owes, then Conquest with the rest. <b>Per week</b> is 840 regen, plus 40 for every Substance Morph and Wind Breeze stone the character is allowed, plus the pass energy you set, spent on 10 Transcendence runs and then Conquest. Kina per run is what an 80-energy claim pays at full Kina. The totals apply the server Kina tier with the best-paying runs first, before what the morphs (50k) and stones (100k) cost.</p>
+  <p>Refill trackers project from the last value you typed. Sources: aion2maps, metabot, Raid Relay, space4games, the 13/14 Oct Global patch notes and in-game checks.</p>
 </details>
 </div>
 
@@ -250,11 +260,10 @@ textarea{width:100%;min-height:140px;background:var(--panel2);color:var(--text);
     <div class="frow"><label for="fRole">Role</label><select id="fRole"><option value="alt">Alt</option><option value="main">Main</option></select></div>
     <div class="frow"><label for="fServer">Server</label><input id="fServer" required maxlength="24" placeholder="e.g. Nezekan" list="serverList"><datalist id="serverList"></datalist></div>
     <div class="frow"><label for="fGs">Gear score</label><input id="fGs" type="number" min="0" max="9999" step="1" placeholder="1900"></div>
+    <div class="frow"><label for="fKpr">Kina per run</label><input id="fKpr" inputmode="decimal" maxlength="12" placeholder="e.g. 960k"><div class="help">What one 80-energy run pays this character at full Kina. Decides who gets the full-Kina Conquest runs</div></div>
     <div class="frow"><label for="fMorph">Morph limit</label><input id="fMorph" type="number" min="0" max="99" step="1" placeholder="20 main / 4 alt"><div class="help">Substance Morph Odyle crafts per week on this character</div></div>
     <div class="frow"><label for="fStone">Stone limit</label><input id="fStone" type="number" min="0" max="99" step="1" placeholder="20 main / 4 alt"><div class="help">Wind Breeze Odyle stones per week on this character (membership). 0 hides the row</div></div>
-    <div class="frow"><label for="fKpr">Kina per run</label><input id="fKpr" inputmode="decimal" maxlength="12" placeholder="e.g. 960k"><div class="help">What one doubled (80-energy) run pays this character at full Kina. A single 40-energy cube counts as half</div></div>
     <div class="frow"><label for="fNmCap">Nightmare bank</label><input id="fNmCap" type="number" min="1" max="99" step="1" placeholder="14"><div class="help">The most charges this character holds: for 4 / 12 in game, type 12</div></div>
-    <div class="frow"><label for="fX2">Cubes</label><select id="fX2"><option value="1">Double inject (80 energy)</option><option value="0">Single (40 energy)</option></select></div>
     <div class="fbtns">
       <button type="button" class="btn danger left" id="delChar" hidden>Delete</button>
       <button type="button" class="btn" id="cancelChar">Cancel</button>
@@ -266,9 +275,16 @@ textarea{width:100%;min-height:140px;background:var(--panel2);color:var(--text);
 <dialog id="settingsDlg">
   <h3>Settings</h3>
   <div class="sopt">
-    <label><input type="checkbox" id="optMore"><span>Show everything<small>Optional rows (PvP, Abyss, commands, wings, sieges, attendance, field boss) and correction buttons</small></span></label>
-    <label><input type="radio" name="spend" value="regen" id="spendRegen"><span>Cubes spend regen energy first<small>Keeps the regen pool below its cap so nothing is lost</small></span></label>
-    <label><input type="radio" name="spend" value="bonus" id="spendBonus"><span>Cubes spend bonus energy first<small>Pick this if your in-game numbers drift the other way</small></span></label>
+    <label><input type="checkbox" id="optMore"><span>Show everything<small>Optional rows: PvP, Abyss time, commands, wings, sieges, attendance, field boss</small></span></label>
+    <div class="sgrp">A Conquest claim is</div>
+    <label><input type="radio" name="cc" value="80" id="cc80"><span>80 energy<small>Doubled: the full Kina per run</small></span></label>
+    <label><input type="radio" name="cc" value="40" id="cc40"><span>40 energy<small>Half the Kina, and still one run on the Kina tier</small></span></label>
+    <div class="sgrp">A Transcendence claim is</div>
+    <label><input type="radio" name="tc" value="80" id="tc80"><span>80 energy<small>Doubled: the full Kina per run</small></span></label>
+    <label><input type="radio" name="tc" value="40" id="tc40"><span>40 energy<small>Half the Kina; it still counts toward the 3, 6 and 10 run rewards</small></span></label>
+    <div class="sgrp">Runs spend</div>
+    <label><input type="radio" name="spend" value="regen" id="spendRegen"><span>Regen energy first<small>Keeps the bar below its cap so nothing is lost</small></span></label>
+    <label><input type="radio" name="spend" value="bonus" id="spendBonus"><span>Bonus energy first<small>Pick this if your in-game numbers drift the other way</small></span></label>
   </div>
   <div class="fbtns">
     <button type="button" class="btn left" id="exportBtn">Export</button>
@@ -303,43 +319,42 @@ textarea{width:100%;min-height:140px;background:var(--panel2);color:var(--text);
 "use strict";
 var KEY="aion2roster.v1";
 var H=3600e3, D=24*H;
-var CUBE=40, BONUS_CAP=2000;
+var BONUS_CAP=2000, TRANS_GOAL=10;
 
-/* ---- checklist definitions ---------------------------------------- */
-/* kind: check | count ; max for count ; note shown under name ; opt = behind "show everything"
-   energy = bonus energy added per count ; maxKey = per-character field that holds the limit */
-var CHAR_DAILY=[
-  {id:"attend",   kind:"check", name:"Attendance / login reward", opt:true}
+/* ---- what there is to run ------------------------------------------ */
+/* scope: daily | weekly | cycle (cleared Thursday and Saturday) ; kind: check | count ; max for count
+   note shown under the name ; opt = behind "show everything" ; energy = bonus energy added per count
+   maxKey = per-character field that holds the limit ; memberOnly = needs membership on the server
+   chore = not a run: listed after the runs.
+   Transcendence, Conquest and Nightmare are not in these lists: they have their own rows. */
+var CHAR_DEFS=[
+  {id:"ascension",scope:"weekly",kind:"count",max:3, name:"Ascension Trial", note:"enhance stones, Amp fragments"},
+  {id:"subjug",   scope:"weekly",kind:"count",max:3, name:"Subjugation", note:"season rank"},
+  {id:"corridor", scope:"cycle", kind:"check",       name:"Abyss Corridor", note:"resets Thursday and Saturday"},
+  {id:"morph",    scope:"weekly",kind:"count",max:20,maxKey:"morphMax", name:"Substance Morph: Odyle Energy", note:"+40 bonus energy each", energy:40, chore:true},
+  {id:"stones",   scope:"weekly",kind:"count",max:20,maxKey:"stoneMax", name:"Wind Breeze Odyle stones", note:"100k Kina, +40 bonus energy each", memberOnly:true, energy:40, chore:true},
+  {id:"attend",   scope:"daily", kind:"check",       name:"Attendance / login reward", opt:true},
+  {id:"abshop",   scope:"weekly",kind:"check",       name:"Abyss shop weekly stones", note:"50 manastones, 50 soulstones", opt:true},
+  {id:"season",   scope:"weekly",kind:"check",       name:"Season weekly missions", note:"up to 12.5k AP", opt:true},
+  {id:"bfwin",    scope:"weekly",kind:"count",max:3, name:"Battlefield wins", note:"3,000 AP + 2 medals each", opt:true},
+  {id:"arena",    scope:"weekly",kind:"count",max:30,name:"Arena wins", note:"10 entries + 30 wins rewarded", opt:true},
+  {id:"abyss",    scope:"weekly",kind:"count",max:14,name:"Abyss time (half hours)", note:"7 h a week", opt:true}
 ];
-var CHAR_WEEKLY=[
-  {id:"transw",   kind:"count", max:10, name:"Transcendence runs", note:"gold gear at 3, 6 and 10 runs · the Transcendence run button counts them"},
-  {id:"ascension",kind:"count", max:3,  down:true, name:"Ascension Trial", note:"3 runs a week · enhance stones, Amp fragments"},
-  {id:"subjug",   kind:"count", max:3,  down:true, name:"Subjugation", note:"3 runs a week · season rank"},
-  {id:"morph",    kind:"count", max:20, maxKey:"morphMax", name:"Substance Morph: Odyle Energy", note:"50k Kina + 25 Odyle, 5 Fine, 1 Pure · +40 bonus", energy:40},
-  {id:"stones",   kind:"count", max:20, maxKey:"stoneMax", name:"Wind Breeze Odyle stones", note:"100k Kina each · +40 bonus", memberOnly:true, energy:40},
-  {id:"abshop",   kind:"check", name:"Abyss shop weekly stones", note:"50 manastones, 50 soulstones", opt:true},
-  {id:"season",   kind:"check", name:"Season weekly missions", note:"up to 12.5k AP", opt:true},
-  {id:"bfwin",    kind:"count", max:3,  name:"Battlefield wins", note:"3,000 AP + 2 medals each", opt:true},
-  {id:"arena",    kind:"count", max:30, name:"Arena wins", note:"10 entries + 30 wins rewarded", opt:true},
-  {id:"abyss",    kind:"count", max:14, name:"Abyss time (half hours)", note:"7 h a week", opt:true}
+var SRV_DEFS=[
+  {id:"duties",   scope:"daily", kind:"count",max:5, name:"Duties", note:"50k bound Kina + 1,000 AP each"},
+  {id:"dailydg",  scope:"weekly",kind:"count",max:14,name:"Daily Dungeon", note:"Unknown Fissure, on the main"},
+  {id:"fboss",    scope:"daily", kind:"check",       name:"Field boss", note:"Nahma Sun/Fri 21:00; Tamasa, Kaira, Argo Mon/Thu/Sat 21:30", opt:true},
+  {id:"unclaimed",scope:"weekly",kind:"count",max:10,name:"Unclaimed cubes used", note:"at 10 the server is locked out until Wednesday", opt:true},
+  {id:"cmdcap",   scope:"weekly",kind:"count",max:12,name:"Commands: capital scrolls", opt:true},
+  {id:"cmdaby",   scope:"weekly",kind:"count",max:20,name:"Commands: Abyss scrolls", opt:true},
+  {id:"wings",    scope:"weekly",kind:"count",max:20,name:"Sealed Wings morph", opt:true},
+  {id:"siege",    scope:"weekly",kind:"count",max:3, name:"Artifact sieges", note:"Mon / Thu / Sat 21:00", opt:true}
 ];
-/* cleared at the daily reset on Thursday and Saturday, not on the weekly */
-var CHAR_CYCLE=[
-  {id:"corridor", kind:"check", name:"Abyss Corridor", note:"resets Thursday and Saturday"}
+var KEYS=[
+  {id:"shugo",name:"Shugo Festa keys",rate:3,cap:function(sv){ return sv.membership?21:12; }},
+  {id:"inv",  name:"Invasion keys",   rate:1,cap:function(){ return 7; }}
 ];
-var SRV_DAILY=[
-  {id:"duties",   kind:"count", max:5,  name:"Duties", note:"50k bound Kina + 1,000 AP each"},
-  {id:"fboss",    kind:"check", name:"Field boss", note:"Nahma Sun/Fri 21:00; Tamasa, Kaira, Argo Mon/Thu/Sat 21:30", opt:true}
-];
-var SRV_WEEKLY=[
-  {id:"dailydg",  kind:"count", max:14, name:"Daily Dungeon", note:"Unknown Fissure, on the main; 7 Instant Clear tickets at 30k"},
-  {id:"unclaimed",kind:"count", max:10, name:"Unclaimed cubes used", note:"at 10 the server is locked out until Wednesday", warn:true, opt:true},
-  {id:"cmdcap",   kind:"count", max:12, name:"Commands: capital scrolls", opt:true},
-  {id:"cmdaby",   kind:"count", max:20, name:"Commands: Abyss scrolls", opt:true},
-  {id:"wings",    kind:"count", max:20, name:"Sealed Wings morph", opt:true},
-  {id:"siege",    kind:"count", max:3,  name:"Artifact sieges", note:"Mon / Thu / Sat 21:00", opt:true}
-];
-/* KINA-MATH:BEGIN  pure maths: resets, refills and the Kina table. aion2-roster/test.js runs this block in node
+/* KINA-MATH:BEGIN  pure maths: resets, refills, the run plan and the Kina outlook. aion2-roster/test.js runs this block in node
    (it needs H and D, an hour and a day in ms, from above). */
 /* [last run of the tier, % of Kina it pays], counted per server per week */
 var TIERS={
@@ -367,37 +382,49 @@ function slotMults(kind,used,count){
   while(out.length<count){ n++; while(n>t[i][0]) i++; out.push(t[i][1]/100); }
   return out;
 }
-/* Kina from runs [{n: runs, k: Kina per run}] after `used` {conq,trans} runs this week. The best-paying runs take
-   the best tiers, and Conquest and Transcendence slots are pooled. flat = the same runs with no cut. */
-function kinaFor(runs,used){
+/* Kina per run is what an 80-energy claim pays at full Kina. A 40-energy claim pays half and still counts as one run. */
+function claimKina(kpr,cost){ return (kpr||0)*cost/80; }
+/* Kina from runs of one kind, [{n: runs, k: Kina each}], after `used` runs of that kind this week.
+   The best-paying runs take the best tiers. flat = the same runs with no cut. */
+function kinaKind(runs,kind,used){
   var list=[]; runs.forEach(function(r){ for(var i=0;i<r.n;i++) list.push(r.k||0); });
   list.sort(function(a,b){ return b-a; });
-  var a=slotMults("conq",used&&used.conq,list.length), b=slotMults("trans",used&&used.trans,list.length), ia=0, ib=0;
-  var o={runs:list.length,flat:0,kina:0,full:0};
-  list.forEach(function(k){ var m=a[ia]>=b[ib]?a[ia++]:b[ib++]; o.flat+=k; o.kina+=k*m; if(m===1) o.full++; });
+  var m=slotMults(kind,used,list.length), o={runs:list.length,flat:0,kina:0,full:0};
+  list.forEach(function(k,i){ o.flat+=k; o.kina+=k*m[i]; if(m[i]===1) o.full++; });
   return o;
 }
-/* Kina per run is what a doubled (80-energy) claim pays at full Kina. A single 40-energy claim pays half and still counts as one run. */
-function runKina(kpr,doubled){ return (kpr||0)*(doubled?1:0.5); }
+/* The Conquest runs worth doing this week. chars: [{id, k: Kina per run, e: energy in hand, t: Transcendence runs still owed,
+   u: ms until the energy bar fills}]. Each keeps t*tc energy for Transcendence and can spend the rest on Conquest (can).
+   The fullLeft full-Kina Conquest runs go to the best-paying characters first; on a tie, to the bar that fills soonest. */
+function planConquest(chars,fullLeft,cc,tc){
+  var order=chars.map(function(c,i){ return {i:i,id:c.id,k:c.k||0,u:c.u==null?Infinity:c.u,can:Math.max(0,Math.floor(((c.e||0)-(c.t||0)*tc)/cc))}; });
+  order.sort(function(a,b){ return b.k-a.k||a.u-b.u||a.i-b.i; });
+  var left=Math.max(0,fullLeft||0), out={};
+  order.forEach(function(o){ var n=Math.min(o.can,left); out[o.id]={full:n,can:o.can}; left-=n; });
+  return out;
+}
 /* Energy one character gets in a week: regen, 40 per morph and (with membership) per stone it is allowed, and the pass */
 function weekEnergy(c,member,pass){ return REGEN_WEEK+40*(c.morphMax||0)+(member?40*(c.stoneMax||0):0)+(pass||0); }
 /* The daily reset is 07:00 UTC, the weekly is Wednesday's, and the Abyss Corridor clears on Thursday's and Saturday's. */
 function lastDaily(now){ var d=new Date(now); var t=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate(),7); if(t>now) t-=D; return t; }
 function lastWeekly(now){ var t=lastDaily(now); var dow=new Date(t).getUTCDay(); var back=(dow-3+7)%7; return t-back*D; }
 function lastCycle(now){ var t=lastDaily(now); for(;;){ var dow=new Date(t).getUTCDay(); if(dow===4||dow===6) return t; t-=D; } }
+function nextCycle(now){ var t=lastDaily(now)+D; for(;;){ var dow=new Date(t).getUTCDay(); if(dow===4||dow===6) return t; t+=D; } }
 /* Odyle Energy ticks every 3 h counted from the daily reset: 01:00, 04:00, 07:00 UTC ... This is the last tick at or before t. */
 function gridTick(t){ return Math.floor((t-H)/(3*H))*3*H+H; }
-/* A Nightmare bank at nm of cap gains 2 at every daily reset. resets = which coming reset is the first to lose charges, lost = how many. */
-function nmOverflow(nm,cap){ var k=Math.floor(Math.max(0,cap-nm)/2)+1; return {resets:k,lost:Math.max(1,Math.min(2,nm+2*k-cap))}; }
+/* A bank at n of cap gains `rate` at every daily reset. resets = which coming reset is the first to lose some, lost = how many. */
+function bankOverflow(n,cap,rate){ var k=Math.floor(Math.max(0,cap-n)/rate)+1; return {resets:k,lost:Math.max(1,Math.min(rate,n+rate*k-cap))}; }
+function nmOverflow(nm,cap){ return bankOverflow(nm,cap,2); }
 /* KINA-MATH:END */
 var CLASSES=["Ranger","Assassin","Gladiator","Templar","Chanter","Cleric","Sorcerer","Spiritmaster"];
 
 /* ---- state ----------------------------------------------------------- */
 var S=load();
-var editKeys={};
-function blank(){ return {v:3,chars:[],servers:{},resetD:0,resetW:0,ui:{more:false,spend:"regen"}}; }
+var editKeys={}, folds={};
+function blank(){ return {v:4,chars:[],servers:{},resetD:0,resetW:0,resetC:0,ui:{more:false,spend:"regen",cc:80,tc:80}}; }
 function more(){ return !!(S.ui&&S.ui.more); }
 function spendOrder(){ return (S.ui&&S.ui.spend==="bonus")?"bonus":"regen"; }
+function costOf(kind){ return S.ui[kind==="trans"?"tc":"cc"]===40?40:80; }
 function load(){
   try{ var j=localStorage.getItem(KEY); if(j){ var o=JSON.parse(j); if(o&&o.chars) return migrate(o); } }catch(e){}
   return blank();
@@ -418,15 +445,18 @@ function migrate(o){
     }
     if(c.bonus==null) c.bonus=0; if(c.x2==null||(o.v||1)<3) c.x2=true; if(c.morphMax==null) c.morphMax=c.role==="main"?20:4;
     if(c.stoneMax==null) c.stoneMax=c.role==="main"?20:4; if(c.kpr==null) c.kpr=0; if(c.nmCap==null) c.nmCap=14;
-    c.cycle=c.cycle||{};
+    c.cycle=c.cycle||{}; delete c.weekly.corridor;
     /* put the energy tracker on the 3 h tick grid: bring the value up to date, then anchor it to the last tick */
     if(c.od&&c.od.at!=null){
       var svm=o.servers[c.server], capm=svm&&svm.membership?840:560, nowm=Date.now();
-      c.od={val:Math.max(0,Math.min(Math.max(capm,c.od.val),c.od.val+Math.max(0,Math.floor((nowm-c.od.at)/(3*H)))*15)),at:gridTick(nowm)};
-      if(c.od.val>capm) c.od.val=capm;
+      var cur=c.od.val+Math.max(0,Math.floor((nowm-c.od.at)/(3*H)))*15;
+      c.od={val:Math.max(0,Math.min(capm,cur)),at:gridTick(nowm)};
     }
   });
-  o.v=3; return o;
+  /* claim sizes used to be a per-character double / single switch; they are now one choice per kind of run */
+  if(o.ui.cc!==40&&o.ui.cc!==80) o.ui.cc=(o.chars.length&&o.chars.every(function(c){ return c.x2===false; }))?40:80;
+  if(o.ui.tc!==40&&o.ui.tc!==80) o.ui.tc=o.ui.cc;
+  o.v=4; return o;
 }
 function save(){ try{ localStorage.setItem(KEY,JSON.stringify(S)); }catch(e){ toast("Could not save (storage blocked)"); } }
 function srv(name){
@@ -445,11 +475,14 @@ function applyResets(){
   return changed;
 }
 function fmtDur(ms){ if(ms<0) ms=0; var h=Math.floor(ms/H), m=Math.floor(ms%H/60e3); if(h>=48) return Math.floor(h/24)+"d "+(h%24)+"h"; return h+"h "+(m<10?"0":"")+m+"m"; }
+var lastDraw=0;
+function busy(){ return Object.keys(editKeys).length>0||!!document.querySelector("dialog[open]")||(document.activeElement&&/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)); }
 function tickClock(){
   var now=Date.now();
   document.getElementById("dcount").textContent=fmtDur(lastDaily(now)+D-now);
   document.getElementById("wcount").textContent=fmtDur(lastWeekly(now)+7*D-now);
-  if(applyResets()) render();
+  document.getElementById("ccount").textContent=fmtDur(nextCycle(now)-now);
+  if(applyResets()||(now-lastDraw>5*60e3&&!busy())) render();
 }
 
 /* ---- refill trackers ------------------------------------------------- */
@@ -484,13 +517,34 @@ function tierOf(kind,n){ var t=TIERS[kind]; for(var i=0;i<t.length;i++){ if(n<=t
 function fmtN(n){ return String(n).replace(/\B(?=(\d{3})+(?!\d))/g,","); }
 function odCap(sv){ return sv.membership?840:560; }
 function odyleNow(c,sv){ return project(c.od,odCap(sv),3*H,15); }
+function energyOf(c,sv){ var od=odyleNow(c,sv); return od==null?null:od+(c.bonus||0); }
 function nmCap(c){ return c.nmCap>0?c.nmCap:14; }
 function nmNow(c){ return projectDaily(c.nm,nmCap(c),2); }
-function cubeCost(c){ return c.x2?CUBE*2:CUBE; }
 function itemMax(it,c){ return it.maxKey&&c&&c[it.maxKey]!=null?c[it.maxKey]:it.max; }
+function transLeft(c){ return Math.max(0,TRANS_GOAL-((c.weekly&&c.weekly.transw)||0)); }
+function fullLeft(sv,kind){ return Math.max(0,TIERS[kind][0][0]-(sv.runs[kind]||0)); }
+function dueOf(scope){ var now=Date.now(); return scope==="daily"?lastDaily(now)+D:scope==="cycle"?nextCycle(now):lastWeekly(now)+7*D; }
+function fmtDue(t){
+  try{
+    var far=t-Date.now()>6*D;
+    return new Date(t).toLocaleString([],far?{weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}:{weekday:"short",hour:"numeric",minute:"2-digit"});
+  }catch(e){ return new Date(t).toUTCString(); }
+}
+function dueNote(t){ return 'by '+fmtDue(t)+' ('+fmtDur(t-Date.now())+')'; }
+function soonCls(t){ return t-Date.now()<12*H?' soon':''; }
+
+/* who should run the full-Kina Conquest runs that are left */
+function serverPlan(sv,chars){
+  var cap=odCap(sv);
+  return planConquest(chars.map(function(c){
+    var e=energyOf(c,sv);
+    return {id:c.id,k:c.kpr||0,e:e==null?0:e,t:transLeft(c),u:c.od?fillIn(c.od,cap,3*H,15):null};
+  }),fullLeft(sv,"conq"),costOf("conq"),costOf("trans"));
+}
 
 /* ---- rendering ------------------------------------------------------- */
 function render(){
+  lastDraw=Date.now();
   var servers={};
   S.chars.forEach(function(c){ (servers[c.server]=servers[c.server]||[]).push(c); });
   var names=Object.keys(servers).sort();
@@ -498,65 +552,192 @@ function render(){
   document.getElementById("serverList").innerHTML=names.map(function(n){return "<option value=\""+esc(n)+"\">";}).join("");
   root.innerHTML=names.map(function(n){
     var sv=srv(n), chars=servers[n].slice().sort(function(a,b){ return (a.role==="main"?0:1)-(b.role==="main"?0:1) || a.name.localeCompare(b.name); });
+    var plan=serverPlan(sv,chars);
     return '<section class="server" data-server="'+esc(n)+'">'+
       '<div class="srv-head"><h2>'+esc(n)+'</h2>'+
-      '<span class="meta">'+chars.length+' character'+(chars.length===1?'':'s')+' · shared limits</span>'+
+      '<span class="meta">'+chars.length+' character'+(chars.length===1?'':'s')+'</span>'+
       '<label class="toggle"><input type="checkbox" data-member="'+esc(n)+'"'+(sv.membership?' checked':'')+'> Membership on this server</label>'+
       '</div>'+
-      '<div class="tiles">'+runTile(n,sv,"conq","Conquest runs")+runTile(n,sv,"trans","Transcendence runs")+keyTile(n,sv)+
-        '<div class="tile">'+listHTML("Daily",SRV_DAILY,sv.daily,'data-srv="'+esc(n)+'" data-scope="daily"',{member:sv.membership})+'</div>'+
-        '<div class="tile">'+listHTML("Weekly",SRV_WEEKLY,sv.weekly,'data-srv="'+esc(n)+'" data-scope="weekly"',{member:sv.membership})+'</div>'+
-        runByTile(n,sv,chars)+
-        kinaTile(n,sv,chars)+
-      '</div>'+
-      '<div class="chars">'+chars.map(function(c){return charCard(c,sv);}).join("")+'</div>'+
+      weekChips(sv,chars,plan)+
+      '<div class="meters">'+runMeter(n,sv,"conq","Conquest")+runMeter(n,sv,"trans","Transcendence")+'</div>'+
+      '<div class="chars">'+chars.map(function(c){return charCard(c,sv,plan[c.id]);}).join("")+serverCard(n,sv)+'</div>'+
+      overcapFold(n,sv,chars)+
+      kinaFold(n,sv,chars)+
     '</section>';
   }).join("");
 }
 
-function runTile(n,sv,kind,label){
-  var runs=sv.runs[kind]||0, t=tierOf(kind,runs), full=TIERS[kind][0][0], ek='srv:'+n+':run:'+kind;
-  var count=editKeys[ek]?
-    '<form class="efrm" style="width:100%" data-srv="'+esc(n)+'" data-eform="runs" data-key="'+kind+'"><label>Play count<input type="number" name="v" min="0" max="999" step="1" value="'+runs+'" aria-label="'+label+' this week"></label>'+
-      '<div class="ebtns"><button type="submit" class="btn primary">Save</button><button type="button" class="btn" data-ecancel="1">Cancel</button></div></form>':
-    '<b class="editable num" data-editkey="'+ek+'" title="Tap to type the play count the game shows">'+runs+'</b>';
-  var hint=t.pct===100?('<span class="good">'+(full-runs)+' full-Kina runs left</span> this week'):
-           (t.next!=null?('Kina cut to '+t.pct+'% · next cut after '+t.cap+' runs'):('Kina at the '+t.pct+'% floor'));
-  var pct=Math.min(100,Math.round(runs/full*100));
-  return '<div class="tile '+kind+'"><div class="lbl"><span>'+label+'</span><span class="pct">server total</span></div>'+
-    '<div class="bignum">'+count+'<span>/ '+full+' full Kina</span><span class="tier p'+t.pct+'">'+t.pct+'% Kina</span></div>'+
-    '<div class="meter"><i class="'+kind+(runs>=full?' full':'')+'" style="width:'+pct+'%"></i></div>'+
-    '<div class="hint">'+hint+'</div>'+
-    '<div class="pm"><button type="button" class="btn" data-srv="'+esc(n)+'" data-run="'+kind+'" data-d="-1" title="Remove a run">−1</button>'+
-    '<button type="button" class="btn" data-srv="'+esc(n)+'" data-run="'+kind+'" data-d="1" title="Add a run done on an untracked character">+1</button></div>'+
+/* runs first, soonest deadline first; then the chores */
+function byRunOrder(a,b){ return a.grp-b.grp||a.due-b.due||a.ord-b.ord; }
+/* one row of the run list */
+function taskRow(o){
+  return '<div class="trow"><button type="button" class="task'+(o.cls?' '+o.cls:'')+(o.due?soonCls(o.due):'')+'" '+o.attrs+(o.disabled?' disabled':'')+'>'+
+    '<span class="n num">'+o.n+'</span><span class="t">'+esc(o.name)+'<small>'+o.note+'</small></span><span class="go">'+(o.go||'Done')+'</span></button>'+
+    (o.back?'<button type="button" class="mini" '+o.back+' title="'+(o.backTitle||'Give one back')+'" aria-label="'+(o.backTitle||'Give one back')+'">'+(o.backIcon||'&#8630;')+'</button>':'')+
+    (o.all?'<button type="button" class="mini all" '+o.all+' title="Mark all of them done">All</button>':'')+
   '</div>';
 }
-function keyTile(n,sv){
-  var ctx='data-srv="'+esc(n)+'"';
-  var scap=sv.membership?21:12;
-  var sh=projectDaily(sv.track.shugo,scap,3), inv=projectDaily(sv.track.inv,7,1);
-  function row(label,key,cur,cap,rate,btn){
-    var ek='srv:'+n+':'+key, edit=cur==null||editKeys[ek];
-    var head='<span class="hint" style="display:block">'+label+' <span class="num">+'+rate+'/day</span></span>';
-    if(edit){
-      return '<form class="efrm" '+ctx+' data-eform="key" data-key="'+key+'">'+head+'<label>Keys<input type="number" name="v" min="0" max="'+cap+'" step="1" value="'+(cur==null?'':cur)+'" placeholder="0"></label><span class="cap">/ '+cap+'</span>'+
-        '<div class="ebtns"><button type="submit" class="btn primary">Save</button>'+(cur==null?'':'<button type="button" class="btn" data-ecancel="1">Cancel</button>')+'</div></form>';
-    }
-    return '<div style="margin-top:6px">'+head+'<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="bignum" style="font-size:26px"><b class="num">'+cur+'</b><span class="num">/ '+cap+'</span></span>'+
-      '<span class="btns" style="margin-left:auto"><button type="button" class="btn" '+ctx+' data-keyd="'+key+'" data-d="-1"'+(cur<=0?' disabled':'')+'>'+btn+'</button>'+
-      '<button type="button" class="btn" '+ctx+' data-keyd="'+key+'" data-d="1"'+(cur>=cap?' disabled':'')+'>+1</button>'+
-      '<button type="button" class="btn ghost small" '+ctx+' data-editkey="'+ek+'" title="Type the number you see in game">&#9998;</button></span></div></div>';
-  }
-  return '<div class="tile"><div class="lbl"><span>Keys (server pool)</span></div>'+
-    row('Shugo Festa keys','shugo',sh,scap,3,'Use &minus;1')+
-    row('Invasion keys','inv',inv,7,1,'Use &minus;1')+
-  '</div>';
+function doneChips(done){
+  if(!done.length) return '';
+  return '<div class="done">'+done.map(function(d){
+    return d.attrs?'<button type="button" class="dchip" '+d.attrs+' title="'+(d.title||'Tap to reopen')+'">&#10003; '+esc(d.txt)+'</button>':'<span class="dchip">&#10003; '+esc(d.txt)+'</span>';
+  }).join("")+'</div>';
+}
+/* the checklist rows of a character or a server, as run-list rows and done tags */
+function defRows(defs,holder,ctx,member,c,tasks,done){
+  defs.forEach(function(it,ix){
+    var grp=it.chore||it.opt?1:0, ord=10+ix;
+    if(it.opt&&!more()) return;
+    if(it.memberOnly&&!member) return;
+    var max=itemMax(it,c); if(it.maxKey&&!(max>0)) return;
+    var st=holder[it.scope]||(holder[it.scope]={}), v=st[it.id]||0, due=dueOf(it.scope), a=ctx+' data-task="'+it.id+'"';
+    var note=(it.note?esc(it.note)+' · ':'')+dueNote(due);
+    if(it.energy&&c&&BONUS_CAP-(c.bonus||0)<it.energy) note+=' · <span class="bad">bonus energy is full, keep it in the bag</span>';
+    if(it.kind==="check"){
+      if(v) done.push({txt:it.name,attrs:a+' data-d="-1"'});
+      else tasks.push({grp:grp,ord:ord,due:due,html:taskRow({n:1,name:it.name,note:note,due:due,attrs:a+' data-d="1"'})});
+    }else if(v>=max) done.push({txt:it.name+' '+max+' / '+max,attrs:a+' data-d="-1"'});
+    else tasks.push({grp:grp,ord:ord,due:due,html:taskRow({n:max-v,name:it.name,note:note,due:due,attrs:a+' data-d="1"',back:v>0?a+' data-d="-1"':'',all:max-v>=4?a+' data-all="1"':''})});
+  });
 }
 
-/* when each bar or bank would start losing regen, soonest first */
+function weekChips(sv,chars,plan){
+  var now=Date.now(), cap=odCap(sv), t=0, cq=0, asc=0, sub=0, cor=0, nm=0, alerts=[];
+  chars.forEach(function(c){
+    t+=transLeft(c); cq+=(plan[c.id]||{}).full||0;
+    asc+=Math.max(0,3-(c.weekly.ascension||0)); sub+=Math.max(0,3-(c.weekly.subjug||0));
+    if(!(c.cycle&&c.cycle.corridor)) cor++;
+    var od=odyleNow(c,sv);
+    if(od!=null){ var f=od>=cap?0:fillIn(c.od,cap,3*H,15); if(f<=0) alerts.push(esc(c.name)+': energy bar is FULL'); else if(f<36*H) alerts.push(esc(c.name)+': energy bar full '+fmtDue(now+f)); }
+    var n=nmNow(c);
+    if(n!=null){ nm+=n; var nt=lastDaily(now)+nmOverflow(n,nmCap(c)).resets*D; if(nt-now<36*H) alerts.push(esc(c.name)+': Nightmare overflows '+fmtDue(nt)); }
+  });
+  function chip(cls,n,label){ return n>0?'<span class="chip '+cls+'"><b>'+n+'</b>'+label+'</span>':''; }
+  var chips=chip('trans',t,'Transcendence')+chip('conq',cq,'Conquest at full Kina')+chip('',asc,'Ascension Trial')+chip('',sub,'Subjugation')+chip('',cor,'Abyss Corridor')+chip('nm',nm,'Nightmare charges');
+  return '<div class="week"><span class="lead">Left to run</span>'+(chips||'<span class="chip clear">&#10003; All caught up</span>')+
+    alerts.map(function(a){ return '<span class="chip alert">'+a+'</span>'; }).join("")+'</div>';
+}
+
+function runMeter(n,sv,kind,label){
+  var runs=sv.runs[kind]||0, t=tierOf(kind,runs+1), full=TIERS[kind][0][0], ek='srv:'+n+':run:'+kind, ctx='data-srv="'+esc(n)+'"';
+  var left=full-runs;
+  var hint=left>0?('<span class="good">'+left+' full-Kina run'+(left===1?'':'s')+' left</span> this week'):
+           (t.next!=null?('<span class="bad">Kina is cut to '+t.pct+'%</span> · next cut after '+t.cap+' runs'):('<span class="bad">Kina is at the '+t.pct+'% floor</span>'));
+  var count=editKeys[ek]?
+    '<form class="efrm" style="width:100%" '+ctx+' data-eform="runs" data-key="'+kind+'"><label>Play count<input type="number" name="v" min="0" max="999" step="1" value="'+runs+'" aria-label="'+label+' runs this week"></label>'+
+      '<div class="ebtns"><button type="submit" class="btn primary">Save</button><button type="button" class="btn" data-ecancel="1">Cancel</button></div></form>':
+    '<b class="editable num" data-editkey="'+ek+'" title="Tap to type the play count the game shows">'+runs+'</b><span class="of num">/ '+full+' at full Kina</span>'+
+    '<span class="pm"><button type="button" class="btn" '+ctx+' data-run="'+kind+'" data-d="-1" title="Remove a run">&minus;1</button>'+
+    '<button type="button" class="btn" '+ctx+' data-run="'+kind+'" data-d="1" title="Add a run done on a character that is not tracked">+1</button></span>';
+  return '<div class="mtr '+kind+'"><div class="lbl"><span>'+label+' runs · server</span><span class="pct tier p'+t.pct+'">'+t.pct+'% Kina</span></div>'+
+    '<div class="mrow">'+count+'</div>'+
+    '<div class="meter"><i class="'+kind+(runs>=full?' full':'')+'" style="width:'+Math.min(100,Math.round(runs/full*100))+'%"></i></div>'+
+    '<div class="hint">'+hint+'</div></div>';
+}
+
+function charCard(c,sv,pl){
+  var ctx='data-chr="'+c.id+'"', now=Date.now(), cap=odCap(sv), od=odyleNow(c,sv), bonus=c.bonus||0, total=od==null?null:od+bonus;
+  var cc=costOf("conq"), tc=costOf("trans"), ekO=c.id+':od', ekN=c.id+':nm', wk=lastWeekly(now)+7*D;
+  var tasks=[], done=[];
+
+  /* energy */
+  var eHTML;
+  if(od==null||editKeys[ekO]){
+    eHTML='<form class="efrm energy" '+ctx+' data-eform="od"><span class="ftitle">Odyle Energy</span>'+
+      '<label>Energy<input type="number" name="od" min="0" max="'+cap+'" step="1" value="'+(od==null?'':od)+'" placeholder="0" aria-label="Odyle Energy"></label>'+
+      '<label class="blue">(+ Bonus)<input type="number" name="bonus" min="0" max="'+BONUS_CAP+'" step="1" value="'+bonus+'" aria-label="Bonus energy"></label>'+
+      '<span class="cap">/ '+cap+'</span>'+
+      '<div class="ebtns"><button type="button" class="btn" data-efull="'+cap+'">Full</button><button type="button" class="btn" data-ezero="1">Empty</button><button type="submit" class="btn primary">Save</button>'+(od==null?'':'<button type="button" class="btn" data-ecancel="1">Cancel</button>')+'</div>'+
+      '<div class="hint">Type the two numbers the game shows, like 120 (+675) / 840.</div></form>';
+  }else{
+    var atCap=od>=cap, fill=fillIn(c.od,cap,3*H,15);
+    eHTML='<div class="energy"><button type="button" class="ebtn" '+ctx+' data-editkey="'+ekO+'" title="Tap to type the numbers you see in game">'+
+      '<span class="lab">Odyle Energy</span><b class="num">'+od+'</b><span class="bonus num">(+'+bonus+')</span><span class="cap num">/ '+cap+'</span><span class="pen">&#9998;</span></button>'+
+      '<div class="meter"><i class="'+(atCap?'full':'')+'" style="width:'+Math.round(od/cap*100)+'%"></i></div>'+
+      '<div class="hint">'+(atCap?'<span class="bad">The bar is FULL: regen is being lost</span>':'bar full '+fmtDue(now+fill)+' ('+fmtDur(fill)+')')+'</div></div>';
+  }
+
+  /* Transcendence: 10 a week */
+  var tw=c.weekly.transw||0, tL=transLeft(c);
+  if(tL>0){
+    var okT=total==null||total>=tc;
+    tasks.push({grp:0,ord:0,due:wk,html:taskRow({cls:'trans',n:tL,name:'Transcendence',due:wk,
+      note:(okT?'&minus;'+tc+' energy':'<span class="bad">needs '+tc+' energy</span>')+' · '+tw+' / '+TRANS_GOAL+' this week · '+dueNote(wk),
+      attrs:ctx+' data-log="trans"',disabled:!okT,go:'Ran 1'})});
+  }else done.push({txt:'Transcendence '+tw+' / '+TRANS_GOAL});
+
+  /* Conquest: this character's share of the full-Kina runs left on the server */
+  var cq=pl?pl.full:0, can=pl?pl.can:0, fl=fullLeft(sv,"conq"), hold='';
+  if(cq>0) tasks.push({grp:0,ord:1,due:wk,html:taskRow({cls:'conq',n:cq,name:'Conquest',due:wk,
+      note:'&minus;'+cc+' energy · full Kina'+(c.kpr?' · '+fmtKina(claimKina(c.kpr,cc))+' each':'')+' · '+dueNote(wk),
+      attrs:ctx+' data-log="conq"',go:'Ran 1'})});
+  if(total!=null&&can>cq){
+    hold='<div class="hold">'+(cq>0?'After that, hold':'Hold')+' <b class="num">'+(can-cq)+'</b> Conquest run'+(can-cq===1?'':'s')+' for next week: '+
+      (fl>0?'the full-Kina runs left go to better-paying characters.':'Conquest pays '+tierOf("conq",(sv.runs.conq||0)+1).pct+'% Kina until the reset.')+'</div>';
+  }
+
+  /* weekly, daily and Thursday / Saturday rows */
+  defRows(CHAR_DEFS,c,ctx,sv.membership,c,tasks,done);
+
+  /* Nightmare */
+  var nm=nmNow(c), ncap=nmCap(c), nmForm='';
+  if(nm==null||editKeys[ekN]){
+    nmForm='<form class="efrm energy" '+ctx+' data-eform="nm"><span class="ftitle">Nightmare</span>'+
+      '<label>Charges<input type="number" name="v" min="0" max="'+ncap+'" step="1" value="'+(nm==null?'':nm)+'" placeholder="0" aria-label="Nightmare charges"></label><span class="cap">/ '+ncap+'</span>'+
+      '<div class="ebtns"><button type="submit" class="btn primary">Save</button>'+(nm==null?'':'<button type="button" class="btn" data-ecancel="1">Cancel</button>')+'</div>'+
+      '<div class="hint">Type the charges you see in game. +2 at every daily reset.</div></form>';
+  }else if(nm>0){
+    var nd=lastDaily(now)+nmOverflow(nm,ncap).resets*D;
+    tasks.push({grp:0,ord:50,due:nd,html:taskRow({cls:'nm',n:nm,name:'Nightmare',due:nd,
+      note:nm+' / '+ncap+' charges, +2 a day · overflows '+fmtDue(nd)+' ('+fmtDur(nd-now)+')',
+      attrs:ctx+' data-nmd="-1"',go:'Ran 1',back:ctx+' data-editkey="'+ekN+'"',backIcon:'&#9998;',backTitle:'Type the charges you see in game'})});
+  }else done.push({txt:'Nightmare 0 / '+ncap,attrs:ctx+' data-editkey="'+ekN+'"',title:'Tap to type the charges you see in game'});
+
+  tasks.sort(byRunOrder);
+  var undo=c.last?'<div class="undo"><span>Last: '+(c.last.kind==="conq"?"Conquest":"Transcendence")+' run</span><button type="button" class="btn small" '+ctx+' data-undo="1">Undo</button></div>':'';
+  var gs=c.gs?(' · '+fmtN(c.gs)+' GS'):'';
+  return '<article class="card'+(c.role==="main"?' main':'')+(tasks.length?'':' clear')+'">'+
+    '<div class="chead"><span class="role'+(c.role==="main"?' main':'')+'">'+c.role+'</span><h3>'+esc(c.name)+'</h3>'+
+      '<button type="button" class="btn small ghost edit" '+ctx+' data-edit="1" aria-label="Edit character">&#9998; Edit</button>'+
+      '<span class="sub">'+esc(c.cls)+gs+(c.kpr?' · '+fmtKina(c.kpr)+' Kina a run':' · Kina per run not set')+(total!=null?' · '+fmtN(total)+' energy':'')+'</span></div>'+
+    eHTML+nmForm+
+    '<div class="tasks">'+(tasks.length?tasks.map(function(t){ return t.html; }).join(""):'<div class="alldone">&#10003; Nothing left to run here</div>')+'</div>'+
+    hold+undo+
+    '<div class="extra">Log another run: <button type="button" class="link" '+ctx+' data-log="conq">Conquest</button> · <button type="button" class="link" '+ctx+' data-log="trans">Transcendence</button></div>'+
+    doneChips(done)+
+  '</article>';
+}
+
+/* what the whole server shares: duties, the daily dungeon, the key pools */
+function serverCard(n,sv){
+  var ctx='data-srv="'+esc(n)+'"', now=Date.now(), tasks=[], done=[], forms='';
+  defRows(SRV_DEFS,sv,ctx,sv.membership,null,tasks,done);
+  KEYS.forEach(function(k){
+    var cap=k.cap(sv), cur=projectDaily(sv.track[k.id],cap,k.rate), ek='srv:'+n+':'+k.id;
+    if(cur==null||editKeys[ek]){
+      forms+='<form class="efrm energy" '+ctx+' data-eform="key" data-key="'+k.id+'"><span class="ftitle">'+k.name+' · +'+k.rate+' a day</span>'+
+        '<label>Keys<input type="number" name="v" min="0" max="'+cap+'" step="1" value="'+(cur==null?'':cur)+'" placeholder="0" aria-label="'+k.name+'"></label><span class="cap">/ '+cap+'</span>'+
+        '<div class="ebtns"><button type="submit" class="btn primary">Save</button>'+(cur==null?'':'<button type="button" class="btn" data-ecancel="1">Cancel</button>')+'</div></form>';
+    }else if(cur>0){
+      var kd=lastDaily(now)+bankOverflow(cur,cap,k.rate).resets*D;
+      tasks.push({grp:0,ord:60,due:kd,html:taskRow({n:cur,name:k.name,due:kd,note:cur+' / '+cap+', +'+k.rate+' a day · overflows '+fmtDue(kd)+' ('+fmtDur(kd-now)+')',
+        attrs:ctx+' data-keyd="'+k.id+'" data-d="-1"',go:'Used 1',back:ctx+' data-editkey="'+ek+'"',backIcon:'&#9998;',backTitle:'Type the number you see in game'})});
+    }else done.push({txt:k.name+' 0 / '+cap,attrs:ctx+' data-editkey="'+ek+'"',title:'Tap to type the number you see in game'});
+  });
+  tasks.sort(byRunOrder);
+  return '<article class="card'+(tasks.length?'':' clear')+'">'+
+    '<div class="chead"><span class="role srv">server</span><h3>Shared on '+esc(n)+'</h3><span class="sub">one pool for every character you own here</span></div>'+
+    forms+
+    '<div class="tasks">'+(tasks.length?tasks.map(function(t){ return t.html; }).join(""):'<div class="alldone">&#10003; Nothing left to run here</div>')+'</div>'+
+    doneChips(done)+
+  '</article>';
+}
+
+function foldOpen(key){ return folds[key]?' open':''; }
 function fmtWhen(t){ try{ return new Date(t).toLocaleString([],{weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}); }catch(e){ return new Date(t).toUTCString(); } }
-function runByTile(n,sv,chars){
-  var now=Date.now(), cap=odCap(sv), rows=[], fit=[];
+/* when each bar or bank would start losing regen, soonest first */
+function overcapFold(n,sv,chars){
+  var now=Date.now(), cap=odCap(sv), rows=[], fit=[], key=n+':rb';
   chars.forEach(function(c){
     var od=odyleNow(c,sv);
     if(od!=null){
@@ -577,36 +758,37 @@ function runByTile(n,sv,chars){
     var left=r.t-now, cls=left<12*H?' class="soon"':(left<36*H?' class="near"':'');
     return '<tr><td'+cls+'>'+(left<=0?'Now':fmtWhen(r.t))+'</td><td'+cls+'>'+(left<=0?'&mdash;':fmtDur(left))+'</td><td>'+esc(r.c.name)+'</td><td>'+r.what+'</td><td>'+r.todo+'</td></tr>';
   }).join("");
-  return '<div class="tile runby"><div class="lbl"><span>Run by</span><span class="pct">so nothing overcaps</span></div>'+
+  var first=rows[0], lead=first.t-now<=0?esc(first.c.name)+' is losing regen now':'next: '+esc(first.c.name)+', '+fmtWhen(first.t);
+  return '<details class="fold rb" data-fold="'+esc(key)+'"'+foldOpen(key)+'><summary>Overcap times<span>'+lead+'</span></summary><div class="in">'+
     '<div class="kscroll"><table class="ktab rb"><thead><tr><th>When</th><th>In</th><th>Character</th><th>What happens</th><th>Do this</th></tr></thead><tbody>'+body+'</tbody></table></div>'+
     (fit.length?'<div class="hint">Bonus energy holds '+fmtN(BONUS_CAP)+'. 40-energy items that still fit: '+fit.join(', ')+'.</div>':'')+
-  '</div>';
+  '</div></details>';
 }
 
 /* energy -> runs -> Kina for every character on the server, now and per week */
-function kinaTile(n,sv,chars){
-  var ctx='data-srv="'+esc(n)+'"', pass=sv.pass||0, hand=[], week=[], anyK=false, unset=0;
+function kinaFold(n,sv,chars){
+  var ctx='data-srv="'+esc(n)+'"', pass=sv.pass||0, cc=costOf("conq"), tc=costOf("trans"), key=n+':kina';
+  var hT=[], hC=[], wT=[], wC=[], anyK=false, unset=0;
   var rows=chars.map(function(c){
-    var cost=cubeCost(c), od=odyleNow(c,sv), k=runKina(c.kpr,c.x2);
-    var hr=od==null?null:Math.floor((od+(c.bonus||0))/cost), wr=Math.floor(weekEnergy(c,sv.membership,pass)/cost);
+    var k=c.kpr||0, kt=claimKina(k,tc), kc=claimKina(k,cc), e=energyOf(c,sv), owed=transLeft(c);
+    var tN=e==null?0:Math.min(owed,Math.floor(e/tc)), cN=e==null?0:Math.floor((e-tN*tc)/cc);
+    var ew=weekEnergy(c,sv.membership,pass), tW=Math.min(TRANS_GOAL,Math.floor(ew/tc)), cW=Math.floor((ew-tW*tc)/cc);
     if(k) anyK=true; else unset++;
-    if(hr) hand.push({n:hr,k:k});
-    week.push({n:wr,k:k});
-    function kc(r){ return k&&r!=null?'<td class="k">'+fmtKina(r*k)+'</td>':'<td class="na">&mdash;</td>'; }
-    return '<tr><td>'+esc(c.name)+'</td><td'+(k?'':' class="na"')+'>'+(k?fmtKina(k)+(c.x2?'':' (half claim)'):'not set')+'</td>'+
-      '<td'+(hr==null?' class="na"':'')+'>'+(hr==null?'&mdash;':hr)+'</td>'+kc(hr)+'<td>'+wr+'</td>'+kc(wr)+'</tr>';
+    hT.push({n:tN,k:kt}); hC.push({n:cN,k:kc}); wT.push({n:tW,k:kt}); wC.push({n:cW,k:kc});
+    function cell(v,known){ return k&&known?'<td class="k">'+fmtKina(v)+'</td>':'<td class="na">&mdash;</td>'; }
+    return '<tr><td>'+esc(c.name)+'</td><td'+(k?'':' class="na"')+'>'+(k?fmtKina(k):'not set')+'</td>'+
+      '<td'+(e==null?' class="na"':'')+'>'+(e==null?'&mdash;':(tN+cN))+'</td>'+cell(tN*kt+cN*kc,e!=null)+'<td>'+(tW+cW)+'</td>'+cell(tW*kt+cW*kc,true)+'</tr>';
   }).join("");
-  var inH=kinaFor(hand,sv.runs), perW=kinaFor(week,null);
-  var fullW=TIERS.conq[0][0]+TIERS.trans[0][0];
-  var fullLeft=Math.max(0,TIERS.conq[0][0]-(sv.runs.conq||0))+Math.max(0,TIERS.trans[0][0]-(sv.runs.trans||0));
+  var a=kinaKind(hT,"trans",sv.runs.trans), b=kinaKind(hC,"conq",sv.runs.conq), wa=kinaKind(wT,"trans",0), wb=kinaKind(wC,"conq",0);
+  var inH={runs:a.runs+b.runs,kina:a.kina+b.kina,flat:a.flat+b.flat}, perW={runs:wa.runs+wb.runs,kina:wa.kina+wb.kina,flat:wa.flat+wb.flat};
   var notes=[];
   if(!anyK) notes.push('Open <b>Edit</b> on a character and set its <b>Kina per run</b> to turn the energy into Kina.');
   else{
     if(inH.runs){
-      if(inH.kina<inH.flat-0.5) notes.push('<span class="bad">Only '+fullLeft+' full-Kina runs are left this week.</span> Running all '+inH.runs+' now loses '+fmtKina(inH.flat-inH.kina)+' Kina to the cut: keep the extra energy for next week.');
-      else notes.push('All '+inH.runs+' runs in hand pay full Kina ('+fullLeft+' full-Kina runs left this week).');
+      if(inH.kina<inH.flat-0.5) notes.push('Running everything in hand this week would lose '+fmtKina(inH.flat-inH.kina)+' to the Kina cut: only '+fullLeft(sv,"conq")+' Conquest and '+fullLeft(sv,"trans")+' Transcendence runs still pay full. The run list already holds the extra back.');
+      else notes.push('All '+inH.runs+' runs in hand pay full Kina.');
     }
-    if(perW.kina<perW.flat-0.5) notes.push('A week of energy is '+perW.runs+' runs but only '+fullW+' pay full Kina, so '+fmtKina(perW.flat-perW.kina)+' a week goes to the cut.');
+    if(perW.kina<perW.flat-0.5) notes.push('A week of energy is '+perW.runs+' runs, more than the full-Kina runs in a week, so '+fmtKina(perW.flat-perW.kina)+' a week goes to the cut.');
     if(unset) notes.push(unset+' character'+(unset===1?' has':'s have')+' no Kina per run yet and count'+(unset===1?'s':'')+' as 0.');
     if(sv.kgoal>0){
       var left=sv.kgoal-inH.kina;
@@ -614,128 +796,34 @@ function kinaTile(n,sv,chars){
       else if(perW.kina>0) notes.push('Goal '+fmtKina(sv.kgoal)+': '+fmtKina(inH.kina)+' in hand, then '+fmtKina(perW.kina)+' a week. <span class="good">About '+(left/perW.kina).toFixed(1)+' weeks.</span>');
     }
   }
-  return '<div class="tile kina"><div class="lbl"><span>Kina from energy</span><span class="pct">server total</span></div>'+
+  return '<details class="fold" data-fold="'+esc(key)+'"'+foldOpen(key)+'><summary>Kina outlook<span>'+(anyK?fmtKina(inH.kina)+' in hand · '+fmtKina(perW.kina)+' a week':'set Kina per run on a character')+'</span></summary><div class="in">'+
     '<div class="kscroll"><table class="ktab"><thead><tr><th>Character</th><th>Kina / run</th><th>Runs in hand</th><th>Kina in hand</th><th>Runs / week</th><th>Kina / week</th></tr></thead><tbody>'+rows+
     '<tr class="sum"><td>Total</td><td></td><td>'+inH.runs+'</td><td class="'+(anyK?'k':'na')+'">'+(anyK?fmtKina(inH.kina):'&mdash;')+'</td><td>'+perW.runs+'</td><td class="'+(anyK?'k':'na')+'">'+(anyK?fmtKina(perW.kina):'&mdash;')+'</td></tr></tbody></table></div>'+
     '<div class="kopts"><label>Pass energy per character a week <input type="number" min="0" max="2000" step="10" value="'+pass+'" '+ctx+' data-kopt="pass"></label>'+
     '<label>Kina goal <input inputmode="decimal" maxlength="12" placeholder="e.g. 800m" value="'+(sv.kgoal?fmtKina(sv.kgoal):'')+'" '+ctx+' data-kopt="kgoal"></label></div>'+
     notes.map(function(t){ return '<div class="hint">'+t+'</div>'; }).join("")+
-  '</div>';
-}
-
-function listHTML(label,items,state,ctx,opts){
-  var done=0,total=0,c=opts.chr||null;
-  var rows=items.filter(function(it){
-    if(it.opt&&!more()) return false;
-    if(it.memberOnly&&!opts.member) return false;
-    if(it.maxKey&&c&&!(c[it.maxKey]>0)) return false;
-    return true;
-  }).map(function(it){
-    var v=state[it.id]||0, max=itemMax(it,c), isDone=it.kind==="check"?!!v:v>=max;
-    total++; if(isDone) done++;
-    var ctrls;
-    if(it.kind==="check"){
-      ctrls='<button type="button" class="chkb" '+ctx+' data-id="'+it.id+'" data-d="1" aria-label="Toggle done">'+(isDone?'Done &#10003;':'Done')+'</button>';
-    }else if(it.down){
-      /* charges left: the blue button spends one, + gives one back */
-      ctrls='<span class="cnt num">'+(max-v)+' / '+max+'</span>'+
-        '<button type="button" class="plus" '+ctx+' data-id="'+it.id+'" data-d="1" aria-label="Use one"'+(v>=max?' disabled':'')+'>&minus;</button>'+
-        '<button type="button" class="minus" '+ctx+' data-id="'+it.id+'" data-d="-1" aria-label="Give one back"'+(v<=0?' disabled':'')+'>+</button>'+
-        '<button type="button" class="maxb" '+ctx+' data-id="'+it.id+'" data-max="1" title="'+(isDone?'Back to '+max+' left':'Use all '+max)+'">'+(isDone?'Reset':'All')+'</button>';
-    }else{
-      ctrls='<span class="cnt num">'+v+' / '+max+'</span>'+
-        '<button type="button" class="minus" '+ctx+' data-id="'+it.id+'" data-d="-1" aria-label="Minus one"'+(v<=0?' disabled':'')+'>&minus;</button>'+
-        '<button type="button" class="plus" '+ctx+' data-id="'+it.id+'" data-d="1" aria-label="Plus one"'+(v>=max?' disabled':'')+'>+</button>'+
-        '<button type="button" class="maxb" '+ctx+' data-id="'+it.id+'" data-max="1" title="'+(isDone?'Back to 0':'Mark all '+max+' done')+'">'+(isDone?'Clear':'Max')+'</button>';
-    }
-    return '<div class="row'+(isDone?' done':'')+(it.warn?' warn':'')+(it.energy?' energy':'')+'" '+ctx+' data-id="'+it.id+'" data-kind="'+it.kind+'">'+
-      '<span class="chk">✓</span><span class="name">'+esc(it.name)+(it.note?'<small>'+esc(it.note)+'</small>':'')+'</span><span class="ctl">'+ctrls+'</span></div>';
-  }).join("");
-  if(!total) return '';
-  return '<div class="list"><div class="lhead"><span>'+label+'</span><span class="n'+(done>=total?' all':'')+'">'+done+' / '+total+'</span></div>'+rows+'</div>';
-}
-
-function charCard(c,sv){
-  var ctx='data-chr="'+c.id+'"';
-  var cap=odCap(sv), od=odyleNow(c,sv), bonus=c.bonus||0, total=od==null?null:od+bonus;
-  var cost=cubeCost(c), fill=fillIn(c.od,cap,3*H,15);
-  var ekO=c.id+':od', ekN=c.id+':nm';
-  var odHTML;
-  if(od==null||editKeys[ekO]){
-    odHTML='<form class="efrm" '+ctx+' data-eform="od">'+
-      '<label>Energy<input type="number" name="od" min="0" max="'+cap+'" step="1" value="'+(od==null?'':od)+'" placeholder="0" aria-label="Odyle Energy"></label>'+
-      '<label class="blue">(+ Bonus)<input type="number" name="bonus" min="0" max="'+BONUS_CAP+'" step="1" value="'+bonus+'" aria-label="Bonus energy"></label>'+
-      '<span class="cap">/ '+cap+'</span>'+
-      '<div class="ebtns"><button type="button" class="btn" data-efull="'+cap+'">Full</button><button type="button" class="btn" data-ezero="1">Empty</button><button type="submit" class="btn primary">Save</button>'+(od==null?'':'<button type="button" class="btn" data-ecancel="1">Cancel</button>')+'</div>'+
-      '<div class="hint">Type the two numbers the game shows, like 120 (+675) / 840.</div></form>';
-  }else{
-    var atCap=od>=cap;
-    var state=atCap?'<span class="bad">FULL, spend it</span>':(fill!=null?'full in '+fmtDur(fill):'');
-    odHTML='<div class="bignum"><b class="editable num" '+ctx+' data-editkey="'+ekO+'" title="Tap to correct">'+od+'</b>'+
-      '<span class="bonus num editable" '+ctx+' data-editkey="'+ekO+'" title="Bonus energy from items. Tap to correct">(+'+bonus+')</span><span class="num">/ '+cap+'</span>'+
-      '<button type="button" class="btn ghost small pen" '+ctx+' data-editkey="'+ekO+'" title="Type the numbers you see in game">&#9998;</button></div>'+
-      '<div class="meter"><i class="'+(atCap?'full':'')+'" style="width:'+Math.round(od/cap*100)+'%"></i></div>'+
-      '<div class="hint">'+state+(state?' · ':'')+'<span class="num">'+Math.floor(total/cost)+'</span> cubes in hand'+(c.kpr?' · <span class="num">'+fmtKina(Math.floor(total/cost)*runKina(c.kpr,c.x2))+'</span> Kina':'')+'</div>';
-  }
-  var canRun=od==null||total>=cost;
-  var runs='<div class="runs">'+
-    '<button type="button" class="btn conq" '+ctx+' data-log="conq"'+(canRun?'':' disabled')+'>Conquest run<small>−'+cost+' energy</small></button>'+
-    '<button type="button" class="btn trans" '+ctx+' data-log="trans"'+(canRun?'':' disabled')+'>Transcendence run<small>−'+cost+' energy</small></button>'+
-    '<button type="button" class="btn x2'+(c.x2?' on':'')+'" '+ctx+' data-x2="1" title="Double injection: 80 energy, one claim, one run">×2</button></div>';
-  var undo=c.last?'<div class="undo"><span>Last: '+(c.last.kind==="conq"?"Conquest":"Transcendence")+' run</span><button type="button" class="btn small" '+ctx+' data-undo="1">Undo</button></div>':'';
-
-  var nm=nmNow(c), ncap=nmCap(c), nmHTML;
-  if(nm==null||editKeys[ekN]){
-    nmHTML='<form class="efrm" '+ctx+' data-eform="nm">'+
-      '<label>Charges<input type="number" name="v" min="0" max="'+ncap+'" step="1" value="'+(nm==null?'':nm)+'" placeholder="0" aria-label="Nightmare charges"></label><span class="cap">/ '+ncap+'</span>'+
-      '<div class="ebtns"><button type="submit" class="btn primary">Save</button>'+(nm==null?'':'<button type="button" class="btn" data-ecancel="1">Cancel</button>')+'</div>'+
-      '<div class="hint">Type the charges you see in game. +2 at every daily reset.</div></form>';
-  }else{
-    nmHTML='<div class="row2"><span class="bignum"><b class="editable num" '+ctx+' data-editkey="'+ekN+'" title="Tap to correct">'+nm+'</b><span class="num">/ '+ncap+'</span></span>'+
-      '<span class="hint">'+(nm>=ncap?'<span class="bad">bank full</span>':'+2 at reset')+'</span>'+
-      '<button type="button" class="btn ghost small" style="margin-left:auto;border:1px solid var(--border)" '+ctx+' data-editkey="'+ekN+'" title="Type the number you see in game">&#9998;</button></div>'+
-      '<div class="meter" style="margin-top:8px"><i class="nm'+(nm>=ncap?' full':'')+'" style="width:'+Math.round(nm/ncap*100)+'%"></i></div>'+
-      '<div class="btns"><button type="button" class="btn" style="border:2px solid var(--nm)" '+ctx+' data-nmd="-1"'+(nm<=0?' disabled':'')+'>Run &minus;1</button>'+
-      '<button type="button" class="btn" '+ctx+' data-nmd="1"'+(nm>=ncap?' disabled':'')+'>+1</button></div>';
-  }
-  var gs=c.gs?(' · '+fmtN(c.gs)+' GS'):'';
-  return '<article class="card'+(c.role==="main"?' main':'')+'">'+
-    '<div class="chead"><span class="role'+(c.role==="main"?' main':'')+'">'+c.role+'</span><h3>'+esc(c.name)+'</h3>'+
-      '<button type="button" class="btn small ghost edit" '+ctx+' data-edit="1" aria-label="Edit character">✎ Edit</button>'+
-      '<span class="sub">'+esc(c.cls)+gs+(c.kpr?' · '+fmtKina(c.kpr)+' Kina per doubled run':'')+'</span></div>'+
-    '<div class="block odyle"><div class="lbl"><span>Odyle Energy</span><span class="r num">+15 / 3 h</span></div>'+odHTML+runs+undo+'</div>'+
-    '<div class="block nm"><div class="lbl"><span>Nightmare</span><span class="r">2 a day, banks '+ncap+'</span></div>'+nmHTML+'</div>'+
-    listHTML('Daily',CHAR_DAILY,c.daily,ctx+' data-scope="daily"',{member:sv.membership,chr:c})+
-    listHTML('Resets Thu and Sat',CHAR_CYCLE,c.cycle,ctx+' data-scope="cycle"',{member:sv.membership,chr:c})+
-    listHTML('Weekly',CHAR_WEEKLY,c.weekly,ctx+' data-scope="weekly"',{member:sv.membership,chr:c})+
-  '</article>';
+  '</div></details>';
 }
 
 /* ---- events ---------------------------------------------------------- */
 function charById(id){ for(var i=0;i<S.chars.length;i++) if(S.chars[i].id===id) return S.chars[i]; return null; }
-function stateFor(el){
-  var scope=el.getAttribute("data-scope");
-  if(el.hasAttribute("data-chr")){ var c=charById(el.getAttribute("data-chr")); return c?c[scope]:null; }
-  var sv=srv(el.getAttribute("data-srv")); return sv[scope];
-}
-function defsFor(el){
-  var chr=el.hasAttribute("data-chr"), daily=el.getAttribute("data-scope")==="daily";
-  if(chr&&el.getAttribute("data-scope")==="cycle") return CHAR_CYCLE;
-  return chr?(daily?CHAR_DAILY:CHAR_WEEKLY):(daily?SRV_DAILY:SRV_WEEKLY);
-}
-function bumpItem(el,d,toMax){
-  var id=el.getAttribute("data-id"), def=null;
-  defsFor(el).forEach(function(it){ if(it.id===id) def=it; });
-  var st=stateFor(el); if(!st||!def) return;
-  var c=el.hasAttribute("data-chr")?charById(el.getAttribute("data-chr")):null;
-  var cur=st[id]||0, nv;
-  if(def.kind==="check"){ nv=cur?0:1; }
-  else{ var max=itemMax(def,c); nv=toMax?(cur>=max?0:max):Math.max(0,Math.min(max,cur+d)); }
+function bumpTask(el){
+  var chr=el.hasAttribute("data-chr"), c=chr?charById(el.getAttribute("data-chr")):null, holder=chr?c:srv(el.getAttribute("data-srv"));
+  var id=el.getAttribute("data-task"), def=null;
+  (chr?CHAR_DEFS:SRV_DEFS).forEach(function(it){ if(it.id===id) def=it; });
+  if(!def||!holder) return;
+  var st=holder[def.scope]||(holder[def.scope]={}), cur=st[id]||0, d=parseInt(el.getAttribute("data-d"),10), nv;
+  if(def.kind==="check") nv=d>0?1:0;
+  else if(el.hasAttribute("data-all")) nv=itemMax(def,c);
+  else nv=Math.max(0,Math.min(itemMax(def,c),cur+d));
   if(nv===cur) return;
   st[id]=nv;
   if(def.energy&&c){ c.bonus=Math.max(0,Math.min(BONUS_CAP,(c.bonus||0)+def.energy*(nv-cur))); }
   save(); render();
 }
+root.addEventListener("toggle",function(e){
+  var d=e.target; if(d&&d.hasAttribute&&d.hasAttribute("data-fold")) folds[d.getAttribute("data-fold")]=d.open;
+},true);
 root.addEventListener("change",function(e){
   var el=e.target;
   if(el.hasAttribute("data-member")){ srv(el.getAttribute("data-member")).membership=el.checked; save(); render(); return; }
@@ -772,31 +860,30 @@ root.addEventListener("click",function(e){
   var ed=e.target.closest("[data-editkey]");
   if(ed){ editKeys[ed.getAttribute("data-editkey")]=true; render(); var inp=root.querySelector('form.efrm input'); if(inp){ inp.focus(); inp.select(); } return; }
   var btn=e.target.closest("button");
-  if(btn){
-    if(btn.hasAttribute("data-ecancel")){ editKeys={}; render(); return; }
-    if(btn.hasAttribute("data-efull")){ var fo=btn.closest("form"); fo.elements.od.value=btn.getAttribute("data-efull"); fo.elements.od.focus(); return; }
-    if(btn.hasAttribute("data-ezero")){ var fz=btn.closest("form"); fz.elements.od.value=0; fz.elements.bonus.value=0; fz.elements.od.focus(); return; }
-    if(btn.hasAttribute("data-nmd")){ var cn=charById(btn.getAttribute("data-chr")); if(cn&&cn.nm){ cn.nm=bumpDaily(cn.nm,nmCap(cn),2,parseInt(btn.getAttribute("data-nmd"),10)); save(); render(); } return; }
-    if(btn.hasAttribute("data-keyd")){ var svk=srv(btn.getAttribute("data-srv")), kk=btn.getAttribute("data-keyd"); var capk=kk==="shugo"?(svk.membership?21:12):7, ratek=kk==="shugo"?3:1; if(svk.track[kk]){ svk.track[kk]=bumpDaily(svk.track[kk],capk,ratek,parseInt(btn.getAttribute("data-d"),10)); save(); render(); } return; }
-    if(btn.hasAttribute("data-max")){ bumpItem(btn,0,true); return; }
-    if(btn.classList.contains("plus")||btn.classList.contains("chkb")){ bumpItem(btn,1); return; }
-    if(btn.hasAttribute("data-edit")){ openChar(charById(btn.getAttribute("data-chr"))); return; }
-    if(btn.hasAttribute("data-log")){ logRun(charById(btn.getAttribute("data-chr")),btn.getAttribute("data-log")); return; }
-    if(btn.hasAttribute("data-undo")){ undoRun(charById(btn.getAttribute("data-chr"))); return; }
-    if(btn.hasAttribute("data-x2")){ var c=charById(btn.getAttribute("data-chr")); if(c){ c.x2=!c.x2; save(); render(); } return; }
-    if(btn.hasAttribute("data-run")){ var sv2=srv(btn.getAttribute("data-srv")); var k=btn.getAttribute("data-run"); sv2.runs[k]=Math.max(0,(sv2.runs[k]||0)+parseInt(btn.getAttribute("data-d"),10)); save(); render(); return; }
-    if(btn.classList.contains("minus")){ bumpItem(btn,-1); return; }
+  if(!btn) return;
+  if(btn.hasAttribute("data-ecancel")){ editKeys={}; render(); return; }
+  if(btn.hasAttribute("data-efull")){ var fo=btn.closest("form"); fo.elements.od.value=btn.getAttribute("data-efull"); fo.elements.od.focus(); return; }
+  if(btn.hasAttribute("data-ezero")){ var fz=btn.closest("form"); fz.elements.od.value=0; fz.elements.bonus.value=0; fz.elements.od.focus(); return; }
+  if(btn.hasAttribute("data-log")){ logRun(charById(btn.getAttribute("data-chr")),btn.getAttribute("data-log")); return; }
+  if(btn.hasAttribute("data-task")){ bumpTask(btn); return; }
+  if(btn.hasAttribute("data-nmd")){ var cn=charById(btn.getAttribute("data-chr")); if(cn&&cn.nm){ cn.nm=bumpDaily(cn.nm,nmCap(cn),2,parseInt(btn.getAttribute("data-nmd"),10)); save(); render(); } return; }
+  if(btn.hasAttribute("data-keyd")){
+    var svk=srv(btn.getAttribute("data-srv")), kk=btn.getAttribute("data-keyd"), kdef=null;
+    KEYS.forEach(function(k){ if(k.id===kk) kdef=k; });
+    if(kdef&&svk.track[kk]){ svk.track[kk]=bumpDaily(svk.track[kk],kdef.cap(svk),kdef.rate,parseInt(btn.getAttribute("data-d"),10)); save(); render(); }
     return;
   }
-  var row=e.target.closest(".row[data-id]"); if(row&&!e.target.closest("button")) bumpItem(row,1);
+  if(btn.hasAttribute("data-edit")){ openChar(charById(btn.getAttribute("data-chr"))); return; }
+  if(btn.hasAttribute("data-undo")){ undoRun(charById(btn.getAttribute("data-chr"))); return; }
+  if(btn.hasAttribute("data-run")){ var sv2=srv(btn.getAttribute("data-srv")); var k=btn.getAttribute("data-run"); sv2.runs[k]=Math.max(0,(sv2.runs[k]||0)+parseInt(btn.getAttribute("data-d"),10)); save(); render(); return; }
 });
 function logRun(c,kind){
   if(!c) return;
-  var sv=srv(c.server), cost=cubeCost(c), cap=odCap(sv);
+  var sv=srv(c.server), cost=costOf(kind), cap=odCap(sv);
   var last={kind:kind,regen:0,bonus:0};
   if(c.od){
     var od=odyleNow(c,sv), bonus=c.bonus||0;
-    if(od+bonus<cost){ toast("Not enough energy for a "+cost+" cube"); return; }
+    if(od+bonus<cost){ toast("Not enough energy for a "+cost+"-energy claim"); return; }
     var fromRegen, fromBonus;
     if(spendOrder()==="bonus"){ fromBonus=Math.min(bonus,cost); fromRegen=cost-fromBonus; }
     else{ fromRegen=Math.min(od,cost); fromBonus=cost-fromRegen; }
@@ -804,7 +891,7 @@ function logRun(c,kind){
     last.regen=fromRegen; last.bonus=fromBonus;
   }
   sv.runs[kind]=(sv.runs[kind]||0)+1;
-  if(kind==="trans"&&(c.weekly.transw||0)<10){ c.weekly.transw=(c.weekly.transw||0)+1; last.tw=1; }
+  if(kind==="trans"&&(c.weekly.transw||0)<TRANS_GOAL){ c.weekly.transw=(c.weekly.transw||0)+1; last.tw=1; }
   c.last=last; save(); render();
 }
 function undoRun(c){
@@ -831,7 +918,6 @@ function openChar(c){
   document.getElementById("fStone").value=c?c.stoneMax:"";
   document.getElementById("fKpr").value=c&&c.kpr?fmtKina(c.kpr):"";
   document.getElementById("fNmCap").value=c?nmCap(c):"";
-  document.getElementById("fX2").value=c?(c.x2?"1":"0"):"1";
   document.getElementById("delChar").hidden=!c;
   dlg.showModal();
 }
@@ -850,7 +936,6 @@ document.getElementById("charForm").addEventListener("submit",function(e){
   var sm=parseInt(document.getElementById("fStone").value,10); o.stoneMax=isNaN(sm)?(role==="main"?20:4):Math.max(0,sm);
   var kp=parseKina(document.getElementById("fKpr").value); o.kpr=kp==null?0:kp;
   var nc=parseInt(document.getElementById("fNmCap").value,10); o.nmCap=isNaN(nc)||nc<1?14:nc;
-  o.x2=document.getElementById("fX2").value==="1";
   if(role==="main") S.chars.forEach(function(c){ if(c!==o&&c.server===server&&c.role==="main") c.role="alt"; });
   if(!editingChar) S.chars.push(o);
   srv(server); save(); dlg.close(); render();
@@ -859,7 +944,7 @@ var cdlg=document.getElementById("confirmDlg");
 document.getElementById("delChar").addEventListener("click",function(){
   if(!editingChar) return;
   document.getElementById("confirmTitle").textContent="Delete "+editingChar.name+"?";
-  document.getElementById("confirmText").textContent="Its checklist and trackers are removed. The server panel stays while other characters use it.";
+  document.getElementById("confirmText").textContent="Its run list and trackers are removed. The server panel stays while other characters use it.";
   cdlg.showModal();
 });
 document.getElementById("confirmNo").addEventListener("click",function(){ cdlg.close(); });
@@ -875,12 +960,17 @@ var sdlg=document.getElementById("settingsDlg");
 document.getElementById("settingsBtn").addEventListener("click",function(){
   document.getElementById("optMore").checked=more();
   document.getElementById(spendOrder()==="bonus"?"spendBonus":"spendRegen").checked=true;
+  document.getElementById("cc"+costOf("conq")).checked=true;
+  document.getElementById("tc"+costOf("trans")).checked=true;
   sdlg.showModal();
 });
 document.getElementById("settingsClose").addEventListener("click",function(){ sdlg.close(); });
 document.getElementById("optMore").addEventListener("change",function(e){ S.ui.more=e.target.checked; editKeys={}; save(); render(); });
 document.getElementById("spendRegen").addEventListener("change",function(){ S.ui.spend="regen"; save(); });
 document.getElementById("spendBonus").addEventListener("change",function(){ S.ui.spend="bonus"; save(); });
+["cc80","cc40","tc80","tc40"].forEach(function(id){
+  document.getElementById(id).addEventListener("change",function(){ S.ui[id.slice(0,2)]=parseInt(id.slice(2),10); save(); render(); });
+});
 var io=document.getElementById("ioDlg"), ioMode="export";
 document.getElementById("exportBtn").addEventListener("click",function(){
   ioMode="export"; document.getElementById("ioTitle").textContent="Export";
@@ -910,7 +1000,7 @@ function toast(m){ toastEl.textContent=m; toastEl.style.display="block"; clearTi
 
 /* ---- boot ------------------------------------------------------------ */
 applyResets(); save(); render(); tickClock(); setInterval(tickClock,30e3);
-document.addEventListener("visibilitychange",function(){ if(!document.hidden){ tickClock(); render(); } });
+document.addEventListener("visibilitychange",function(){ if(!document.hidden){ tickClock(); if(!busy()) render(); } });
 })();
 </script>
 <script src="https://www.loseii.com/nav.js" defer></script>
