@@ -6,7 +6,7 @@ const path = require('path');
 const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
 const m = html.match(/\/\* KINA-MATH:BEGIN[\s\S]*?\/\* KINA-MATH:END \*\//);
 if (!m) { console.error('index.html: no KINA-MATH block'); process.exit(1); }
-const K = new Function('var H=3600e3, D=24*H;\n' + m[0] + '\nreturn {TIERS:TIERS,REGEN_WEEK:REGEN_WEEK,parseKina:parseKina,fmtKina:fmtKina,slotMults:slotMults,claimKina:claimKina,kinaKind:kinaKind,planConquest:planConquest,planTrans:planTrans,weekEnergy:weekEnergy,lastDaily:lastDaily,lastWeekly:lastWeekly,lastCycle:lastCycle,nextCycle:nextCycle,gridTick:gridTick,bankOverflow:bankOverflow,nmOverflow:nmOverflow};')();
+const K = new Function('var H=3600e3, D=24*H;\n' + m[0] + '\nreturn {TIERS:TIERS,REGEN_WEEK:REGEN_WEEK,parseKina:parseKina,fmtKina:fmtKina,slotMults:slotMults,claimKina:claimKina,kinaKind:kinaKind,planConquest:planConquest,planTrans:planTrans,weekEnergy:weekEnergy,lastDaily:lastDaily,lastWeekly:lastWeekly,lastCycle:lastCycle,nextCycle:nextCycle,gridTick:gridTick,ticksBefore:ticksBefore,bankOverflow:bankOverflow,nmOverflow:nmOverflow};')();
 
 let fails = 0;
 function eq(label, got, want) {
@@ -119,6 +119,9 @@ eq('corridor: from Saturday reset the next clear is Thursday', iso(K.nextCycle(U
 eq('last tick before 22:45 UTC is 22:00', iso(K.gridTick(U(29, 22, 45))), '2026-11-29T22:00');
 eq('the daily reset is a tick', iso(K.gridTick(U(29, 7))), '2026-11-29T07:00');
 eq('a minute before it, the last tick was 04:00', iso(K.gridTick(U(29, 6, 59))), '2026-11-29T04:00');
+eq('Sunday 22:45 UTC to the Wednesday reset: 18 energy ticks', K.ticksBefore(U(29, 22, 45), U(32, 7)), 18);
+eq('the tick at the reset itself does not count', [K.ticksBefore(U(32, 4, 30), U(32, 7)), K.ticksBefore(U(32, 3, 59), U(32, 7))], [0, 1]);
+eq('a full week has 55 ticks before the next reset', K.ticksBefore(U(25, 7), U(32, 7)), 55);
 eq('Nightmare 4 / 14: full after 5 resets, the 6th loses 2', K.nmOverflow(4, 14), { resets: 6, lost: 2 });
 eq('Nightmare 3 / 14: the 6th reset loses 1', K.nmOverflow(3, 14), { resets: 6, lost: 1 });
 eq('Nightmare 0 / 14: the 8th reset loses 2', K.nmOverflow(0, 14), { resets: 8, lost: 2 });
