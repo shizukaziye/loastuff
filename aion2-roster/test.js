@@ -6,7 +6,7 @@ const path = require('path');
 const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
 const m = html.match(/\/\* KINA-MATH:BEGIN[\s\S]*?\/\* KINA-MATH:END \*\//);
 if (!m) { console.error('index.html: no KINA-MATH block'); process.exit(1); }
-const K = new Function('var H=3600e3, D=24*H;\n' + m[0] + '\nreturn {TIERS:TIERS,REGEN_WEEK:REGEN_WEEK,parseKina:parseKina,fmtKina:fmtKina,slotMults:slotMults,claimKina:claimKina,kinaKind:kinaKind,planConquest:planConquest,weekEnergy:weekEnergy,lastDaily:lastDaily,lastWeekly:lastWeekly,lastCycle:lastCycle,nextCycle:nextCycle,gridTick:gridTick,bankOverflow:bankOverflow,nmOverflow:nmOverflow};')();
+const K = new Function('var H=3600e3, D=24*H;\n' + m[0] + '\nreturn {TIERS:TIERS,REGEN_WEEK:REGEN_WEEK,parseKina:parseKina,fmtKina:fmtKina,slotMults:slotMults,claimKina:claimKina,kinaKind:kinaKind,planConquest:planConquest,planTrans:planTrans,weekEnergy:weekEnergy,lastDaily:lastDaily,lastWeekly:lastWeekly,lastCycle:lastCycle,nextCycle:nextCycle,gridTick:gridTick,bankOverflow:bankOverflow,nmOverflow:nmOverflow};')();
 
 let fails = 0;
 function eq(label, got, want) {
@@ -81,6 +81,21 @@ const pf2 = K.planConquest(roster.map((c) => Object.assign({}, c, { fix: c.id ==
 eq('one small target: the other 31 runs are shared out', ['ranger2', 'cleric', 'main', 'chanter'].map((id) => pf2[id].full), [5, 13, 18, 0]);
 eq('a target of 0 keeps a character out', K.planConquest([{ id: 'a', k: 9, e: 800, t: 0, fix: 0 }, { id: 'b', k: 1, e: 800, t: 0 }], 84, 80, 40), { a: { full: 0, can: 10, fixed: true }, b: { full: 10, can: 10 } });
 eq('a target may go past the full-Kina runs left', K.planConquest([{ id: 'a', k: 1, e: 8000, t: 0, fix: 50 }, { id: 'b', k: 9, e: 800, t: 0 }], 36, 80, 40), { a: { full: 50, can: 100, fixed: true }, b: { full: 0, can: 10 } });
+// a priority puts a character at the front of the queue for the full-Kina runs
+const starred = roster.map((c) => Object.assign({}, c, { p: { chanter: 100, templar: 200 }[c.id] }));
+const ps = K.planConquest(starred, 36, 80, 40);
+eq('starred Conquest: Chanter first (all 16), then Templar (13), then the rest', ['chanter', 'templar', 'ranger2', 'cleric', 'main', 'chanter2'].map((id) => ps[id].full), [16, 13, 7, 0, 0, 0]);
+const ps2 = K.planConquest(roster.map((c) => Object.assign({}, c, { p: { chanter: 200, templar: 100 }[c.id] })), 20, 80, 40);
+eq('stars rank in the order they were set', ['templar', 'chanter', 'ranger2'].map((id) => ps2[id].full), [13, 7, 0]);
+const pm = K.planConquest(roster.map((c) => Object.assign({}, c, { p: c.id === 'chanter2' ? 1 : undefined, fix: c.id === 'ranger2' ? 30 : undefined })), 36, 80, 40);
+eq('a typed target still comes before a star', [pm.ranger2.full, pm.chanter2.full, pm.cleric.full], [30, 6, 0]);
+// Transcendence: 15 full-Kina runs left, Templar owes 8 and Chanter2 owes 10
+const owed = [{ id: 'templar', k: 800000, t: 8 }, { id: 'chanter2', k: 600000, t: 10 }, { id: 'main', k: 960000, t: 0 }];
+eq('full-Kina Transcendence goes to the better-paying character', K.planTrans(owed, 15), { main: { full: 0, owed: 0 }, templar: { full: 8, owed: 8 }, chanter2: { full: 7, owed: 10 } });
+const pt = K.planTrans(owed.map((c) => Object.assign({}, c, { p: c.id === 'chanter2' ? 5 : undefined })), 15);
+eq('a starred Transcendence takes them first', [pt.chanter2.full, pt.templar.full], [10, 5]);
+eq('no full-Kina Transcendence left', K.planTrans(owed, 0).templar, { full: 0, owed: 8 });
+eq('Kina follows the priority order, not the best payer', [K.kinaKind([{ n: 10, k: 300000, o: 1 }, { n: 8, k: 400000 }], 'trans', 41).kina, K.kinaKind([{ n: 10, k: 300000 }, { n: 8, k: 400000 }], 'trans', 41).kina], [5960000, 6020000]);
 eq('energy owed to Transcendence is kept back', K.planConquest([{ id: 'a', k: 1, e: 400, t: 10 }], 84, 80, 40).a, { full: 0, can: 0 });
 eq('an 80-energy Transcendence keeps back twice as much', K.planConquest([{ id: 'a', k: 1, e: 1000, t: 5 }], 84, 80, 80).a, { full: 7, can: 7 });
 
