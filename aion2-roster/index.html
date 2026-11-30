@@ -240,6 +240,8 @@ dialog h3{margin:0 0 12px;font-size:20px}
 .frow label{color:var(--dim)}
 .frow input,.frow select{width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:9px 10px;font-size:16px;font-family:inherit}
 .frow .help{grid-column:2;font-size:13px;color:var(--dim);margin-top:-4px}
+.posrow{display:flex;gap:8px;align-items:center}
+.posrow span{flex:1;text-align:center;color:var(--dim);font-size:14px}
 .fbtns{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
 .fbtns .left{margin-right:auto}
 .note{font-size:14px;color:var(--dim);margin-top:6px}
@@ -289,7 +291,8 @@ textarea{width:100%;min-height:140px;background:var(--panel2);color:var(--text);
   <p><b>The tiles.</b> Each character is one tile, and its two big buttons are what matters most: Conquest and Transcendence, with the number left to run. Tap a button once per run. Under the energy, the tile says how many runs that energy is. The four small buttons are the rest: Ascension Trial, Abyss Corridor, Nightmare, and the energy you craft or buy (Substance Morph and Wind Breeze stones together). Tap one each time you do it; a finished one shows a tick, and tapping it again gives one back. Undo takes back the last tap. The pencil next to the energy types the numbers the game shows, and the cog edits the character.</p>
   <p><b>The Planner.</b> The Planner button opens every character on one sheet: its energy now and by the weekly reset, and how many Transcendence and Conquest runs you want from it. Change a number and the tiles follow. The sheet shows the energy that takes, what is left over or short, where the two server counters end, and how much Kina is lost to the cut.</p>
   <p><b>Shared trackers.</b> Shugo Festa keys, Invasion keys, Duties and the Daily Dungeon sit on the server's top line. Tap one when you use or do it; the pencil types the number of keys you see in game, and the keys refill by themselves at the daily reset.</p>
-  <p><b>Priority.</b> The star next to Conquest or Transcendence puts that first on that character, and the schedule is redone around it. A starred Conquest takes the full-Kina Conquest runs before the others (as many as the character can run), a starred Transcendence takes the full-Kina Transcendence runs first, and the tile moves to the front. Several stars rank in the order you set them. Tap the star again to remove it.</p>
+  <p><b>Order.</b> Tiles sit in the order of your roster. To move one, open its cog and use Earlier or Later.</p>
+  <p><b>Priority.</b> The star next to Conquest or Transcendence puts that first on that character, and the schedule is redone around it. A starred Conquest takes the full-Kina Conquest runs before the others (as many as the character can run), a starred Transcendence takes the full-Kina Transcendence runs first, and the tile gets a gold edge. Several stars rank in the order you set them. Tap the star again to remove it.</p>
   <p><b>Transcendence and Conquest.</b> Every character owes 10 Transcendence runs a week, for the gold gear at 3, 6 and 10. The Conquest row is the number worth running this week: the full-Kina Conquest runs left on the server go to the characters with the highest Kina per run first, after each has kept enough energy for the Transcendence it still owes. Energy past that is held for next week, when the tier is back at 100%. To choose the number yourself, tap the pencil on a Conquest row or Set Conquest target under a card: that character then counts down from your number until the weekly reset, and the others share what is left of the full-Kina runs. Settings picks whether a Conquest or a Transcendence claim is 80 or 40 energy; a 40-energy claim pays half the Kina and still counts as one run.</p>
   <table>
     <tr><th>Item</th><th>Limit</th><th>Scope</th></tr>
@@ -334,6 +337,7 @@ textarea{width:100%;min-height:140px;background:var(--panel2);color:var(--text);
     <div class="frow"><label for="fStone">Stone limit</label><input id="fStone" type="number" min="0" max="99" step="1" placeholder="20 main / 4 alt"><div class="help">Wind Breeze Odyle stones per week on this character (membership). 0 hides the row</div></div>
     <div class="frow"><label for="fNmCap">Nightmare bank</label><input id="fNmCap" type="number" min="1" max="99" step="1" placeholder="14"><div class="help">The most charges this character holds: for 4 / 12 in game, type 12</div></div>
     <div class="frow"><label for="fNm">Nightmare now</label><input id="fNm" type="number" min="0" max="99" step="1" placeholder="charges"><div class="help">The charges it holds right now. It gains 2 at every daily reset</div></div>
+    <div class="frow" id="fPosRow" hidden><label>Position</label><div class="posrow"><button type="button" class="btn" id="moveL">&#9664; Earlier</button><span id="fPos" class="num"></span><button type="button" class="btn" id="moveR">Later &#9654;</button></div><div class="help">Where this tile sits among the characters on its server. It moves right away</div></div>
     <div class="fbtns">
       <button type="button" class="btn danger left" id="delChar" hidden>Delete</button>
       <button type="button" class="btn" id="cancelChar">Cancel</button>
@@ -652,8 +656,6 @@ function serverPlan(sv,chars){
 
 /* ---- rendering ------------------------------------------------------- */
 var SHORT={ascension:"Ascension",corridor:"Corridor"};
-/* a character with a starred Conquest or Transcendence goes to the front, in the order the stars were set */
-function pinOf(c){ var p=c.prio||{}; return Math.min(p.conq||Infinity,p.trans||Infinity); }
 function render(){
   lastDraw=Date.now();
   var servers={};
@@ -662,7 +664,7 @@ function render(){
   document.getElementById("empty").hidden=names.length>0;
   document.getElementById("serverList").innerHTML=names.map(function(n){return "<option value=\""+esc(n)+"\">";}).join("");
   root.innerHTML=names.map(function(n){
-    var sv=srv(n), chars=servers[n].slice().sort(function(a,b){ return pinOf(a)-pinOf(b) || (a.role==="main"?0:1)-(b.role==="main"?0:1) || a.name.localeCompare(b.name); });
+    var sv=srv(n), chars=servers[n];
     var plan=serverPlan(sv,chars), sh=sharedBtns(n,sv);
     return '<section class="server" data-server="'+esc(n)+'">'+
       '<div class="srv-head"><h2>'+esc(n)+'</h2>'+
@@ -918,7 +920,7 @@ function fillPlan(){
       '<button type="button" '+a+' data-d="1" aria-label="One more">+</button></span>';
   }
   document.getElementById("planBody").innerHTML=names.length?names.map(function(n){
-    var sv=srv(n), chars=servers[n].slice().sort(function(a,b){ return pinOf(a)-pinOf(b) || (a.role==="main"?0:1)-(b.role==="main"?0:1) || a.name.localeCompare(b.name); });
+    var sv=srv(n), chars=servers[n];
     var plan=serverPlan(sv,chars), tR=[], cR=[], sumT=0, sumC=0;
     var rows=chars.map(function(c){
       var e=energyOf(c,sv), byReset=e==null?null:e+ticks*15, tL=transLeft(c), cq=plan.conq[c.id].full, fixed=c.weekly.cqLeft!=null;
@@ -1193,8 +1195,28 @@ function openChar(c){
   document.getElementById("fKpr").value=c&&c.kpr?fmtKina(c.kpr):"";
   document.getElementById("fNmCap").value=c?nmCap(c):"";
   document.getElementById("delChar").hidden=!c;
+  showPos();
   dlg.showModal();
 }
+/* the tiles on a server, in roster order */
+function serverMates(c){ return S.chars.filter(function(x){ return x.server===c.server; }); }
+function showPos(){
+  var c=editingChar, row=document.getElementById("fPosRow");
+  row.hidden=!c; if(!c) return;
+  var m=serverMates(c), i=m.indexOf(c);
+  document.getElementById("fPos").textContent=(i+1)+" of "+m.length;
+  document.getElementById("moveL").disabled=i<=0;
+  document.getElementById("moveR").disabled=i>=m.length-1;
+}
+function moveChar(d){
+  var c=editingChar; if(!c) return;
+  var m=serverMates(c), o=m[m.indexOf(c)+d]; if(!o) return;
+  var a=S.chars.indexOf(c), b=S.chars.indexOf(o);
+  S.chars[a]=o; S.chars[b]=c;
+  save(); render(); showPos();
+}
+document.getElementById("moveL").addEventListener("click",function(){ moveChar(-1); });
+document.getElementById("moveR").addEventListener("click",function(){ moveChar(1); });
 document.getElementById("fRole").addEventListener("change",function(){ var d=this.value==="main"?"20":"4"; ["fMorph","fStone"].forEach(function(id){ var m=document.getElementById(id); if(!m.value||m.value==="20"||m.value==="4") m.value=d; }); });
 document.getElementById("addChar").addEventListener("click",function(){ openChar(null); });
 document.getElementById("cancelChar").addEventListener("click",function(){ dlg.close(); });
@@ -1289,6 +1311,17 @@ document.addEventListener("change",function(e){
 /* ---- boot ------------------------------------------------------------ */
 applyResets(); save(); render(); tickClock(); setInterval(tickClock,30e3);
 document.addEventListener("visibilitychange",function(){ if(!document.hidden){ tickClock(); if(!busy()) render(); } });
+window.addEventListener("storage",function(e){
+  if(e.key!==KEY||!e.newValue) return;
+  var o=null; try{ o=JSON.parse(e.newValue); }catch(err){}
+  if(!o||!o.chars) return;
+  S=migrate(o); editKeys={};
+  /* an open character form points at the old copy of that character, so it cannot stay open */
+  if(cdlg.open) cdlg.close(); if(dlg.open) dlg.close(); editingChar=null;
+  render();
+  if(planDlg.open) fillPlan();
+  if(moreDlg.open) fillMore();
+});
 })();
 </script>
 <script src="https://www.loseii.com/nav.js" defer></script>
