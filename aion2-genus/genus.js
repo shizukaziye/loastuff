@@ -79,7 +79,7 @@
      that side when you play for it; the other side gets the rest), bossGenus, acc (Accuracy in the fight), block (the
      Accuracy at which this boss stops parrying), parryPer100 and parryLoss, capWeight (how much of a capped stat's
      damage to count: Critical Hit and Accuracy are worth nothing once gear takes you past the cap). */
-  const OPTS = { stance: 'front', frontRate: 85, backRate: 70, bossGenus: 'cogni', acc: 1000, block: 1200, parryPer100: 6.7, parryLoss: 50, parryCap: 80, capWeight: 50 };
+  const OPTS = { stance: 'front', frontRate: 85, backRate: 70, bossGenus: 'cogni', acc: 1000, block: 1200, parryPer100: 6.7, parryLoss: 50, parryCap: 80, capWeight: 100 };
   function valuer(A2, inputs, opts) {
     const o = Object.assign({}, OPTS, opts);
     const s = A2.toState(inputs), p = A2.toParams(inputs);
@@ -118,9 +118,56 @@
       // what is still missing before each cap, and where the sheet stands now
       critHead: p.ccPer100 > 0 ? Math.max(0, (p.cap - s.cc) * 10000 / p.ccPer100) : 0, critRate: A2.clamp(s.cc, 0, p.cap), critCap: p.cap,
       accHead: short0, parryNow: parry(short0), parryOpen: open,
+      critKinks: [p.ccPer100 > 0 ? Math.max(0, (p.cap - s.cc) * 10000 / p.ccPer100) : 0].filter((k) => k > 0), accKinks: [short0].filter((k) => k > 0),
       bossGenus: o.bossGenus, front, back, stance: o.stance === 'back' ? 'back' : 'front'
     };
   }
+  /* Two sheets at once: today's (a) and a later one (b), such as Korea's endgame, where Global's stats are heading.
+     A line is worth the average of its worth on each, weighted t toward the later sheet. Lines priced by the unit
+     average their units; the three curves average point by point. Each sheet keeps its own caps, so the mixed
+     Critical Hit curve bends at the nearer cap and goes flat at the farther one (critKinks, accKinks).
+     Both must be built with the same stance, side rates, boss genus and capWeight. */
+  function mix(a, b, t) {
+    t = Math.min(1, Math.max(0, Number(t) || 0));
+    const both = (x, y) => (1 - t) * x + t * y;
+    const lin = {};
+    for (const k in a.lin) lin[k] = both(a.lin[k], b.lin[k] || 0);
+    const critAt = (x) => both(a.critAt(x), b.critAt(x)), accAt = (x) => both(a.accAt(x), b.accAt(x)), poolAt = (x) => both(a.poolAt(x), b.poolAt(x));
+    const critLines = (pts) => { const x = a.critLines(pts), y = b.critLines(pts); return { critDb: both(x.critDb, y.critDb), critAtk: both(x.critAtk, y.critAtk) }; };
+    const kinks = (x, y) => (t < 1 ? x : []).concat(t > 0 ? y : []).sort((m, n) => m - n);
+    const critKinks = kinks(a.critKinks, b.critKinks), accKinks = kinks(a.accKinks, b.accKinks);
+    return Object.assign({}, a, { lin, critAt, accAt, poolAt, critLines,
+      critMarg: (x) => Math.max(0, critAt(x + 1) - critAt(x)), accMarg: (x) => Math.max(0, accAt(x + 1) - accAt(x)),
+      poolMarg: (x) => Math.max(0, (poolAt(x + 0.1) - poolAt(x)) / 0.1),
+      critHead: critKinks.length ? critKinks[critKinks.length - 1] : 0, accHead: accKinks.length ? accKinks[accKinks.length - 1] : 0,
+      critKinks, accKinks, today: a, later: b, mix: t });
+  }
+  /* ---- the later sheet: a Korean endgame Ranger, read 2026-12-11 ----
+     Korea's service is a year older, so its sheets show where Global's stats are heading. `values` go on top of
+     Damage Math's MODEL_DEFAULTS; `opts` on top of the fight set in the rail. The README has the links.
+     Read in game (one Ranger's stat window, Inven, 2026-12-11): Attack, Critical Hit, Accuracy, Damage Boost, Weapon,
+       Critical and Front Damage Boost, Double, Perfect, Multi-hit, Combat Speed, Front Attack. Critical Attack is
+       from a second Ranger's window two days earlier.
+     Summed by aion2tool for the top-ranked Korean Rangers the same day (the window was scrolled past these): Attack
+       Increase, PvE Damage Boost, Penetration, the bow's range, PvE and Boss Attack, the shard bonus, cooldown.
+     Guessed: Attack Bonus (448 on the gear, plus the 135 a Global Daevanion board gives) and the 237 base Attack.
+     Not found, left at 0: Boss Damage Boost.
+     The boss: Double resist 30%, Critical Damage tolerance 25% and Weapon tolerance 15% are Korean tests. Nobody has
+       published Damage Tolerance or Defense for a current Korean raid, so both stay at the Global Ludra figures and
+       the two sheets differ only by what is known. Korea's crit cap is 80% and its dummy logs sit on it. Accuracy is
+       past the last published cut (2,800, Muspel's Grail). So Critical Hit and Accuracy lines are worth nothing here.
+     Multi-hit, the skill multiplier and the rest of the model keep Global's rules. */
+  const LATER = {
+    label: 'Korean endgame Ranger, December 2026',
+    values: {
+      sheetAtk: 13461, atkInc: 62.4, atkBonus: 583, baseAtk: 237, wdb: 88.6, rangeW: 175, perfect: 72.2, shard: 5, psdb: 242,
+      flatPve: 252, flatPos: 28, flatCrit: 100, pen: 2650,
+      db: 107.8, pveDb: 57.5, bossDb: 0, dbl: 62.8, posDb: 34.2, uptime: 85, combatSpeed: 96.7, cdr: 24.5, multiHit: 38.1,
+      critMode: 'manual', critChance: 80, critCap: 80, critRating: 4717, critInc: 0, critDmg: 78.8,
+      tol: 65, dblRes: 30, cdTol: 25, wTol: 15, def: 10000, critRes: 0
+    },
+    opts: { acc: 3507, block: 2800 }
+  };
   /* unit values for the solver: uc, ua and up are what a point of Critical Hit, of Accuracy and of the Damage Boost
      sum are priced at; critPts is the Critical Hit the plan expects to end with (for the crit-only lines) */
   function units(val, uc, ua, up, critPts) {
@@ -139,17 +186,19 @@
   /* A roll is even over its grade's range. The range is cut into bands that narrow toward the top, so a plan with a
      huge budget can hold out for rolls in the top 1% and so close in on a perfect set. */
   const ROLL = [0, 0.2, 0.4, 0.6, 0.75, 0.86, 0.93, 0.97, 0.99, 1];
-  function classAtoms(pool, unit, lam, cuts) {
+  /* unitT, when given, is the line's unit value on today's sheet alone: vt carries it for the lines priced by the
+     unit, so a plan made on two sheets can still say what it is worth on today's. */
+  function classAtoms(pool, unit, lam, cuts, unitT) {
     const out = [];
     cuts = cuts || ROLL;
     for (const id of pool.lines) {
       const u = unit(id); if (!(u > 0)) continue;
-      const ln = LINES[id];
+      const ln = LINES[id], ut = ln.grp !== 'other' ? 0 : unitT ? unitT(id) : u;
       for (const g of ['heroic', 'unique']) {
         const r = g === 'heroic' ? ln.h : ln.u, P = ODDS[g] / pool.size;
         for (let i = 1; i < cuts.length; i++) {
           const v = lam * u * (r[0] + (r[1] - r[0]) * (cuts[i - 1] + cuts[i]) / 2);
-          out.push({ p: P * (cuts[i] - cuts[i - 1]), v, vc: ln.grp === 'crit' ? v : 0, va: ln.grp === 'acc' ? v : 0, vp: ln.grp === 'pool' ? v : 0 });
+          out.push({ p: P * (cuts[i] - cuts[i - 1]), v, vc: ln.grp === 'crit' ? v : 0, va: ln.grp === 'acc' ? v : 0, vp: ln.grp === 'pool' ? v : 0, vt: u > 0 ? v * ut / u : 0 });
         }
       }
     }
@@ -162,10 +211,10 @@
     const w = (hi - lo) / m || 1, bins = [];
     for (const a of atoms) {
       const b = Math.min(m - 1, Math.floor((a.v - lo) / w));
-      const t = bins[b] || (bins[b] = { p: 0, v: 0, vc: 0, va: 0, vp: 0 });
-      t.p += a.p; t.v += a.p * a.v; t.vc += a.p * a.vc; t.va += a.p * (a.va || 0); t.vp += a.p * a.vp;
+      const t = bins[b] || (bins[b] = { p: 0, v: 0, vc: 0, va: 0, vp: 0, vt: 0 });
+      t.p += a.p; t.v += a.p * a.v; t.vc += a.p * a.vc; t.va += a.p * (a.va || 0); t.vp += a.p * a.vp; t.vt += a.p * (a.vt || 0);
     }
-    return bins.filter(Boolean).map((t) => ({ p: t.p, v: t.v / t.p, vc: t.vc / t.p, va: t.va / t.p, vp: t.vp / t.p }));
+    return bins.filter(Boolean).map((t) => ({ p: t.p, v: t.v / t.p, vc: t.vc / t.p, va: t.va / t.p, vp: t.vp / t.p, vt: t.vt / t.p }));
   }
 
   /* every way a press can land with 1..kmax useful lines; the rest of the probability is "nothing useful" */
@@ -252,12 +301,12 @@
   function forward(sol, start, keep) {
     const reach = new Float64Array(NS), W = sol.W;
     reach[start] = 1;
-    const out = { cost: 0, presses: 0, v: 0, vc: 0, va: 0, vp: 0, visits: [], chain: keep ? {} : null };
+    const out = { cost: 0, presses: 0, v: 0, vc: 0, va: 0, vp: 0, vt: 0, visits: [], chain: keep ? {} : null };
     for (let idx = 0; idx < NS; idx++) {
       const r = reach[idx];
       if (!validState(idx) || !(r > 0) || !(W[idx] > 0)) continue;
       const slots = openSlots(idx), c = pressCost(lockCount(idx) + sol.dead), w = W[idx];
-      let pL = 0, v = 0, vc = 0, va = 0, vp = 0;
+      let pL = 0, v = 0, vc = 0, va = 0, vp = 0, vt = 0;
       const tr = new Float64Array(NS);
       const ch = keep ? { cum: [], next: [], val: [] } : null;
       enumerate(slots, sol.grids, sol.pnz, (prob, cs, at, k) => {
@@ -266,14 +315,14 @@
         pL += prob;
         const m = pick.mask;
         let j = idx, gv = 0;
-        for (let i = 0; i < k; i++) if (!m || (m & (1 << i))) { gv += at[i].v; vc += prob * at[i].vc; va += prob * (at[i].va || 0); vp += prob * at[i].vp; if (m) j += STRIDE[cs[i]]; }
+        for (let i = 0; i < k; i++) if (!m || (m & (1 << i))) { gv += at[i].v; vc += prob * at[i].vc; va += prob * (at[i].va || 0); vp += prob * at[i].vp; vt += prob * (at[i].vt || 0); if (m) j += STRIDE[cs[i]]; }
         v += prob * gv;
         if (m) tr[j] += prob;
         if (ch) { ch.cum.push(pL); ch.next.push(m ? j : -1); ch.val.push(gv); }
       });
       if (!(pL > 0)) continue;
       out.cost += r * c / pL; out.presses += r / pL;
-      out.v += r * v / pL; out.vc += r * vc / pL; out.va += r * va / pL; out.vp += r * vp / pL;
+      out.v += r * v / pL; out.vc += r * vc / pL; out.va += r * va / pL; out.vp += r * vp / pL; out.vt += r * vt / pL;
       out.visits.push({ idx, weight: r / pL });
       for (let j = idx + 1; j < NS; j++) if (tr[j] > 0) reach[j] += r * tr[j] / pL;
       if (ch) { ch.pL = pL; ch.c = c; out.chain[idx] = ch; }
@@ -315,32 +364,34 @@
      done (the slope of its curve there). Past a cap that slope is zero, so the search below finds, for Critical Hit
      and then for Accuracy, the price at which the plan lands on the cap and no further.
      Critical Hit and Accuracy count at val.w of their damage (capWeight): `total` is that counted damage, `real` is
-     the damage on the sheet as it stands today with both at full. */
+     the damage on the sheet as it stands today with both at full. When val is a mix of two sheets, `total` is the
+     weighted figure, `real` is today's sheet alone and `realLater` the later sheet alone. */
   function plan(A2, inputs, opts, lam, boards, cfg) {
     cfg = Object.assign({ start: null, spread: 0, maxIt: 12 }, cfg);
     boards = boards || {};
-    const val = cfg.val || valuer(A2, inputs, opts), u0 = units0(val), w = val.w;
+    const val = cfg.val || valuer(A2, inputs, opts), u0 = units0(val), w = val.w, today = val.today || val;
     const useful = (b, i, x) => !!x && !!LINES[x.line] && poolOf(b, SLOT_CLASS[i]).lines.indexOf(x.line) >= 0 && !(x.line === 'genusDb' && val.bossGenus !== b);
-    const zero = () => ({ crit: 0, acc: 0, pool: 0, other: 0 });
-    const put = (t, uv, b, line, roll) => { const g = LINES[line].grp; if (g === 'crit') t.crit += critPts(uv, line, roll); else if (g === 'acc') t.acc += roll; else if (g === 'pool') t.pool += roll; else t.other += unitOn(uv, b, line) * roll; };
+    // other = the lines priced by the unit, in counted damage; today = the same lines on today's sheet alone
+    const zero = () => ({ crit: 0, acc: 0, pool: 0, other: 0, today: 0 });
+    const put = (t, uv, uvT, b, line, roll) => { const g = LINES[line].grp; if (g === 'crit') t.crit += critPts(uv, line, roll); else if (g === 'acc') t.acc += roll; else if (g === 'pool') t.pool += roll; else { t.other += unitOn(uv, b, line) * roll; t.today += unitOn(uvT, b, line) * roll; } };
     // what is locked, and what is on the boards at all (crit-only lines priced at the crit they sit on now)
     const cur = zero(), now = zero();
     let critSeen = 0;
     for (const b of BOARD_KEYS) { const sl = boards[b]; if (!sl) continue; for (let i = 1; i <= 9; i++) { const x = sl[i]; if (useful(b, i, x) && LINES[x.line].grp === 'crit') critSeen += critPts(u0, x.line, +x.val || 0); } }
-    const uNow = units(val, 0, 0, 0, critSeen);
+    const uNow = units(val, 0, 0, 0, critSeen), tNow = units(today, 0, 0, 0, critSeen);
     for (const b of BOARD_KEYS) {
       const sl = boards[b]; if (!sl) continue;
-      for (let i = 1; i <= 9; i++) { const x = sl[i]; if (!useful(b, i, x)) continue; put(now, uNow, b, x.line, +x.val || 0); if (x.locked) put(cur, uNow, b, x.line, +x.val || 0); }
+      for (let i = 1; i <= 9; i++) { const x = sl[i]; if (!useful(b, i, x)) continue; put(now, uNow, tNow, b, x.line, +x.val || 0); if (x.locked) put(cur, uNow, tNow, b, x.line, +x.val || 0); }
     }
 
     /* one board at its prices; pr.ucB and pr.uaB, when set, hold a board's own prices for Critical Hit and Accuracy */
     function evalBoard(b, pr, keep) {
       const uc = pr.ucB ? pr.ucB[b] : pr.uc, ua = pr.uaB ? pr.uaB[b] : pr.ua;
-      const uv = units(val, uc, ua, pr.up, pr.critLvl);
+      const uv = units(val, uc, ua, pr.up, pr.critLvl), uvT = today === val ? uv : units(today, 0, 0, 0, pr.critLvl);
       {
         const sl = boards[b] || blankBoard(), st = boardState(sl);
-        const unit = (id) => unitOn(uv, b, id);
-        const fine = CLASSES.map((cl) => classAtoms(poolOf(b, cl), unit, lam));
+        const unit = (id) => unitOn(uv, b, id), unitT = today === val ? null : (id) => unitOn(uvT, b, id);
+        const fine = CLASSES.map((cl) => classAtoms(poolOf(b, cl), unit, lam, null, unitT));
         const sol = solveBoard(fine, st.dead);
         const vis = []; let locked = 0;
         for (let i = 1; i <= 9; i++) {
@@ -360,9 +411,9 @@
         for (let i = 0; i < vis.length; i++) if (bm < 0 || (bm & (1 << i))) {
           const x = vis[i];
           if (bm >= 0) { next += STRIDE[x.k]; lockNow.push(x.slot); }
-          put(t, uv, b, x.line, x.roll);
+          put(t, uv, uvT, b, x.line, x.roll);
         }
-        const fw = bm < 0 ? { cost: 0, presses: 0, v: 0, vc: 0, va: 0, vp: 0, visits: [], chain: null } : forward(sol, next, keep && cfg.spread > 0);
+        const fw = bm < 0 ? { cost: 0, presses: 0, v: 0, vc: 0, va: 0, vp: 0, vt: 0, visits: [], chain: null } : forward(sol, next, keep && cfg.spread > 0);
         const thr = [];
         if (bm >= 0) for (let k = 0; k < 4; k++) if (lk(next)[k] < CLASS_N[k]) thr.push(Object.assign({ k, cls: CLASSES[k] }, threshold(sol.W, next, k)));
         // would a blank board on a spare preset beat carrying on with this one?
@@ -371,13 +422,13 @@
         if (uc > 0) t.crit += fw.vc / lam / uc;
         if (ua > 0) t.acc += fw.va / lam / ua;
         if (pr.up > 0) t.pool += fw.vp / lam / pr.up;
-        t.other += (fw.v - fw.vc - fw.va - fw.vp) / lam;
+        t.other += (fw.v - fw.vc - fw.va - fw.vp) / lam; t.today += fw.vt / lam;
         return { sol, state: st, next, press: bm >= 0, lockNow, thr, cost: fw.cost, presses: fw.presses, fw, unit, fresh, add: t };
       }
     }
     function gather(per, pr) {
       const addT = zero(); let cost = 0, presses = 0;
-      for (const b of BOARD_KEYS) { const x = per[b], t = x.add; cost += x.cost; presses += x.presses; addT.crit += t.crit; addT.acc += t.acc; addT.pool += t.pool; addT.other += t.other; }
+      for (const b of BOARD_KEYS) { const x = per[b], t = x.add; cost += x.cost; presses += x.presses; addT.crit += t.crit; addT.acc += t.acc; addT.pool += t.pool; addT.other += t.other; addT.today += t.today; }
       return { uv: units(val, pr.uc, pr.ua, pr.up, pr.critLvl), per, cost, presses, add: addT, critAdd: addT.crit, accAdd: addT.acc, poolAdd: addT.pool, pr: Object.assign({}, pr) };
     }
     function evalAt(pr, keep) {
@@ -392,48 +443,52 @@
     const pr = { uc: 0, ua: 0, up: cfg.start ? cfg.start.up : val.poolMarg(cur.pool), critLvl: cur.crit + (cfg.start ? cfg.start.critAdd : critRoom * 0.9) };
     let iters = 0;
     const run = () => { const x = evalAt(pr, false); iters++; pr.up = val.poolMarg(cur.pool + x.poolAdd); pr.critLvl = cur.crit + Math.min(x.critAdd, critRoom); return x; };
-    /* find the price of one capped stat: where the plan lands on its cap, or, if the cap is out of reach, the slope where it ends */
-    function settle(key, addKey, have, room, marg, guess) {
-      const top = marg(have), tol = Math.max(1e-7, top * 0.02);
-      if (!(room > 0) || !(top > 0)) { pr[key] = 0; return run(); }
-      const cap = marg(have + Math.max(0, room - 1));
-      let lo = { u: 0, f: -room }, hi = null, u = guess > 0 ? Math.min(guess, cap) : cap, free = false, r = null;
-      for (let it = 0; it < 7; it++) {
+    /* Find the price of a point of one curved stat. The price is right when it equals the slope of the stat's curve
+       where the plan ends: u = marg(have + add(u)). A higher price buys more and the slope falls as you buy, so the two
+       cross once. At a kink in the curve (a cap; with two sheets mixed, each sheet's cap) the slope drops at a step,
+       the crossing is a range of prices, and the plan lands on the kink and goes no further. */
+    function settle(key, addKey, have, kinks, marg, guess) {
+      const ahead = kinks.filter((K) => K > have), top = marg(have), tol = Math.max(1e-7, top * 0.02);
+      if (!ahead.length || !(top > 0)) { pr[key] = 0; return run(); }
+      const last = marg(Math.max(have, ahead[ahead.length - 1] - 1));     // the slope of the last stretch before the curve goes flat
+      const onKink = (a, u) => ahead.some((K) => Math.abs(have + a - K) <= 0.025 * (K - have) && u <= marg(Math.max(have, K - 1)) + tol && u >= marg(K) - tol);
+      let lo = { u: 0, a: 0 }, hi = null, u = guess > 0 ? Math.min(guess, top) : last, r = null;
+      for (let it = 0; it < 9; it++) {
         pr[key] = u; r = run();
-        const f = r[addKey] - room;
-        if (Math.abs(f) <= 0.025 * room) break;
-        if (f > 0) hi = { u, f }; else { lo = { u, f }; if (u >= cap - 1e-12) { free = true; break; } }
-        if (!hi) u = Math.min(cap, u * 1.6);
-        else { const d = hi.u - lo.u; u = Math.min(hi.u - 0.1 * d, Math.max(lo.u + 0.1 * d, lo.u - lo.f * d / (hi.f - lo.f))); if (d <= 1e-4 * cap) break; }
-      }
-      if (free) for (let it = 0; it < 4; it++) {
-        const want = Math.min(top, marg(have + r[addKey]));
-        if (Math.abs(want - pr[key]) <= tol || r[addKey] > room) break;
-        pr[key] = want; r = run();
+        const a = r[addKey], slope = marg(have + a);
+        if (onKink(a, u) || Math.abs(slope - u) <= tol) break;
+        if (slope > u) lo = { u, a }; else hi = { u, a };
+        if (!hi) { if (u >= top) break; u = Math.min(slope, Math.max(u * 1.6, last)); continue; }
+        const d = hi.u - lo.u, K = ahead.find((k) => k - have > lo.a && k - have < hi.a);
+        if (d <= 1e-4 * top) break;
+        // a kink between the two ends: aim at it; none: both ends sit on one smooth stretch, whose slope is the price
+        u = Math.min(hi.u - 0.1 * d, Math.max(lo.u + 0.1 * d, K != null ? lo.u + (K - have - lo.a) * d / (hi.a - lo.a) : slope));
       }
       return r;
     }
-    const landed = (r, addKey, have, room, marg, key) => {
-      if (!(room > 0)) return true;
-      const got = r[addKey];
-      if (Math.abs(got - room) <= 0.04 * room) return true;      // on the cap
-      if (got > room) return false;                               // past it
-      return Math.abs(Math.min(marg(have), marg(have + got)) - r.pr[key]) <= 0.04 * marg(have);   // short of it, priced at the slope there
+    const landed = (r, addKey, have, kinks, marg, key) => {
+      const ahead = kinks.filter((K) => K > have);
+      if (!ahead.length) return true;
+      const at = have + r[addKey], u = r.pr[key], tol = 0.04 * marg(have);
+      if (ahead.some((K) => Math.abs(at - K) <= 0.04 * (K - have) && u <= marg(Math.max(have, K - 1)) + tol && u >= marg(K) - tol)) return true;   // on a kink
+      if (at > ahead[ahead.length - 1]) return false;                    // past the last one
+      return Math.abs(marg(at) - u) <= tol;                               // between kinks, priced at the slope there
     };
+    const cK = val.critKinks, aK = val.accKinks;
     pr.ua = accRoom > 0 ? (cfg.start ? cfg.start.ua : am(cur.acc + Math.max(0, accRoom - 1))) : 0;
-    let r = settle('uc', 'critAdd', cur.crit, critRoom, cm, cfg.start ? cfg.start.uc : 0);
+    let r = settle('uc', 'critAdd', cur.crit, cK, cm, cfg.start ? cfg.start.uc : 0);
     for (let round = 0; round < 3; round++) {
-      if (accRoom > 0) r = settle('ua', 'accAdd', cur.acc, accRoom, am, pr.ua);
-      if (landed(r, 'critAdd', cur.crit, critRoom, cm, 'uc')) break;
-      r = settle('uc', 'critAdd', cur.crit, critRoom, cm, pr.uc);
-      if (!(accRoom > 0) || landed(r, 'accAdd', cur.acc, accRoom, am, 'ua')) break;
+      if (accRoom > 0) r = settle('ua', 'accAdd', cur.acc, aK, am, pr.ua);
+      if (landed(r, 'critAdd', cur.crit, cK, cm, 'uc')) break;
+      r = settle('uc', 'critAdd', cur.crit, cK, cm, pr.uc);
+      if (!(accRoom > 0) || landed(r, 'accAdd', cur.acc, aK, am, 'ua')) break;
     }
     if (Math.abs(pr.up - r.pr.up) > 0.012 * (r.pr.up || 1)) r = run();
     /* One price for all five boards cannot always land on a cap. At a high price each slot holds out for one line, so
        a small move in the price flips that slot on every board at once and the plan jumps over the cap. When that
        happens, let each board have its own prices for Critical Hit and Accuracy: try a few board by board and keep
        whatever raises damage less cost, which is what the plan as a whole maximises. */
-    if (cfg.polish !== false && !(landed(r, 'critAdd', cur.crit, critRoom, cm, 'uc') && landed(r, 'accAdd', cur.acc, accRoom, am, 'ua'))) {
+    if (cfg.polish !== false && !(landed(r, 'critAdd', cur.crit, cK, cm, 'uc') && landed(r, 'accAdd', cur.acc, aK, am, 'ua'))) {
       const pb = Object.assign({}, r.pr, { ucB: {}, uaB: {} }), per = Object.assign({}, r.per);
       for (const b of BOARD_KEYS) { pb.ucB[b] = r.pr.uc; pb.uaB[b] = r.pr.ua; }
       const score = () => {
@@ -468,9 +523,12 @@
     const cG = val.critAt(cur.crit + a.crit) - val.critAt(cur.crit), aG = val.accAt(cur.acc + a.acc) - val.accAt(cur.acc), pG = val.poolAt(cur.pool + a.pool) - val.poolAt(cur.pool);
     const rc = a.crit > 0 ? cG / a.crit : 0, ra = a.acc > 0 ? aG / a.acc : 0, rp = a.pool > 0 ? pG / a.pool : 0;
     for (const b of BOARD_KEYS) { const pb = r.per[b], t = pb.add; pb.gain = t.other + t.pool * rp + w * (t.crit * rc + t.acc * ra); }
-    const end = { crit: cur.crit + a.crit, acc: cur.acc + a.acc, pool: cur.pool + a.pool, other: cur.other + a.other };
+    const end = { crit: cur.crit + a.crit, acc: cur.acc + a.acc, pool: cur.pool + a.pool, other: cur.other + a.other, today: cur.today + a.today };
+    // one sheet alone, every line at full: today's, and the later one when two are mixed
+    const full = (v, t, other) => other + v.poolAt(t.pool) + v.critAt(t.crit) + v.accAt(t.acc);
     const res = { lam, val, uv: r.uv, per: r.per, cost: r.cost, presses: r.presses, kina: r.cost * KINA_PER_CRYSTAL,
-      locked: worth(cur, w), now: worth(now, w), total: worth(end, w), real: worth(end, 1), realNow: worth(now, 1),
+      locked: worth(cur, w), now: worth(now, w), total: worth(end, w), real: full(today, end, end.today), realNow: full(today, now, now.today),
+      realLater: val.mix > 0 ? full(val.later, end, (end.other - (1 - val.mix) * end.today) / val.mix) : null,
       cur, add: a, end, critAdd: a.crit, accAdd: a.acc, poolAdd: a.pool, critRoom, accRoom, prices: fin, iters,
       next: { uc: fin.uc, ua: fin.ua, up: fin.up, critAdd: Math.min(a.crit, critRoom) } };
     res.gain = res.total - res.locked;
@@ -488,8 +546,8 @@
   /* Prices past the ladder, for budgets in the millions. Each rung holds out for better rolls than the last; the top
      one takes only the top 1% of rolls on a slot's best line, which is as near a perfect set as the roll bands go. */
   const LADDER_HIGH = [800000, 2000000, 5000000, 12000000, 35000000, 100000000];
-  function sweep(A2, inputs, opts, boards, lams) {
-    const pts = [], val = valuer(A2, inputs, opts); let start = null;
+  function sweep(A2, inputs, opts, boards, lams, v) {
+    const pts = [], val = v || valuer(A2, inputs, opts); let start = null;
     for (const lam of lams || LADDER) {
       const r = plan(A2, inputs, opts, lam, boards, { start, val });
       start = r.next;
@@ -509,8 +567,8 @@
 
   /* a set of boards with the best line at its top roll in every slot, by counted damage. Slots are filled one at a
      time against the curves and revisited, so Critical Hit and Accuracy stop at their caps. */
-  function perfect(A2, inputs, opts) {
-    const val = valuer(A2, inputs, opts), w = val.w, t = { crit: 0, acc: 0, pool: 0, other: 0 };
+  function perfect(A2, inputs, opts, v) {
+    const val = v || valuer(A2, inputs, opts), w = val.w, t = { crit: 0, acc: 0, pool: 0, other: 0 };
     const uv = units(val, 0, 0, 0, val.critHead);              // crit-only lines at the cap's crit rate
     const worth = (x, k) => x.other + val.poolAt(x.pool) + k * (val.critAt(x.crit) + val.accAt(x.acc));
     const move = (b, pk, sign) => { if (!pk) return; const g = LINES[pk.line].grp; if (g === 'crit') t.crit += sign * critPts(uv, pk.line, pk.roll); else if (g === 'acc') t.acc += sign * pk.roll; else if (g === 'pool') t.pool += sign * pk.roll; else t.other += sign * unitOn(uv, b, pk.line) * pk.roll; };
@@ -531,7 +589,7 @@
   }
 
   const api = { ODDS, LOCK_EXTRA, KINA_PER_CRYSTAL, pressCost, LINES, BOARDS, BOARD_KEYS, SLOT_CLASS, CLASSES, CLASS_N, CLASS_SLOTS, STRIDE, NS,
-    poolOf, lineName, OPTS, LEFT_OUT, valuer, units, units0, unitOn, critPts, classAtoms, coarsen, solveBoard, forward, threshold, lk, lockCount, openSlots, validState,
+    poolOf, lineName, OPTS, LEFT_OUT, LATER, valuer, mix, units, units0, unitOn, critPts, classAtoms, coarsen, solveBoard, forward, threshold, lk, lockCount, openSlots, validState,
     blankBoard, boardState, plan, sweep, LADDER, LADDER_HIGH, priceFor, perfect, rng, simulate };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.A2G = api;
