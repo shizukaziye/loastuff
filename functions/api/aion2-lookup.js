@@ -1,0 +1,87 @@
+/* /api/aion2-lookup: the Pages Function behind the KPD Chart's "Read your gear" (aion2-kpd/).
+
+   GET /api/aion2-lookup?server=1102&name=Limerent
+     -> { ok, character: { name, className, cp, serverId, serverName }, gear: [ one entry per worn piece ] }
+
+   It asks NCSOFT's public character lookup (the same calls aion2.plaync.com's own page makes) and hands the page
+   what it needs: each piece's item level, Enhance and Amplify levels, their caps, and its Soul Binding lines.
+   NC's endpoints send no CORS headers, and the search host refuses a foreign Origin, so a browser cannot ask
+   them itself. No keys, no cookies, nothing stored but a ten-minute cache of the answer. It sends no CORS
+   headers of its own, so only pages on this site can read it.
+
+   Pages builds everything under functions/ and deploys it with the site: a push to main is the deploy.
+
+   One lookup is 1 search + 2 character calls + 1 call per worn piece (about 20): under the 50-subrequest limit. */
+
+const NC = 'https://aion2.plaync.com/api/character';
+const SEARCH = 'https://api-search.plaync.com/aion2global/search/v2/character';
+const REGIONS = { 1: 'nae', 2: 'naw', 3: 'eu', 4: 'la', 5: 'as' }; // the second digit of a server id
+const UA = 'Mozilla/5.0 (compatible; loseii-kpd/1.0; +https://www.loseii.com/aion2-kpd/)';
+const TTL = 600;
+
+function json(status, body, maxAge) {
+  return new Response(JSON.stringify(body), { status, headers: {
+    'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': maxAge ? `public, max-age=${maxAge}` : 'no-store' } });
+}
+async function get(url) {
+  const r = await fetch(url, { headers: { 'User-Agent': UA, 'Accept': 'application/json' } });
+  if (!r.ok) throw Object.assign(new Error('upstream ' + r.status), { status: r.status });
+  return r.json();
+}
+const strip = (s) => String(s || '').replace(/<[^>]*>/g, '');
+
+async function character(serverId, name) {
+  const region = REGIONS[String(serverId)[1]];
+  const q = `&serverId=${serverId}&region=${region}`;
+  const found = await get(`${SEARCH}?keyword=${encodeURIComponent(name)}&serverId=${serverId}&page=1&size=40&region=${region}&localeInfo=en-US`);
+  const hit = (found.list || []).find((c) => strip(c.name).toLowerCase() === name.toLowerCase());
+  if (!hit) return null;
+  const cid = hit.characterId; // arrives URL-encoded; pass it on as it is
+  const [info, eq] = await Promise.all([
+    get(`${NC}/info?lang=en-US&characterId=${cid}${q}`),
+    get(`${NC}/equipment?lang=en-US&characterId=${cid}${q}`)
+  ]);
+  const worn = ((eq.equipment || {}).equipmentList || []).filter((e) => e.slotPos < 40); // 41-45 are arcana
+  const gear = await Promise.all(worn.map(async (e) => {
+    const enh = e.enchantLevel || 0, amp = e.exceedLevel || 0;
+    const base = { pos: e.slotPos, slot: e.slotPosName, id: e.id, name: e.name, grade: e.grade, enh, amp };
+    try {
+      // enchantLevel must be Enhance + Amplify for the Amplify lines to come back
+      const d = await get(`${NC}/equipment/item?id=${e.id}&enchantLevel=${enh + amp}&characterId=${cid}&slotPos=${e.slotPos}&lang=en-US${q}`);
+      return Object.assign(base, {
+        gradeName: d.gradeName || e.grade, ilvl: d.level, capEnh: d.maxEnchantLevel || 0, capAmp: d.maxExceedEnchantLevel || 0,
+        rate: d.soulBindRate == null ? null : Number(d.soulBindRate),
+        main: (d.mainStats || []).map((m) => ({ id: m.id, name: m.name, value: m.value, extra: m.extra, amp: !!m.exceed })),
+        lines: (d.subStats || []).map((m) => ({ id: m.id, name: m.name, value: m.value })),
+        skills: (d.subSkills || []).map((m) => ({ id: m.id, name: m.name, level: m.level })),
+        stones: (d.magicStoneStat || []).map((m) => ({ id: m.id, name: m.name, value: m.value, grade: m.grade }))
+      });
+    } catch (err) { return Object.assign(base, { error: 'detail' }); }
+  }));
+  const p = info.profile || {};
+  return { ok: true, read: new Date().toISOString(),
+    character: { name: p.characterName || strip(hit.name), className: p.className || '', cp: p.combatPower || 0, level: p.characterLevel || 0, serverId: Number(serverId), serverName: p.serverName || hit.serverName || '' },
+    gear };
+}
+
+export async function onRequestGet({ request, waitUntil }) {
+  const url = new URL(request.url);
+  const server = url.searchParams.get('server') || '', name = (url.searchParams.get('name') || '').trim();
+  if (!/^[12][1-5]\d{2}$/.test(server)) return json(400, { ok: false, error: 'Pick a server.' });
+  if (!/^[\p{L}\p{N}]{1,24}$/u.test(name)) return json(400, { ok: false, error: 'That is not a character name.' });
+
+  const store = typeof caches !== 'undefined' && caches.default;
+  const key = new Request(`https://aion2-lookup.cache/character/${server}/${encodeURIComponent(name.toLowerCase())}`);
+  if (store) {
+    const hit = await store.match(key);
+    if (hit) return new Response(hit.body, { status: 200, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': `public, max-age=${TTL}` } });
+  }
+  try {
+    const out = await character(server, name);
+    if (!out) return json(404, { ok: false, error: `No character called ${name} on that server.` });
+    if (store) waitUntil(store.put(key, new Response(JSON.stringify(out), { headers: { 'Content-Type': 'application/json', 'Cache-Control': `public, max-age=${TTL}` } })));
+    return json(200, out, TTL);
+  } catch (err) {
+    return json(502, { ok: false, error: 'NCSOFT’s lookup did not answer. Try again in a minute.' });
+  }
+}

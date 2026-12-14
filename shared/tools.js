@@ -65,7 +65,9 @@
           { name: "Damage Math", url: "https://www.loseii.com/aion2-damage-math/", kind: "calculator", keyword: "damage math",
             blurb: "What each damage stat is worth on your own sheet: the tested formula step by step, every stat ranked, and any upgrade in Kinah per 1% damage.", live: true },
           { name: "Genus Boards", url: "https://www.loseii.com/aion2-genus/", kind: "calculator", keyword: "genus boards",
-            blurb: "The most Genus Insight damage for the fewest Soul Crystals: which lines to lock on each board, when to lock them and when to stop.", live: true }
+            blurb: "The most Genus Insight damage for the fewest Soul Crystals: which lines to lock on each board, when to lock them and when to stop.", live: true },
+          { name: "KPD Chart", url: "https://www.loseii.com/aion2-kpd/", kind: "calculator", keyword: "KPD",
+            blurb: "Kinah per 1% damage for every Enhance level, Amplify level and Sync on your gear, and the level each piece should stop at for the price you would pay.", live: true }
         ]
       },
       {

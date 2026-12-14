@@ -1,0 +1,79 @@
+/* Aion 2 KPD Chart (www.loseii.com/aion2-kpd/)
+   The page wears Damage Math's stylesheet (/aion2-damage-math/style.css). This file only adds what that one lacks:
+   the result tiles, the piece cards, the tabs, the price slider and the ladder's cut line. */
+.quick { display: flex; flex-wrap: wrap; gap: 6px; }
+.fld input[type="range"] { grid-column: 1 / -1; width: 100%; accent-color: var(--accent-fill); margin: 2px 0 0; }
+.fld input[type="text"] { width: 100%; }
+.fld .inp:has(input[type="text"]) { width: 150px; }
+.fld .inp.wide input { width: 112px; }
+#lookupNote { margin-top: 2px; }
+
+/* ---------- tiles ---------- */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin: 0 0 16px; }
+.tile { background: var(--surface-2); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; min-width: 0; }
+.tile .k { margin: 0; font-size: .7rem; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.tile .v { margin: 2px 0 0; font-family: var(--font-display); font-size: 1.55rem; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.tile .s { margin: 2px 0 0; font-size: .78rem; color: var(--ink-2); }
+
+/* ---------- piece cards ---------- */
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 10px; }
+.card { background: var(--surface-2); border: 1px solid var(--line); border-radius: 6px; padding: 12px; min-width: 0; display: grid; gap: 8px; align-content: start; }
+.card.go { border-color: var(--accent-fill); }
+.card-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.card h3 { margin: 0; font-size: .72rem; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); font-family: var(--font-body); font-weight: 600; }
+.card .nm { font-size: .74rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.card .now { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.card .now label { display: grid; gap: 2px; font-size: .68rem; color: var(--muted); min-width: 0; }
+.card .now select { width: 100%; min-width: 0; padding: 4px 6px; font-size: .84rem; }
+.card .to { margin: 0; font-family: var(--font-display); font-size: 1.5rem; line-height: 1.1; }
+.card .to b { color: var(--accent); font-weight: 400; }
+.card .to.hold { color: var(--ink-2); font-size: 1.15rem; }
+.card dl { margin: 0; display: grid; grid-template-columns: 1fr auto; gap: 3px 10px; font-size: .8rem; }
+.card dt { color: var(--muted); }
+.card dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.card .est { font-size: .72rem; color: var(--muted); margin: 0; }
+.card .open { justify-self: start; }
+details.more { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 10px; }
+details.more > summary { cursor: pointer; font-size: .86rem; color: var(--ink-2); }
+details.more .cards { margin-top: 10px; }
+
+/* ---------- tabs ---------- */
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+.tab { background: transparent; border: 1px solid var(--line-strong); border-radius: 99px; padding: 4px 14px; min-height: 30px; font-size: .84rem; cursor: pointer; color: var(--ink-2); }
+.tab:hover { border-color: var(--ink-2); }
+.tab[aria-selected="true"] { background: var(--accent-wash); border-color: var(--accent-fill); color: var(--ink); }
+
+/* ---------- tables ---------- */
+#ladderTbl tr.in td:first-child, #pieceTbl tr.in td:first-child { box-shadow: inset 3px 0 0 var(--accent-fill); }
+#ladderTbl tr.cut td { border-top: 2px solid var(--accent-fill); padding: 4px 9px; font-size: .74rem; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+#ladderTbl td.bar, #pieceTbl td.bar { min-width: 150px; }
+.bar i { display: inline-block; height: 8px; border-radius: 2px; background: var(--series-1); vertical-align: middle; margin-right: 8px; }
+tr.in .bar i { background: var(--accent-fill); }
+#pieceTbl th.grp-h { text-align: center; border-bottom: 1px solid var(--line); color: var(--ink-2); }
+#pieceTbl td.sep, #pieceTbl th.sep { border-left: 1px solid var(--line); }
+#pieceTbl tr.stop td { font-weight: 600; }
+#pieceTbl tr.target td { background: var(--accent-wash); }
+#pieceTbl td .sub { display: block; font-size: .72rem; color: var(--muted); font-weight: 400; }
+#syncTbl tbody tr { cursor: pointer; }
+#syncTbl tbody tr:hover td { background: var(--surface-2); }
+#syncTbl tr.on td:first-child { box-shadow: inset 3px 0 0 var(--accent-fill); font-weight: 600; }
+#syncRules tr.best td { font-weight: 600; background: var(--accent-wash); }
+.yes { color: var(--accent); font-weight: 600; }
+#pieceTbl { font-size: .82rem; }
+#pieceTbl th, #pieceTbl td { padding: 6px 5px; }
+#sync h3 { margin-top: 22px; }
+.ctrl-row .inp input { width: 72px; }
+
+/* ---------- chart ---------- */
+#curve .grid { stroke: var(--grid); stroke-width: 1; }
+#curve .axis { stroke: var(--axis); stroke-width: 1; }
+#curve .line { fill: none; stroke: var(--series-1); stroke-width: 2.25; stroke-linejoin: round; stroke-linecap: round; }
+#curve .hull { fill: none; stroke: var(--accent-fill); stroke-width: 1.25; stroke-dasharray: 4 4; }
+#curve .dot { fill: var(--series-1); stroke: var(--surface); stroke-width: 2; }
+#curve .dot.stop { fill: var(--accent); }
+#curve .mark { font-size: 11.5px; fill: var(--ink-2); font-family: var(--font-body); font-variant-numeric: tabular-nums; }
+#curve .mark.stop { fill: var(--ink); font-weight: 600; }
+
+@media (max-width: 560px) {
+  .cards { grid-template-columns: 1fr; }
+}
