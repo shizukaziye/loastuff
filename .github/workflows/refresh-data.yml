@@ -52,10 +52,17 @@ jobs:
         working-directory: loa-gpd
         run: python3 fetch_prices.py
 
+      # Another site (aion2.exchange), so it is left out of the "every bake failed" test below.
+      - name: Refresh Aion 2 KPD chart Amplify Stone prices (prices.json)
+        id: aion2kpd
+        continue-on-error: true
+        timeout-minutes: 5
+        run: python3 aion2-kpd/fetch_prices.py
+
       - name: Commit whatever changed
         if: always()
         run: |
-          git add -- market/prices.json loa-hell-key-calc/prices.js loa-gpd/prices.js
+          git add -- market/prices.json loa-hell-key-calc/prices.js loa-gpd/prices.js aion2-kpd/prices.json
           if git diff --cached --quiet; then
             echo "No data changes."
             exit 0
@@ -78,11 +85,13 @@ jobs:
           MARKET: ${{ steps.market.outcome }}
           HELLKEY: ${{ steps.hellkey.outcome }}
           GPD: ${{ steps.gpd.outcome }}
+          AION2KPD: ${{ steps.aion2kpd.outcome }}
         run: |
           echo "market=$MARKET hellkey=$HELLKEY gpd=$GPD"
           [ "$MARKET" = success ]  || echo "::warning::market/prices.json bake ended $MARKET"
           [ "$HELLKEY" = success ] || echo "::warning::hell key prices.js bake ended $HELLKEY"
           [ "$GPD" = success ]     || echo "::warning::GPD prices.js bake ended $GPD"
+          [ "$AION2KPD" = success ] || echo "::warning::Aion 2 KPD prices.json bake ended $AION2KPD"
           if [ "$MARKET" != success ] && [ "$HELLKEY" != success ] && [ "$GPD" != success ]; then
             echo "::error::every bake step failed - the market feed is probably down"
             exit 1

@@ -1,0 +1,64 @@
+#!/usr/bin/env python3
+"""Bake aion2-kpd/prices.json: the lowest listing of Amplify Stone (Unique) on every Global server.
+
+    python aion2-kpd/fetch_prices.py
+
+Source: aion2.exchange's public JSON (one small request per server, spaced out). The site sends no CORS headers,
+so the page cannot ask it directly; this file is the page's copy. A run that reads fewer than half the servers
+keeps the old file and exits 1, so a dead feed never wipes good prices.
+"""
+import json
+import os
+import sys
+import time
+import urllib.request
+from datetime import datetime, timezone
+
+BASE = "https://aion2.exchange/api"
+ITEM = 516530001  # Amplify Stone (Unique)
+UA = "Mozilla/5.0 (compatible; loseii-kpd-bake/1.0; +https://www.loseii.com/aion2-kpd/)"
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "prices.json")
+
+
+def get(path):
+    req = urllib.request.Request(BASE + path, headers={"User-Agent": UA, "Accept": "application/json"})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        return json.load(r)
+
+
+def main():
+    servers = get("/servers")["servers"]
+    out, failed = {}, 0
+    for s in servers:
+        if not s.get("has_data"):
+            continue
+        try:
+            d = get(f"/items/{ITEM}?server={s['server_id']}")
+            price = d.get("price")
+            if d.get("on_market") and price and price > 0:
+                out[str(s["game_server_key"])] = {
+                    "name": s["name"], "region": s["region"], "faction": s["faction"],
+                    "amp": int(round(price)), "listings": d.get("listings"), "at": d.get("captured_at"),
+                }
+        except Exception as e:  # one server failing must not sink the rest
+            failed += 1
+            print(f"  {s['name']} ({s['region']}): {e}", file=sys.stderr)
+        time.sleep(0.25)
+    if len(out) < len(servers) / 2:
+        print(f"only {len(out)} of {len(servers)} servers answered; keeping the old file", file=sys.stderr)
+        return 1
+    doc = {
+        "read": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "source": "https://aion2.exchange",
+        "item": "Amplify Stone (Unique)",
+        "servers": out,
+    }
+    with open(OUT, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(doc, f, indent=1, sort_keys=True)
+        f.write("\n")
+    print(f"wrote {len(out)} servers ({failed} failed) to {OUT}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

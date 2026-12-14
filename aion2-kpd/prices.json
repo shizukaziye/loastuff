@@ -1,0 +1,823 @@
+{
+ "item": "Amplify Stone (Unique)",
+ "read": "2026-12-14T05:11:51Z",
+ "servers": {
+  "1101": {
+   "amp": 141111,
+   "at": "2026-12-14T04:41:31.003000Z",
+   "faction": "Elyos",
+   "listings": 73,
+   "name": "Siel",
+   "region": "NAE"
+  },
+  "1102": {
+   "amp": 113000,
+   "at": "2026-12-14T04:41:32.952000Z",
+   "faction": "Elyos",
+   "listings": 83,
+   "name": "Nezekan",
+   "region": "NAE"
+  },
+  "1103": {
+   "amp": 114999,
+   "at": "2026-12-14T04:41:34.617000Z",
+   "faction": "Elyos",
+   "listings": 4,
+   "name": "Vaizel",
+   "region": "NAE"
+  },
+  "1104": {
+   "amp": 128888,
+   "at": "2026-12-14T04:41:36.377000Z",
+   "faction": "Elyos",
+   "listings": 17,
+   "name": "Kaisinel",
+   "region": "NAE"
+  },
+  "1105": {
+   "amp": 121000,
+   "at": "2026-12-14T04:41:38.240000Z",
+   "faction": "Elyos",
+   "listings": 13,
+   "name": "Yustiel",
+   "region": "NAE"
+  },
+  "1106": {
+   "amp": 120000,
+   "at": "2026-12-14T04:41:40.222000Z",
+   "faction": "Elyos",
+   "listings": 29,
+   "name": "Ariel",
+   "region": "NAE"
+  },
+  "1108": {
+   "amp": 138000,
+   "at": "2026-12-14T04:41:43.546000Z",
+   "faction": "Elyos",
+   "listings": 3,
+   "name": "Meslamtaeda",
+   "region": "NAE"
+  },
+  "1109": {
+   "amp": 140000,
+   "at": "2026-12-14T04:41:45.297000Z",
+   "faction": "Elyos",
+   "listings": 4,
+   "name": "Hithanya",
+   "region": "NAE"
+  },
+  "1201": {
+   "amp": 89000,
+   "at": "2026-12-14T04:41:47.209000Z",
+   "faction": "Elyos",
+   "listings": 38,
+   "name": "Siel",
+   "region": "NAW"
+  },
+  "1202": {
+   "amp": 119992,
+   "at": "2026-12-14T04:41:49.036000Z",
+   "faction": "Elyos",
+   "listings": 16,
+   "name": "Nezekan",
+   "region": "NAW"
+  },
+  "1203": {
+   "amp": 120000,
+   "at": "2026-12-14T04:41:50.650000Z",
+   "faction": "Elyos",
+   "listings": 5,
+   "name": "Vaizel",
+   "region": "NAW"
+  },
+  "1205": {
+   "amp": 95000,
+   "at": "2026-12-14T04:41:54.319000Z",
+   "faction": "Elyos",
+   "listings": 10,
+   "name": "Yustiel",
+   "region": "NAW"
+  },
+  "1301": {
+   "amp": 137999,
+   "at": "2026-12-14T04:41:56.089000Z",
+   "faction": "Elyos",
+   "listings": 42,
+   "name": "Siel",
+   "region": "EU"
+  },
+  "1302": {
+   "amp": 158000,
+   "at": "2026-12-14T04:41:57.767000Z",
+   "faction": "Elyos",
+   "listings": 52,
+   "name": "Nezekan",
+   "region": "EU"
+  },
+  "1303": {
+   "amp": 135000,
+   "at": "2026-12-14T04:41:59.421000Z",
+   "faction": "Elyos",
+   "listings": 62,
+   "name": "Vaizel",
+   "region": "EU"
+  },
+  "1304": {
+   "amp": 150000,
+   "at": "2026-12-14T04:41:27.821000Z",
+   "faction": "Elyos",
+   "listings": 120,
+   "name": "Kaisinel",
+   "region": "EU"
+  },
+  "1305": {
+   "amp": 155000,
+   "at": "2026-12-14T04:42:01.334000Z",
+   "faction": "Elyos",
+   "listings": 35,
+   "name": "Yustiel",
+   "region": "EU"
+  },
+  "1306": {
+   "amp": 189997,
+   "at": "2026-12-14T04:42:03.145000Z",
+   "faction": "Elyos",
+   "listings": 20,
+   "name": "Ariel",
+   "region": "EU"
+  },
+  "1307": {
+   "amp": 170000,
+   "at": "2026-12-14T04:42:04.809000Z",
+   "faction": "Elyos",
+   "listings": 5,
+   "name": "Fregion",
+   "region": "EU"
+  },
+  "1308": {
+   "amp": 145000,
+   "at": "2026-12-14T04:42:06.823000Z",
+   "faction": "Elyos",
+   "listings": 45,
+   "name": "Meslamtaeda",
+   "region": "EU"
+  },
+  "1309": {
+   "amp": 120000,
+   "at": "2026-12-14T04:42:08.778000Z",
+   "faction": "Elyos",
+   "listings": 13,
+   "name": "Hithanya",
+   "region": "EU"
+  },
+  "1310": {
+   "amp": 165000,
+   "at": "2026-12-14T04:42:10.595000Z",
+   "faction": "Elyos",
+   "listings": 29,
+   "name": "Nania",
+   "region": "EU"
+  },
+  "1311": {
+   "amp": 184000,
+   "at": "2026-12-14T04:42:12.478000Z",
+   "faction": "Elyos",
+   "listings": 3,
+   "name": "Tahavatha",
+   "region": "EU"
+  },
+  "1312": {
+   "amp": 170000,
+   "at": "2026-12-14T04:42:14.283000Z",
+   "faction": "Elyos",
+   "listings": 3,
+   "name": "Luteros",
+   "region": "EU"
+  },
+  "1313": {
+   "amp": 149999,
+   "at": "2026-12-14T04:42:15.805000Z",
+   "faction": "Elyos",
+   "listings": 46,
+   "name": "Phernos",
+   "region": "EU"
+  },
+  "1314": {
+   "amp": 199890,
+   "at": "2026-12-14T04:42:17.598000Z",
+   "faction": "Elyos",
+   "listings": 6,
+   "name": "Daminu",
+   "region": "EU"
+  },
+  "1315": {
+   "amp": 188000,
+   "at": "2026-12-14T04:42:19.208000Z",
+   "faction": "Elyos",
+   "listings": 8,
+   "name": "Kasaka",
+   "region": "EU"
+  },
+  "1316": {
+   "amp": 119000,
+   "at": "2026-12-14T04:42:20.831000Z",
+   "faction": "Elyos",
+   "listings": 73,
+   "name": "Bakarma",
+   "region": "EU"
+  },
+  "1317": {
+   "amp": 180000,
+   "at": "2026-12-14T04:42:22.321000Z",
+   "faction": "Elyos",
+   "listings": 3,
+   "name": "Tsenka",
+   "region": "EU"
+  },
+  "1318": {
+   "amp": 139999,
+   "at": "2026-12-14T04:42:24.019000Z",
+   "faction": "Elyos",
+   "listings": 22,
+   "name": "Kochi",
+   "region": "EU"
+  },
+  "1319": {
+   "amp": 179997,
+   "at": "2026-12-14T04:42:25.778000Z",
+   "faction": "Elyos",
+   "listings": 10,
+   "name": "Ishtar",
+   "region": "EU"
+  },
+  "1320": {
+   "amp": 160000,
+   "at": "2026-12-14T04:42:27.613000Z",
+   "faction": "Elyos",
+   "listings": 20,
+   "name": "Tiamat",
+   "region": "EU"
+  },
+  "1322": {
+   "amp": 151000,
+   "at": "2026-12-14T04:42:31.416000Z",
+   "faction": "Elyos",
+   "listings": 15,
+   "name": "Lamuatan",
+   "region": "EU"
+  },
+  "1323": {
+   "amp": 200000,
+   "at": "2026-12-14T04:42:33.218000Z",
+   "faction": "Elyos",
+   "listings": 1,
+   "name": "Nathara",
+   "region": "EU"
+  },
+  "1401": {
+   "amp": 174111,
+   "at": "2026-12-14T04:42:35.059000Z",
+   "faction": "Elyos",
+   "listings": 32,
+   "name": "Siel",
+   "region": "LA"
+  },
+  "1402": {
+   "amp": 173999,
+   "at": "2026-12-14T04:42:36.616000Z",
+   "faction": "Elyos",
+   "listings": 11,
+   "name": "Nezekan",
+   "region": "LA"
+  },
+  "1404": {
+   "amp": 160000,
+   "at": "2026-12-14T04:42:39.971000Z",
+   "faction": "Elyos",
+   "listings": 14,
+   "name": "Kaisinel",
+   "region": "LA"
+  },
+  "1405": {
+   "amp": 300000,
+   "at": "2026-12-14T04:42:41.903000Z",
+   "faction": "Elyos",
+   "listings": 2,
+   "name": "Yustiel",
+   "region": "LA"
+  },
+  "1406": {
+   "amp": 169000,
+   "at": "2026-12-14T04:42:43.670000Z",
+   "faction": "Elyos",
+   "listings": 30,
+   "name": "Ariel",
+   "region": "LA"
+  },
+  "1501": {
+   "amp": 129779,
+   "at": "2026-12-14T04:42:45.222000Z",
+   "faction": "Elyos",
+   "listings": 82,
+   "name": "Siel",
+   "region": "AS"
+  },
+  "1502": {
+   "amp": 144979,
+   "at": "2026-12-14T04:42:47.158000Z",
+   "faction": "Elyos",
+   "listings": 60,
+   "name": "Nezekan",
+   "region": "AS"
+  },
+  "1503": {
+   "amp": 115555,
+   "at": "2026-12-14T04:42:48.924000Z",
+   "faction": "Elyos",
+   "listings": 54,
+   "name": "Vaizel",
+   "region": "AS"
+  },
+  "1504": {
+   "amp": 127993,
+   "at": "2026-12-14T04:42:50.484000Z",
+   "faction": "Elyos",
+   "listings": 19,
+   "name": "Kaisinel",
+   "region": "AS"
+  },
+  "1505": {
+   "amp": 136990,
+   "at": "2026-12-14T04:42:52.144000Z",
+   "faction": "Elyos",
+   "listings": 68,
+   "name": "Yustiel",
+   "region": "AS"
+  },
+  "1506": {
+   "amp": 148000,
+   "at": "2026-12-14T04:42:53.767000Z",
+   "faction": "Elyos",
+   "listings": 66,
+   "name": "Ariel",
+   "region": "AS"
+  },
+  "1507": {
+   "amp": 135000,
+   "at": "2026-12-14T04:42:55.576000Z",
+   "faction": "Elyos",
+   "listings": 260,
+   "name": "Fregion",
+   "region": "AS"
+  },
+  "1508": {
+   "amp": 128000,
+   "at": "2026-12-14T04:42:57.469000Z",
+   "faction": "Elyos",
+   "listings": 56,
+   "name": "Meslamtaeda",
+   "region": "AS"
+  },
+  "1509": {
+   "amp": 128888,
+   "at": "2026-12-14T04:42:59.059000Z",
+   "faction": "Elyos",
+   "listings": 48,
+   "name": "Hithanya",
+   "region": "AS"
+  },
+  "1510": {
+   "amp": 140960,
+   "at": "2026-12-14T04:43:00.641000Z",
+   "faction": "Elyos",
+   "listings": 59,
+   "name": "Nania",
+   "region": "AS"
+  },
+  "2101": {
+   "amp": 98000,
+   "at": "2026-12-14T04:43:02.392000Z",
+   "faction": "Asmodian",
+   "listings": 45,
+   "name": "Israphel",
+   "region": "NAE"
+  },
+  "2102": {
+   "amp": 99999,
+   "at": "2026-12-14T04:43:03.897000Z",
+   "faction": "Asmodian",
+   "listings": 43,
+   "name": "Zikel",
+   "region": "NAE"
+  },
+  "2103": {
+   "amp": 113894,
+   "at": "2026-12-14T04:43:06.053000Z",
+   "faction": "Asmodian",
+   "listings": 14,
+   "name": "Triniel",
+   "region": "NAE"
+  },
+  "2104": {
+   "amp": 139998,
+   "at": "2026-12-14T04:43:07.721000Z",
+   "faction": "Asmodian",
+   "listings": 22,
+   "name": "Lumiel",
+   "region": "NAE"
+  },
+  "2105": {
+   "amp": 106000,
+   "at": "2026-12-14T04:43:09.429000Z",
+   "faction": "Asmodian",
+   "listings": 7,
+   "name": "Marchutan",
+   "region": "NAE"
+  },
+  "2106": {
+   "amp": 99990,
+   "at": "2026-12-14T04:43:10.981000Z",
+   "faction": "Asmodian",
+   "listings": 32,
+   "name": "Azphel",
+   "region": "NAE"
+  },
+  "2107": {
+   "amp": 104123,
+   "at": "2026-12-14T04:43:12.647000Z",
+   "faction": "Asmodian",
+   "listings": 18,
+   "name": "Ereshkigal",
+   "region": "NAE"
+  },
+  "2108": {
+   "amp": 119999,
+   "at": "2026-12-14T04:43:14.198000Z",
+   "faction": "Asmodian",
+   "listings": 28,
+   "name": "Beritra",
+   "region": "NAE"
+  },
+  "2109": {
+   "amp": 115000,
+   "at": "2026-12-14T04:43:15.695000Z",
+   "faction": "Asmodian",
+   "listings": 16,
+   "name": "Nemon",
+   "region": "NAE"
+  },
+  "2201": {
+   "amp": 142498,
+   "at": "2026-12-14T04:43:17.223000Z",
+   "faction": "Asmodian",
+   "listings": 42,
+   "name": "Israphel",
+   "region": "NAW"
+  },
+  "2202": {
+   "amp": 139986,
+   "at": "2026-12-14T04:43:18.794000Z",
+   "faction": "Asmodian",
+   "listings": 8,
+   "name": "Zikel",
+   "region": "NAW"
+  },
+  "2203": {
+   "amp": 140000,
+   "at": "2026-12-14T04:43:20.147000Z",
+   "faction": "Asmodian",
+   "listings": 19,
+   "name": "Triniel",
+   "region": "NAW"
+  },
+  "2204": {
+   "amp": 129999,
+   "at": "2026-12-14T04:43:22.254000Z",
+   "faction": "Asmodian",
+   "listings": 4,
+   "name": "Lumiel",
+   "region": "NAW"
+  },
+  "2205": {
+   "amp": 147777,
+   "at": "2026-12-14T04:43:23.752000Z",
+   "faction": "Asmodian",
+   "listings": 18,
+   "name": "Marchutan",
+   "region": "NAW"
+  },
+  "2301": {
+   "amp": 169999,
+   "at": "2026-12-14T04:43:25.213000Z",
+   "faction": "Asmodian",
+   "listings": 58,
+   "name": "Israphel",
+   "region": "EU"
+  },
+  "2302": {
+   "amp": 159996,
+   "at": "2026-12-14T04:43:27.256000Z",
+   "faction": "Asmodian",
+   "listings": 51,
+   "name": "Zikel",
+   "region": "EU"
+  },
+  "2303": {
+   "amp": 159500,
+   "at": "2026-12-14T04:43:29.107000Z",
+   "faction": "Asmodian",
+   "listings": 134,
+   "name": "Triniel",
+   "region": "EU"
+  },
+  "2304": {
+   "amp": 139998,
+   "at": "2026-12-14T04:43:30.817000Z",
+   "faction": "Asmodian",
+   "listings": 85,
+   "name": "Lumiel",
+   "region": "EU"
+  },
+  "2305": {
+   "amp": 157997,
+   "at": "2026-12-14T04:43:32.583000Z",
+   "faction": "Asmodian",
+   "listings": 67,
+   "name": "Marchutan",
+   "region": "EU"
+  },
+  "2306": {
+   "amp": 157777,
+   "at": "2026-12-14T04:43:34.216000Z",
+   "faction": "Asmodian",
+   "listings": 17,
+   "name": "Azphel",
+   "region": "EU"
+  },
+  "2307": {
+   "amp": 179655,
+   "at": "2026-12-14T04:43:36.004000Z",
+   "faction": "Asmodian",
+   "listings": 53,
+   "name": "Ereshkigal",
+   "region": "EU"
+  },
+  "2308": {
+   "amp": 156990,
+   "at": "2026-12-14T04:43:37.348000Z",
+   "faction": "Asmodian",
+   "listings": 25,
+   "name": "Beritra",
+   "region": "EU"
+  },
+  "2309": {
+   "amp": 176171,
+   "at": "2026-12-14T04:43:39.238000Z",
+   "faction": "Asmodian",
+   "listings": 25,
+   "name": "Nemon",
+   "region": "EU"
+  },
+  "2310": {
+   "amp": 164998,
+   "at": "2026-12-14T04:43:41.152000Z",
+   "faction": "Asmodian",
+   "listings": 11,
+   "name": "Hadala",
+   "region": "EU"
+  },
+  "2311": {
+   "amp": 160000,
+   "at": "2026-12-14T04:43:42.922000Z",
+   "faction": "Asmodian",
+   "listings": 68,
+   "name": "Ludra",
+   "region": "EU"
+  },
+  "2312": {
+   "amp": 178900,
+   "at": "2026-12-14T04:43:44.410000Z",
+   "faction": "Asmodian",
+   "listings": 29,
+   "name": "Ulgorn",
+   "region": "EU"
+  },
+  "2313": {
+   "amp": 359966,
+   "at": "2026-12-14T04:43:46.035000Z",
+   "faction": "Asmodian",
+   "listings": 16,
+   "name": "Munin",
+   "region": "EU"
+  },
+  "2314": {
+   "amp": 140000,
+   "at": "2026-12-14T04:43:47.777000Z",
+   "faction": "Asmodian",
+   "listings": 26,
+   "name": "Odar",
+   "region": "EU"
+  },
+  "2315": {
+   "amp": 154440,
+   "at": "2026-12-14T04:43:49.398000Z",
+   "faction": "Asmodian",
+   "listings": 33,
+   "name": "Zemurru",
+   "region": "EU"
+  },
+  "2316": {
+   "amp": 158887,
+   "at": "2026-12-14T04:43:51.061000Z",
+   "faction": "Asmodian",
+   "listings": 13,
+   "name": "Kromede",
+   "region": "EU"
+  },
+  "2317": {
+   "amp": 170000,
+   "at": "2026-12-14T04:43:52.734000Z",
+   "faction": "Asmodian",
+   "listings": 21,
+   "name": "Quai",
+   "region": "EU"
+  },
+  "2318": {
+   "amp": 170000,
+   "at": "2026-12-14T04:43:54.529000Z",
+   "faction": "Asmodian",
+   "listings": 38,
+   "name": "Baba",
+   "region": "EU"
+  },
+  "2319": {
+   "amp": 167999,
+   "at": "2026-12-14T04:43:56.202000Z",
+   "faction": "Asmodian",
+   "listings": 12,
+   "name": "Fafnir",
+   "region": "EU"
+  },
+  "2320": {
+   "amp": 167000,
+   "at": "2026-12-14T04:43:58.177000Z",
+   "faction": "Asmodian",
+   "listings": 13,
+   "name": "Indnath",
+   "region": "EU"
+  },
+  "2321": {
+   "amp": 158886,
+   "at": "2026-12-14T04:44:00.055000Z",
+   "faction": "Asmodian",
+   "listings": 27,
+   "name": "Agnita",
+   "region": "EU"
+  },
+  "2322": {
+   "amp": 169997,
+   "at": "2026-12-14T04:44:01.759000Z",
+   "faction": "Asmodian",
+   "listings": 28,
+   "name": "Atiel",
+   "region": "EU"
+  },
+  "2323": {
+   "amp": 199994,
+   "at": "2026-12-14T04:44:03.693000Z",
+   "faction": "Asmodian",
+   "listings": 10,
+   "name": "Tassin",
+   "region": "EU"
+  },
+  "2401": {
+   "amp": 198997,
+   "at": "2026-12-14T04:44:05.575000Z",
+   "faction": "Asmodian",
+   "listings": 41,
+   "name": "Israphel",
+   "region": "LA"
+  },
+  "2402": {
+   "amp": 209999,
+   "at": "2026-12-14T04:44:07.176000Z",
+   "faction": "Asmodian",
+   "listings": 33,
+   "name": "Zikel",
+   "region": "LA"
+  },
+  "2403": {
+   "amp": 199997,
+   "at": "2026-12-14T04:44:08.973000Z",
+   "faction": "Asmodian",
+   "listings": 34,
+   "name": "Triniel",
+   "region": "LA"
+  },
+  "2404": {
+   "amp": 216997,
+   "at": "2026-12-14T04:44:10.645000Z",
+   "faction": "Asmodian",
+   "listings": 22,
+   "name": "Lumiel",
+   "region": "LA"
+  },
+  "2405": {
+   "amp": 220000,
+   "at": "2026-12-14T04:44:12.334000Z",
+   "faction": "Asmodian",
+   "listings": 47,
+   "name": "Marchutan",
+   "region": "LA"
+  },
+  "2406": {
+   "amp": 220000,
+   "at": "2026-12-14T04:44:13.856000Z",
+   "faction": "Asmodian",
+   "listings": 1,
+   "name": "Azphel",
+   "region": "LA"
+  },
+  "2501": {
+   "amp": 146000,
+   "at": "2026-12-14T04:44:15.846000Z",
+   "faction": "Asmodian",
+   "listings": 50,
+   "name": "Israphel",
+   "region": "AS"
+  },
+  "2502": {
+   "amp": 144555,
+   "at": "2026-12-14T04:44:17.660000Z",
+   "faction": "Asmodian",
+   "listings": 72,
+   "name": "Zikel",
+   "region": "AS"
+  },
+  "2503": {
+   "amp": 137990,
+   "at": "2026-12-14T04:44:19.175000Z",
+   "faction": "Asmodian",
+   "listings": 84,
+   "name": "Triniel",
+   "region": "AS"
+  },
+  "2504": {
+   "amp": 159988,
+   "at": "2026-12-14T04:44:20.724000Z",
+   "faction": "Asmodian",
+   "listings": 46,
+   "name": "Lumiel",
+   "region": "AS"
+  },
+  "2505": {
+   "amp": 157777,
+   "at": "2026-12-14T04:44:22.840000Z",
+   "faction": "Asmodian",
+   "listings": 41,
+   "name": "Marchutan",
+   "region": "AS"
+  },
+  "2506": {
+   "amp": 164999,
+   "at": "2026-12-14T04:44:24.499000Z",
+   "faction": "Asmodian",
+   "listings": 56,
+   "name": "Azphel",
+   "region": "AS"
+  },
+  "2507": {
+   "amp": 151111,
+   "at": "2026-12-14T04:44:26.049000Z",
+   "faction": "Asmodian",
+   "listings": 16,
+   "name": "Ereshkigal",
+   "region": "AS"
+  },
+  "2508": {
+   "amp": 153998,
+   "at": "2026-12-14T04:44:27.644000Z",
+   "faction": "Asmodian",
+   "listings": 52,
+   "name": "Beritra",
+   "region": "AS"
+  },
+  "2509": {
+   "amp": 140000,
+   "at": "2026-12-14T04:44:29.546000Z",
+   "faction": "Asmodian",
+   "listings": 63,
+   "name": "Nemon",
+   "region": "AS"
+  },
+  "2510": {
+   "amp": 152993,
+   "at": "2026-12-14T04:44:31.506000Z",
+   "faction": "Asmodian",
+   "listings": 49,
+   "name": "Hadala",
+   "region": "AS"
+  }
+ },
+ "source": "https://aion2.exchange"
+}

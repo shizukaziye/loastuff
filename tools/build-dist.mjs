@@ -44,7 +44,7 @@ const OUT = join(ROOT, "dist");
 // Folder names left out wherever they appear.
 const SKIP_DIRS = new Set(["node_modules", "worker", "samples", ".cache", "docs", "dist", "__pycache__"]);
 // Paths (from the repo root, forward slashes) left out.
-const SKIP_PATHS = new Set(["tools", "package.json", "package-lock.json", "dist", "chrome-cache-worker"]);
+const SKIP_PATHS = new Set(["tools", "package.json", "package-lock.json", "dist", "chrome-cache-worker", "functions"]);
 // Files inside a skipped folder that a page links to, so they ship anyway.
 const KEEP = new Set(["loa-gpd/docs/METHODOLOGY.md"]);
 

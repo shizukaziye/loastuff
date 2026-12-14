@@ -1,0 +1,135 @@
+/* node test.js — checks the KPD model against published figures, NC's own lookup and its own books. */
+const A2 = require('../aion2-damage-math/model.js');
+const { PRESETS } = require('../aion2-damage-math/presets.js');
+const K = require('./kpd.js');
+
+let fails = 0;
+function check(label, got, lo, hi, d = 0) {
+  const ok = got >= lo && got <= hi;
+  if (!ok) fails++;
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${label.padEnd(62)} ${Number(got).toFixed(d).padStart(13)}   want ${lo.toFixed(d)} to ${hi.toFixed(d)}`);
+}
+const near = (label, got, want, tol, d = 0) => check(label, got, want - tol, want + tol, d);
+
+// ---------- 1. tries with pity, against MetaBot's Global table ----------
+const ENH_TRIES = { 11: [1.487, 8], 12: [1.859, 11], 13: [2.439, 14], 14: [3.030, 16], 15: [3.424, 17] };
+for (const n of Object.keys(ENH_TRIES)) {
+  const t = K.tries(...K.enhOdds(Number(n)));
+  near(`+${n} average tries`, t.mean, ENH_TRIES[n][0], 0.001, 3);
+  near(`+${n} tries at most`, t.max, ENH_TRIES[n][1], 0);
+}
+const AMP_TRIES = [[1.467, 8], [1.881, 14], [2.677, 24], [3.428, 39], [4.357, 81]];
+AMP_TRIES.forEach(([mean, max], i) => {
+  const t = K.tries(...K.AMP_ODDS[i]);
+  near(`Amplify ${i + 1} average tries`, t.mean, mean, 0.001, 3);
+  near(`Amplify ${i + 1} tries at most`, t.max, max, 0);
+});
+check('+1 to +10 never fail', K.tries(...K.enhOdds(7)).mean, 1, 1);
+
+// ---------- 2. whole-road totals, against the published ones ----------
+function total(pc, amp) {
+  let kinah = 0, stones = 0;
+  for (const s of K.steps(pc)) if (s.amp === amp) { kinah += s.tries * s.kinah; stones += s.tries * s.stones; }
+  return { kinah, stones };
+}
+const e86 = total(K.piece('weapon', { ilvl: 86, enh: 0 }), false);
+near('item level 86, +0 to +15: Kinah (MetaBot 12,628,926)', e86.kinah, 12628926, 5);
+near('item level 86, +0 to +15: Enhance Stones (MetaBot 160,752)', e86.stones, 160752, 1);
+const a86 = total(K.piece('weapon', { ilvl: 86, enh: 15 }), true);
+near('Amplify 1 to 5: Kinah (MetaBot 26.2M)', a86.kinah, 26200000, 100000);
+near('Amplify 1 to 5: Amplify Stones (MetaBot 196)', a86.stones, 196, 1);
+for (const il of K.ILVLS) check(`item level ${il} has 15 cost rows that rise`, K.ENH_COST[il].every((r, i, a) => !i || (r[0] > a[i - 1][0] && r[1] > a[i - 1][1])) && K.ENH_COST[il].length === 15 ? 1 : 0, 1, 1);
+
+// ---------- 3. stats per level, against NC's lookup (read 2026-12-14) ----------
+const T = (fam, stat, il) => K.table(fam, stat, il);
+near('weapon 70: Attack at +15', T('weapon', 'atk', 70).enh[14], 119, 0);
+near('weapon 86: Attack at +15', T('weapon', 'atk', 86).enh[14], 146, 0);
+near('weapon 86: Attack from Amplify 5', T('weapon', 'atk', 86).amp[4], 61, 0);
+near('weapon 102: Attack at +15', T('weapon', 'atk', 102).enh[14], 174, 0);
+near('weapon 102: Attack from Amplify 5', T('weapon', 'atk', 102).amp[4], 73, 0);
+near('necklace 86: Attack at +15', T('jewel', 'atk', 86).enh[14], 72, 0);
+near('necklace 102: Attack at +15', T('jewel', 'atk', 102).enh[14], 86, 0);
+near('necklace 102: Attack from Amplify 5', T('jewel', 'atk', 102).amp[4], 36, 0);
+near('armour 86: Defense at +15', T('armour', 'def', 86).enh[14], 375, 0);
+near('armour 86: HP at +15', T('armour', 'hp', 86).enh[14], 304, 0);
+check('read tables are not marked as estimates', T('weapon', 'atk', 86).est ? 1 : 0, 0, 0);
+check('worked-out tables are marked as estimates', T('weapon', 'atk', 94).est && T('jewel', 'atk', 78).est ? 1 : 0, 1, 1);
+check('weapon 94 sits between 86 and 102', T('weapon', 'atk', 94).enh[14], 147, 173);
+check('jewel 70 sits below 86', T('jewel', 'atk', 70).enh[14], 40, 71);
+near('Amplify stops at 3 below item level 78', K.ampCap(70), 3, 0);
+near('Amplify goes to 5 from item level 78', K.ampCap(78), 5, 0);
+near('a piece below +15 holds no Amplify', K.piece('weapon', { ilvl: 86, enh: 12, amp: 3 }).amp, 0, 0);
+
+// ---------- 4. the road for one piece ----------
+const inputs = Object.assign({}, PRESETS.paroxysmal.values, { critBuff: 300 });
+const s = A2.toState(inputs), p = A2.toParams(inputs), prices = { enh: 30, amp: 113000 };
+const tr = K.track(A2, s, p, K.piece('weapon', { ilvl: 86, enh: 10 }), prices);
+near('weapon from +10 has ten steps left', tr.rows.length, 10, 0);
+const lastRow = tr.rows[tr.rows.length - 1];
+near('step costs add up to the running total', tr.rows.reduce((a, r) => a + r.cost, 0), lastRow.sumCost, 1);
+near('step gains add up to the running total', tr.rows.reduce((a, r) => a + r.gain, 0) * 1e6, lastRow.sumGain * 1e6, 0.01, 3);
+near('the whole road is one jump in the damage model', lastRow.sumGain * 1e6,
+  A2.gain(s, p, [{ stat: 'atk', amount: 50 + 61 }, { stat: 'db', amount: 5 }]) * 1e6, 0.01, 3);
+check('+11 costs the fee plus stones at their price', tr.rows[0].attempt, 310000 + 7850 * 30, 310000 + 7850 * 30);
+check('bad luck never costs less than the average', tr.rows.every((r) => r.worstCost >= r.cost - 1e-6) ? 1 : 0, 1, 1);
+check('free Enhance Stones leave only the fee', K.track(A2, s, p, K.piece('weapon', { ilvl: 86, enh: 10 }), { enh: 0, amp: 0 }).rows[0].attempt, 310000, 310000);
+check('+5 Attack on the Limerent sheet, % (Aion 2 Maps shows 0.19)',
+  A2.gain1(A2.toState(PRESETS.limerent.values), A2.toParams(PRESETS.limerent.values), 'atk', 5) * 100, 0.16, 0.21, 3);
+check('a bracelet Amplify level adds no Damage Boost', K.steps(K.piece('bracelet1', { ilvl: 86, enh: 15 }))[0].d.db, 0, 0);
+check('a weapon Amplify level adds 1% Damage Boost', K.steps(K.piece('weapon', { ilvl: 86, enh: 15 }))[0].d.db, 1, 1);
+check('armour adds no damage', K.track(A2, s, p, K.piece('helm', { ilvl: 86, enh: 10 }), prices).rows.every((r) => r.gain === 0) ? 1 : 0, 1, 1);
+check('armour still adds Combat Power', K.track(A2, s, p, K.piece('helm', { ilvl: 86, enh: 10 }), prices).rows.every((r) => r.cp > 0) ? 1 : 0, 1, 1);
+
+// ---------- 5. stretches and the plan ----------
+for (const metric of ['dmg', 'cp']) {
+  const ss = K.stretches(tr, metric);
+  check(`${metric}: stretch prices only rise`, ss.every((x, i) => !i || x.rate > ss[i - 1].rate) ? 1 : 0, 1, 1);
+  near(`${metric}: stretches cover every step once`, ss.reduce((a, x) => a + x.rows.length, 0), tr.rows.length, 0);
+  near(`${metric}: stretch costs add up`, ss.reduce((a, x) => a + x.cost, 0), lastRow.sumCost, 1);
+}
+// +13 to +15 are dearer for their damage than Amplify 1, so nobody should stop between +12 and Amplify 1
+const ss = K.stretches(tr, 'dmg');
+check('no stop between +12 and Amplify 1', ss.some((x) => x.to.level >= 13 && x.to.level <= 15) ? 1 : 0, 0, 0);
+const tracks = ['weapon', 'guard', 'necklace', 'ring1', 'bracelet1'].map((k) => K.track(A2, s, p, K.piece(k, { ilvl: 86, enh: 10 }), prices));
+let was = -1, wasGain = -1, mono = true;
+for (const lam of [0, 1e6, 3e6, 5e6, 1e7, 3e7, 1e9]) {
+  const pl = K.plan(tracks, lam, 'dmg');
+  if (pl.cost < was || pl.gain < wasGain) mono = false;
+  was = pl.cost; wasGain = pl.gain;
+  for (const pk of pl.picks) if (pk.stop && pk.stop.rate > lam) mono = false;
+  for (const pk of pl.picks) if (pk.next && pk.next.rate <= lam) mono = false;
+}
+check('a higher price never buys less, and nothing dearer than it', mono ? 1 : 0, 1, 1);
+check('a price of nothing buys nothing', K.plan(tracks, 0, 'dmg').cost, 0, 0);
+const full = K.plan(tracks, 1e12, 'dmg');
+near('a price with no limit buys every level that adds damage', full.cost, tracks.reduce((a, t) => a + K.stretches(t, 'dmg').reduce((b, x) => b + x.cost, 0), 0), 1);
+check('the ladder is sorted cheapest first', full.ladder.every((x, i, a) => !i || x.rate >= a[i - 1].rate) ? 1 : 0, 1, 1);
+
+// ---------- 6. Sync ----------
+for (const pool of Object.keys(K.POOLS)) {
+  const o = K.syncOutcomes(A2, s, p, pool, { tier: 94, skill: 0 });
+  near(`${pool}: Sync chances sum to 1`, o.reduce((a, x) => a + x.prob, 0), 1, 1e-9, 3);
+}
+const wo = K.syncOutcomes(A2, s, p, 'weapon', { tier: 94, skill: 0 });
+near('weapon: one roll in five is a skill line', wo.find((x) => x.skill).prob, 0.2, 1e-9, 2);
+near('weapon: Damage Boost lands 1.6% of the time', wo.find((x) => x.k === 'db').prob, 0.016, 1e-9, 3);
+check('bracelet: no skill lines', K.syncOutcomes(A2, s, p, 'bracelet', {}).some((x) => x.skill) ? 1 : 0, 0, 0);
+const rules = K.syncRules(wo, 1000000, 0);
+check('a pickier bar takes more Syncs', rules.every((r, i, a) => !i || r.syncs <= a[i - 1].syncs) ? 1 : 0, 1, 1);
+check('a pickier bar lands a better line on average', rules.every((r, i, a) => !i || r.eGain <= a[i - 1].eGain + 1e-12) ? 1 : 0, 1, 1);
+near('Damage Boost only: 62.5 Syncs', rules[0].syncs, 62.5, 1e-6, 1);
+const best = K.bestSync(rules, 5000000);
+check('the bar picked at 5M per 1% pays for itself', best && best.net > 0 && best.rate < 5000000 ? 1 : 0, 1, 1);
+check('no bar pays at 1 Kinah per 1%', K.bestSync(rules, 1) ? 1 : 0, 0, 0);
+check('a held line worth more than any roll leaves no rule', K.syncRules(wo, 1000000, 1).length, 0, 0);
+near('ten Binds to 100%: Kinah (MetaBot 2.13M)', K.BIND_STEPS.reduce((a, x) => a + x[0], 0), 2130000, 0);
+near('ten Binds to 100%: Soul Codex (MetaBot 408)', K.BIND_STEPS.reduce((a, x) => a + x[1], 0), 408, 0);
+
+// ---------- 7. the baked prices ----------
+const market = require('./prices.json');
+const amps = Object.values(market.servers).map((x) => x.amp).filter((x) => x > 0);
+check('prices.json holds most servers', amps.length, 50, 200);
+check('every Amplify Stone price is a sane number', amps.every((x) => x > 1000 && x < 1e8) ? 1 : 0, 1, 1);
+
+console.log(fails ? `\n${fails} check(s) failed` : '\nall checks pass');
+process.exit(fails ? 1 : 0);
