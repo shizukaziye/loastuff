@@ -381,6 +381,16 @@
      urgency: 'high' when the best bar costs half your price or less for 1%, 'medium' when a bar pays at your price,
      'low' when the cheapest bar costs up to four times your price, 'none' past that or when nothing on the list
      beats what you hold. */
+  /* Outcomes with some stats struck out (a piece cannot roll a stat it already holds); the rest share their odds. */
+  function dropKeys(outs, keys) {
+    const kept = new Set(keys);
+    const gone = outs.filter((x) => x.k && kept.has(x.k)).reduce((a, x) => a + x.prob, 0);
+    const stats = outs.filter((x) => !x.skill).reduce((a, x) => a + x.prob, 0);
+    if (!(gone > 0) || stats - gone <= 1e-9) return outs;
+    return outs.filter((x) => !(x.k && kept.has(x.k))).map((x) => (x.skill ? x : Object.assign({}, x, { prob: x.prob * stats / (stats - gone) })));
+  }
+  /* the stat a rule is chasing: the best line it accepts */
+  const chased = (rule) => { const t = rule && rule.accept.filter((x) => x.k).sort((a, b) => b.gain - a.gain)[0]; return t ? t.k : null; };
   function syncAdvice(A2, s, p, pool, o) {
     const metric = o.metric === 'cp' ? 'cp' : 'dmg';
     let outs = metricOuts(syncOutcomes(A2, s, p, pool, { tier: o.tier, skill: o.skill, skillCp: o.skillCp }), metric);
@@ -396,17 +406,15 @@
     const order = mine.slice().sort((a, b) => a.gain - b.gain || a.i - b.i);
     const give = order[Math.max(0, Math.round(Number(o.rank) || 0))] || null;
     if (give) {
-      const kept = new Set(mine.filter((ln) => ln !== give && ln.key).map((ln) => ln.key));
-      const gone = outs.filter((x) => x.k && kept.has(x.k)).reduce((a, x) => a + x.prob, 0);
-      const stats = outs.filter((x) => !x.skill).reduce((a, x) => a + x.prob, 0);
-      if (gone > 0 && stats - gone > 1e-9) outs = outs.filter((x) => !(x.k && kept.has(x.k))).map((x) => (x.skill ? x : Object.assign({}, x, { prob: x.prob * stats / (stats - gone) })));
+      // a piece holds each stat once: not the ones on its other lines, nor the one an earlier reroll is after (o.taken)
+      outs = dropKeys(outs, mine.filter((ln) => ln !== give && ln.key).map((ln) => ln.key).concat(o.taken || []));
     }
-    if (known && !give) return { known, give: null, held: 0, outs, rules: [], best: null, cheapest: null, pick: null, urgency: 'none', count: mine.length };
+    if (known && !give) return { known, give: null, held: 0, outs, rules: [], best: null, cheapest: null, pick: null, urgency: 'none', count: mine.length, keys: mine.map((ln) => ln.key).filter(Boolean) };
     const held = known ? give.gain : Math.max(0, Number(o.held) || 0);
     const rules = syncRules(outs, o.cost, held);
     const best = bestSync(rules, o.lam), cheapest = cheapestSync(rules);
     const urgency = best ? (best.rate <= o.lam / 2 ? 'high' : 'medium') : cheapest && cheapest.rate <= 4 * o.lam ? 'low' : 'none';
-    return { known, give, held, outs, rules, best, cheapest, pick: best || cheapest, urgency, count: mine.length };
+    return { known, give, held, outs, rules, best, cheapest, pick: best || cheapest, urgency, count: mine.length, keys: mine.map((ln) => ln.key).filter(Boolean) };
   }
 
   /* A line that arrives already rolled (the extra line on a crafted piece): keep it, or Sync until it clears a bar.
@@ -899,7 +907,7 @@
 
   const api = { stoneMark, triesBy, STONE_PRICE, STONE_FEE, stoneType, STONES, stoneSetCp, stoneDist, stoneRules, XPOS, extraTrack, ILVLS, ENH_ODDS, AMP_ODDS, ENH_COST, AMP_COST, GAINS, SLOTS, SLOT, CPW, CPL, CPL_GUESS, tune, CP_UNIT, lineCp, metricOuts, freshLine, bestFresh,
     BASE, baseOf, baseAt, heldAt, LINES_CRAFTED, LINES_DROPPED, CRAFT, RUNGS, WEAPONS, MATS, rungOf, rungBill, craftRoad, swap, cheapest, POOLS, POOL_NAMES, TIER, tierOf, LINE_KEYS, BIND_STEPS,
-    tries, enhOdds, ampCap, table, nearestIlvl, piece, steps, attemptCost, track, stretches, plan, syncOutcomes, syncRules, bestSync, cheapestSync, syncAdvice,
+    tries, enhOdds, ampCap, table, nearestIlvl, piece, steps, attemptCost, track, stretches, plan, syncOutcomes, syncRules, bestSync, cheapestSync, syncAdvice, dropKeys, chased,
     STIGMA_CAP, STIGMA_SLOTS, STIGMA_POINTS, SHARD_KINAH, SHARDS_FOR_KINAH, stigmaPts, stigmaCost, skillStep, skillCp, stigmaPlan,
     NODE_COST, BOARD_W, BOARD_GROUPS, CRYSTALS, effectCp, boardModel, nodeGain, nodeLoss, reach, bestBoard, boardPlan };
 

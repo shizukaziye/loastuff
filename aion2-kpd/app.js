@@ -197,8 +197,13 @@
     for (const tr of c.tracks) {
       const pc = tr.piece, g = st.gear[pc.slot];
       const o = { tier: pc.ilvl, skill: st.skill / 100, skillCp: st.skillCp, cost: st.prices.sync, lam: st.lam[metric], lines: g.lines, held: metric === 'dmg' ? st.held / 100 : 0, metric };
-      const first = K.syncAdvice(A, c.s, c.p, tr.slot.pool, o), list = [first];
-      if (first.known) for (let r = 1; r < first.count; r++) list.push(K.syncAdvice(A, c.s, c.p, tr.slot.pool, Object.assign({ rank: r }, o)));
+      const first = K.syncAdvice(A, c.s, c.p, tr.slot.pool, o), list = [first], taken = [];
+      // a piece holds each stat once, so a later line is priced without the stat an earlier reroll is after
+      if (first.known) for (let r = 1; r < first.count; r++) {
+        const k = K.chased(list[r - 1].pick); if (k) taken.push(k);
+        list.push(K.syncAdvice(A, c.s, c.p, tr.slot.pool, Object.assign({ rank: r, taken: taken.slice() }, o)));
+      }
+      first.taken = taken.concat(K.chased(list[list.length - 1].pick) || []);
       out[pc.slot] = list;
     }
     return out;
@@ -210,13 +215,15 @@
       const pc = tr.piece, pool = tr.slot.pool, g = st.gear[pc.slot];
       if (!K.CRAFT[pool]) continue;
       const crafted = isCrafted(g), cur = crafted ? K.rungOf(pc.ilvl) : -1, opts = [];
+      // the extra line cannot repeat a stat the piece holds, nor the one a reroll of its other lines is after
+      const sl = ((metric === st.metric ? c.sync : c.syncCp) || {})[pc.slot], full = sl && sl[0] ? (sl[0].keys || []).concat(sl[0].taken || []) : [];
       const extra = crafted ? 0 : K.LINES_CRAFTED - K.LINES_DROPPED; // lines read on a piece are its stat lines only; skill lines fill the rest
       for (let r = crafted ? cur + 1 : K.rungOf(pc.ilvl); r <= 5; r++) {
         const ilvl = K.ILVLS[r], road = K.craftRoad(pool, st.wtype, cur, r, st.mats);
         const sw = K.swap(A, c.s, c.p, pc, ilvl, c.prices, crafted && st.keep ? pc.enh + pc.amp : 0);
         if (!road || !sw) continue;
         let line = null;
-        if (extra > 0) line = K.bestFresh(K.freshLine(K.metricOuts(K.syncOutcomes(A, c.s, c.p, pool, { tier: ilvl, skill: st.skill / 100, skillCp: st.skillCp }), metric), st.prices.sync), lam);
+        if (extra > 0) line = K.bestFresh(K.freshLine(K.dropKeys(K.metricOuts(K.syncOutcomes(A, c.s, c.p, pool, { tier: ilvl, skill: st.skill / 100, skillCp: st.skillCp }), metric), full), st.prices.sync), lam);
         const lineCost = line ? extra * line.kinah : 0, lineGain = line ? extra * line.eGain : 0;
         for (const row of sw.rows) opts.push({ rung: r, ilvl, road, row, from: sw.from, line, extra, mats: road.cost, hone: row.cost, lineCost, lineGain,
           cost: road.cost + row.cost + lineCost, gain: (metric === 'cp' ? row.cp / K.CP_UNIT : row.gain) + lineGain });
