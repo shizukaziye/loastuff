@@ -85,6 +85,12 @@ Slots 23/24, 22 and 17 in NC's lookup. `extraTrack` (kpd.js) gives every Enhance
 
 `DB_RATIO` (kpd.js): Combat Speed, Double Chance, Multi-hit, Weapon Damage Boost and Perfect are priced as a fixed ratio to 1% Damage Boost, read on three characters (two for Multi-hit, one for Weapon Damage Boost and Perfect). Before 2026-12-15 Multi-hit and Perfect were guessed equal to Damage Boost, which was 2.5 to 3 times too high.
 
+## Manastones and Soulstones
+
+The lookup passes each piece's stones and slot count. `stoneSetCp` values the set held; `stoneDist` is every set one engraving can leave; `stoneRules` prices "engrave until the set is worth at least this" for a spread of bars. An engraving rerolls every slot and replaces the set, 500 Kinah a slot plus the stone. The page (`stoneAll`) picks the best bar and stone grade at your price and hands every bar to the target solver as one group per piece (`kind: 'stone'`). Superior odds are Aion 2 Maps' read of the client. Intermediate tier odds (70/25/5), the `other` lump and Evasion are fitted to the Build Analyzer's figures on one 114k Ranger, so treat them as guesses. `STONE_PRICE` is Nezekan on 2026-12-15, typed over on the page (`st.stonePrice`); not refreshed by `fetch_prices.py`. Abyssal and Lesser stones are not modelled.
+
+`tune` now sets Critical Hit at `7 + 0.005 x cp / 1000` a point (7.56, 7.5 and 8.4 read at 114k, 180k and 276k): it does not follow Attack.
+
 ## Guesses to settle
 
 - Stigma levels under 9 and the level 5 perk's 500 (no character read had a Stigma that low). Whether Stigmas past the five highest count.

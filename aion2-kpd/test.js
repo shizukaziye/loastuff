@@ -179,6 +179,16 @@ near('a Belt to +10 is near +236', K.extraTrack({ pos: 17, id: 215230001, level:
 const odd = K.extraTrack({ pos: 22, id: 1, level: 2, cap: 10, main: [{ id: 'DefensePierce', extra: 60 }], top: [{ id: 'DefensePierce', extra: 300 }] });
 near('an item not in the tables runs a straight line to its top level', odd.steps[7].cum / odd.steps[0].cp, 8, 1e-9, 1);
 check('and is marked an estimate', odd.est ? 1 : 0, 1, 1);
+const sd = K.stoneDist('superior', 4);
+near('stone chances sum to 1', sd.reduce((t, x) => t + x[1], 0), 1, 1e-9, 3);
+const held = K.stoneSetCp([{ id: 'ArmorDefense', value: '+10' }, { id: 'HPMax', value: '+30' }, { id: 'ArmorDefense', value: '+10' }, { id: 'WeaponFixingDamage', value: '+3' }]);
+near('a set of Defense 10, HP 30, Defense 10, Attack 3 is near the +66 the Build Analyzer shows', held, 66, 8, 0);
+const sr = K.stoneRules({ kind: 'superior', slots: 4, held: 66, cost: 692000 });
+near('a Superior engraving beats it about 80 times in 100', sr.beats, 0.8, 0.05, 2);
+check('bars rise and get rarer', sr.rules.every((r, i, a) => !i || (r.bar > a[i - 1].bar && r.p < a[i - 1].p)) ? 1 : 0, 1, 1);
+near('a bar costs one engraving over its chance', sr.rules[3].kinah, 692000 / sr.rules[3].p, 1e-6, 0);
+check('an Intermediate engraving is worth less on average', K.stoneRules({ kind: 'intermediate', slots: 4, held: 66, cost: 1 }).mean < sr.mean ? 1 : 0, 1, 1);
+check('accessories take Soulstones', K.stoneType('ring1') === 'soul' && K.stoneType('weapon') === 'mana' ? 1 : 0, 1, 1);
 check('a slot that is not one of the four gives nothing', K.extraTrack({ pos: 5 }) === null ? 1 : 0, 1, 1);
 K.tune(0);
 const advCp = K.syncAdvice(A2, s, p, 'weapon', { tier: 86, cost: 1000000, lam: 1000000, metric: 'cp', lines: [{ name: 'Damage Boost', value: 6 }, { name: 'HP', value: 200 }, { name: 'Might', value: 20 }] });

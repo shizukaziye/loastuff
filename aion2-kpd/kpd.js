@@ -168,6 +168,8 @@
     for (const key in CPL_276) CPL[key] = CPL_276[key] * f;
     for (const key in DB_RATIO) CPL[key] = CPW.db * DB_RATIO[key];
     CPL.critDmg = CPW.db / 2;
+    // Critical Hit barely moves with the character: 7.56 a point at 114,000, 7.5 at 180,000, 8.4 at 276,000
+    if (k) CPL.critHit = 7 + 0.005 * k;
     return CPW;
   }
   tune(0);
@@ -813,7 +815,63 @@
     return { kind, pos: x.pos, name: x.name || '', level, cap, est, breaks: kind === 'rune', steps, left: cum };
   }
 
-  const api = { XPOS, extraTrack, ILVLS, ENH_ODDS, AMP_ODDS, ENH_COST, AMP_COST, GAINS, SLOTS, SLOT, CPW, CPL, CPL_GUESS, tune, CP_UNIT, lineCp, metricOuts, freshLine, bestFresh,
+  /* ---------- Manastones and Soulstones ----------
+     One engraving rolls every slot on the piece again and replaces the old set, so the only plan is "engrave until
+     the set is worth at least this". Each line rolls a stat, then a tier that fixes its value.
+     Superior (Aion 2 Maps' read of the Asian client): tiers 50/35/15%; Attack 3/5/10 and Critical Hit, Accuracy and
+     Evasion 7/10/15 at 10% a stat; five damage lines (Damage Boost, Weapon, Critical, Front, Back) at 0.5% each for
+     10/30/100 Boost, where 100 Boost is 1%.
+     Intermediate has no damage lines; its tier odds are NOT published. 70/25/5 is fitted to the Build Analyzer's
+     figures for one piece on a 114,000 Ranger (a try worth +43 and a 1-in-100 set +206; this gives +45 and +200).
+     The lines left over (HP, MP, Defense, Block, resists) are lumped as `other` at half a point of Attack each, and
+     Evasion counts 0.2 of Attack a point: both fitted to the same page's Superior figures on two pieces (80% of
+     tries beat the set, +63 a try, +256 at 1 in 100; this gives 81%, +61, +259). */
+  const STONES = { superior: { name: 'Superior', tiers: [0.5, 0.35, 0.15], dmg: true }, intermediate: { name: 'Intermediate', tiers: [0.8, 0.17, 0.03], dmg: false, guess: true } };
+  const STONE_LINES = [{ k: 'atk', p: 0.1, v: [3, 5, 10] }, { k: 'critHit', p: 0.1, v: [7, 10, 15] }, { k: 'acc', p: 0.1, v: [7, 10, 15] }, { k: 'eva', p: 0.1, v: [7, 10, 15] }]
+    .concat(['db', 'wdb', 'critDmg', 'posDb', 'posDb'].map((k) => ({ k, p: 0.005, v: [0.1, 0.3, 1], dmg: true })));
+  const stoneW = (k) => ({ atk: CPW.atk, critHit: CPL.critHit, acc: 0.33 * CPW.atk, eva: 0.2 * CPW.atk, db: CPW.db, wdb: CPL.wdb, critDmg: CPL.critDmg, posDb: 0.48 * CPW.db, hp: CPW.hp, def: CPW.def, other: 0.5 * CPW.atk })[k] || 0;
+  const STONE_IDS = { WeaponFixingDamage: 'atk', Critical: 'critHit', Accuracy: 'acc', HPMax: 'hp', ArmorDefense: 'def' };
+  const STONE_NAMES = { 'damage boost': 'db', 'weapon damage boost': 'wdb', 'critical damage boost': 'critDmg', 'front attack damage boost': 'posDb', 'back attack damage boost': 'posDb' };
+  /* Combat Power of the stones a piece holds: [{ id, name, value }] as NC's lookup lists them */
+  function stoneSetCp(stones) {
+    let cp = 0;
+    for (const x of stones || []) {
+      const v = parseFloat(x.value) || 0, k = STONE_IDS[x.id] || STONE_NAMES[String(x.name || '').toLowerCase()];
+      cp += k ? stoneW(k) * (STONE_NAMES[String(x.name || '').toLowerCase()] ? v / 100 : v) : 0;
+    }
+    return cp;
+  }
+  /* every set an engraving of `slots` lines can leave, as [[Combat Power, chance]] sorted low to high */
+  function stoneDist(kind, slots) {
+    const S = STONES[kind], line = new Map(); let left = 1;
+    const put = (m, cp, p) => { const key = Math.round(cp); m.set(key, (m.get(key) || 0) + p); };
+    for (const L of STONE_LINES) { if (L.dmg && !S.dmg) continue; L.v.forEach((v, i) => { put(line, v * stoneW(L.k), L.p * S.tiers[i]); left -= L.p * S.tiers[i]; }); }
+    put(line, stoneW('other'), left);
+    let d = new Map([[0, 1]]);
+    for (let i = 0; i < slots; i++) { const n = new Map(); for (const [a, pa] of d) for (const [b, pb] of line) n.set(a + b, (n.get(a + b) || 0) + pa * pb); d = n; }
+    return [...d].sort((x, y) => x[0] - y[0]);
+  }
+  /* "Engrave until the set is worth at least `bar`", for a spread of bars above what the piece holds.
+     o: { kind, slots, held (Combat Power of the set today), cost (Kinah for one engraving: the stone and the fee) }
+     Returns { mean, beats, rules: [{ bar, p, tries, kinah, value (the set you stop on, on average), gain }] }. */
+  function stoneRules(o) {
+    const d = stoneDist(o.kind, o.slots), held = o.held || 0, rules = [];
+    let p = 0, pv = 0, mean = 0, beats = 0; const tail = [];
+    for (let i = d.length - 1; i >= 0; i--) { p += d[i][1]; pv += d[i][0] * d[i][1]; tail[i] = [p, pv]; mean += d[i][0] * d[i][1]; if (d[i][0] > held) beats += d[i][1]; }
+    let lastP = 2;
+    for (let i = 0; i < d.length; i++) {
+      const [tp, tpv] = tail[i]; if (d[i][0] <= held || tp < 1e-4 || tp > lastP * 0.8) continue;
+      lastP = tp; rules.push({ bar: d[i][0], p: tp, tries: 1 / tp, kinah: o.cost / tp, value: tpv / tp, gain: tpv / tp - held });
+    }
+    return { mean, beats, rules };
+  }
+
+  /* lowest listings on Nezekan, 2026-12-15 (aion2.exchange); weapons and armour take Manastones, accessories Soulstones */
+  const STONE_PRICE = { mana: { superior: ['Superior Manastone', 690000], intermediate: ['Intermediate Manastone', 38000] }, soul: { superior: ['Superior Soulstone', 700000], intermediate: ['Intermediate Soulstone', 15000] } };
+  const STONE_FEE = 500; // Kinah a slot for one engraving
+  const stoneType = (slotKey) => (SLOT[slotKey] && (SLOT[slotKey].fam === 'jewel' || SLOT[slotKey].fam === 'bracelet') ? 'soul' : 'mana');
+
+  const api = { STONE_PRICE, STONE_FEE, stoneType, STONES, stoneSetCp, stoneDist, stoneRules, XPOS, extraTrack, ILVLS, ENH_ODDS, AMP_ODDS, ENH_COST, AMP_COST, GAINS, SLOTS, SLOT, CPW, CPL, CPL_GUESS, tune, CP_UNIT, lineCp, metricOuts, freshLine, bestFresh,
     BASE, baseOf, baseAt, heldAt, LINES_CRAFTED, LINES_DROPPED, CRAFT, RUNGS, WEAPONS, MATS, rungOf, rungBill, craftRoad, swap, cheapest, POOLS, POOL_NAMES, TIER, tierOf, LINE_KEYS, BIND_STEPS,
     tries, enhOdds, ampCap, table, nearestIlvl, piece, steps, attemptCost, track, stretches, plan, syncOutcomes, syncRules, bestSync, cheapestSync, syncAdvice,
     STIGMA_CAP, STIGMA_SLOTS, STIGMA_POINTS, SHARD_KINAH, SHARDS_FOR_KINAH, stigmaPts, stigmaCost, skillStep, skillCp, stigmaPlan,

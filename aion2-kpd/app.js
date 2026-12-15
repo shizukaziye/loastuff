@@ -78,7 +78,7 @@
     const gear = {};
     for (const s of K.SLOTS) gear[s.key] = { ilvl: 86, enh: 10, amp: 0, cap: 5, name: '', off: '', lines: null, crafted: null };
     return { v: 1, mv: 2, sheet: DEFAULT, metric: 'cp', cp: 0, target: 0, wtype: 'bow', keep: false, skillCp: 0, mats: {}, open: '', saves: [], cur: '', cls: '', lam: { dmg: METRIC.dmg.start, cp: METRIC.cp.start }, server: '1102', name: '',
-      prices: { amp: null, enh: 30, sync: 1000000 }, critBuff: critBuffOf(DEFAULT), skill: 0, held: 0, tier: 94, tab: 'weapon', pool: 'weapon', gear, extra: [], who: '',
+      prices: { amp: null, enh: 30, sync: 1000000 }, critBuff: critBuffOf(DEFAULT), skill: 0, held: 0, tier: 94, tab: 'weapon', pool: 'weapon', gear, extra: [], stonePrice: {}, who: '',
       skills: null, boards: null, grow: { stigma: false, board: false, ariel: false }, pts: K.STIGMA_POINTS, crystals: K.CRYSTALS.stat, arielCrystals: K.CRYSTALS.ariel };
 
   }
@@ -87,6 +87,8 @@
     if (!Array.isArray(a)) return null;
     return a.slice(0, 8).filter((x) => x && typeof x.name === 'string').map((x) => ({ name: x.name.slice(0, 40), value: Number(x.value) || 0, pct: !!x.pct }));
   }
+  const cleanStones = (a) => (Array.isArray(a) ? a.slice(0, 6).filter((x) => x && typeof x.id === 'string').map((x) => ({ id: x.id.slice(0, 40), name: String(x.name || '').slice(0, 40), value: parseFloat(x.value) || 0 })) : null);
+  const stoneKey = (type, kind) => type + ':' + kind;
   /* the Belt, Amulet and Runes as the lookup read them */
   function cleanExtra(a) {
     if (!Array.isArray(a)) return [];
@@ -122,6 +124,7 @@
     if (K.SLOT[d.tab]) b.tab = d.tab;
     if (K.POOLS[d.pool]) b.pool = d.pool;
     b.extra = cleanExtra(d.extra);
+    if (d.stonePrice && typeof d.stonePrice === 'object') for (const t in K.STONE_PRICE) for (const k in K.STONE_PRICE[t]) { const v = d.stonePrice[stoneKey(t, k)]; if (v >= 0 && v !== null) b.stonePrice[stoneKey(t, k)] = Number(v); }
     // the lookup's own lists, kept as read
     if (Array.isArray(d.skills) && Array.isArray(d.boards)) { b.skills = d.skills; b.boards = d.boards; }
     if (d.grow) for (const k in b.grow) b.grow[k] = !!d.grow[k];
@@ -129,7 +132,7 @@
     if (d.gear) for (const s of K.SLOTS) {
       const g = d.gear[s.key]; if (!g) continue;
       const pc = K.piece(s.key, g);
-      b.gear[s.key] = { ilvl: pc.ilvl, enh: pc.enh, amp: pc.amp, cap: pc.cap, name: typeof g.name === 'string' ? g.name.slice(0, 60) : '', off: typeof g.off === 'string' ? g.off.slice(0, 120) : '', lines: cleanLines(g.lines), crafted: typeof g.crafted === 'boolean' ? g.crafted : null,
+      b.gear[s.key] = { ilvl: pc.ilvl, enh: pc.enh, amp: pc.amp, cap: pc.cap, name: typeof g.name === 'string' ? g.name.slice(0, 60) : '', off: typeof g.off === 'string' ? g.off.slice(0, 120) : '', lines: cleanLines(g.lines), crafted: typeof g.crafted === 'boolean' ? g.crafted : null, stones: cleanStones(g.stones), stoneSlots: Math.max(0, Math.min(6, Math.round(Number(g.stoneSlots) || 0))),
         real: g.real && g.real.ilvl > 0 ? { ilvl: Math.round(Number(g.real.ilvl)), enh: Math.max(0, Math.min(15, Math.round(Number(g.real.enh) || 0))), amp: Math.max(0, Math.min(5, Math.round(Number(g.real.amp) || 0))) } : null };
     }
     return b;
@@ -180,6 +183,7 @@
     c.sync = syncAll(c, st.metric); c.craft = craftAll(c, st.metric);
     // the target planner always counts Combat Power
     c.syncCp = st.metric === 'cp' ? c.sync : syncAll(c, 'cp'); c.craftCp = st.metric === 'cp' ? c.craft : craftAll(c, 'cp');
+    c.stones = stoneAll(lam, st.metric);
     c.sol = solve(c);
     c.grow = growCalc(); c.extras = growExtras(c.grow);
     // Syncs that pay at your price, on pieces whose lines were read
@@ -228,6 +232,23 @@
     return out;
   }
   /* the cheapest road to any Combat Power: one level per piece (worn or crafted), one bar per line */
+  /* Manastones: for every piece whose stones the lookup read, the bars worth stopping on with each stone grade.
+     Always in Combat Power; `best` is the bar that leaves the most behind at your price when the page counts it. */
+  const stonePrice = (type, kind) => { const v = st.stonePrice[stoneKey(type, kind)]; return v != null ? v : K.STONE_PRICE[type][kind][1]; };
+  function stoneAll(lam, metric) {
+    const out = {}, perCp = metric === 'cp' ? lam / 100 : st.lam.cp / 100;
+    for (const sl of K.SLOTS) {
+      const g = st.gear[sl.key]; if (!g || !g.stones || !(g.stoneSlots > 0)) continue;
+      const type = K.stoneType(sl.key), held = K.stoneSetCp(g.stones), a = { sl, type, held, slots: g.stoneSlots, kinds: {}, best: null };
+      for (const kind in K.STONES) {
+        const cost = stonePrice(type, kind) + K.STONE_FEE * g.stoneSlots, r = K.stoneRules({ kind, slots: g.stoneSlots, held, cost });
+        a.kinds[kind] = Object.assign(r, { kind, cost });
+        for (const rule of r.rules) { const net = rule.gain - rule.kinah / perCp; if (net > 0 && (!a.best || net > a.best.net)) a.best = { kind, rule, net }; }
+      }
+      out[sl.key] = a;
+    }
+    return out;
+  }
   function solve(c) {
     const groups = [];
     for (const tr of c.tracks) {
@@ -235,6 +256,8 @@
       const cr = c.craftCp[key];
       if (cr) for (const o of cr.opts) opts.push({ kind: 'craft', slot: tr.slot, track: tr, craft: o, cost: o.cost, cp: o.gain * K.CP_UNIT });
       groups.push({ options: opts });
+      const sa = c.stones[key];
+      if (sa) { const so = []; for (const kind in sa.kinds) for (const rule of sa.kinds[kind].rules) if (rule.gain > 0) so.push({ kind: 'stone', slot: tr.slot, track: tr, stone: sa, grade: kind, rule, cost: rule.kinah, cp: rule.gain }); if (so.length) groups.push({ options: so }); }
       c.syncCp[key].forEach((a, i) => { if (a.known && a.rules.length) groups.push({ options: a.rules.map((r) => ({ kind: 'sync', slot: tr.slot, track: tr, advice: a, rule: r, rank: i, cost: r.kinah, cp: r.eGain * K.CP_UNIT })) }); });
     }
     return K.cheapest(groups, 60000, 10);
@@ -541,11 +564,13 @@
   }
 
   /* ---------- the target ---------- */
-  const KIND = { hone: 'Hone', sync: 'Sync', craft: 'Craft' };
+  const KIND = { hone: 'Hone', sync: 'Sync', craft: 'Craft', stone: 'Stones' };
+  const stoneName = (type, kind) => K.STONE_PRICE[type][kind][0];
   function stepWhat(o) {
     const pc = o.track.piece;
     if (o.kind === 'hone') return [levelText(pc.enh, pc.amp) + ' → ', h('b', { text: o.row.label })];
     if (o.kind === 'craft') return [h('b', { text: K.RUNGS[o.craft.rung] }), ` (item level ${o.craft.ilvl}) → `, h('b', { text: o.craft.row.label })];
+    if (o.kind === 'stone') return [h('b', { text: stoneName(o.stone.type, o.grade) }), ` until the set is +${fmtN(o.rule.bar)} or more (now +${fmtN(o.stone.held)})`];
     const ls = ruleLines(o.rule);
     return [o.advice.give ? lineText(o.advice.give) : 'a dead line', ' → ', chips(ls.slice(0, 1), 1), ls.length > 1 ? h('span', { class: 'dim', text: ' or better: ' }) : null, ls.length > 1 ? chips(ls.slice(1).reverse(), 3) : null];
   }
@@ -555,6 +580,10 @@
     if (o.kind === 'hone') {
       for (const r of o.track.rows) { if (r.level > o.row.level) break; row(r.label, r.maxTries > 1 ? `${fmtPct(r.chance)}, ${trim(r.tries, 1)} tries` : 'always', '+' + fmtN(r.cp), fmtK(r.cost)); }
       box.append(h('table', null, tb), goTo('piece', () => { st.tab = o.track.piece.slot; }));
+    } else if (o.kind === 'stone') {
+      row('One engraving', `${fmtPct(o.rule.p)} reach the bar`, '', fmtK(o.stone.kinds[o.grade].cost));
+      row('On average', `${trim(o.rule.tries, 1)} engravings`, '+' + fmtN(o.rule.gain), fmtK(o.rule.kinah));
+      box.append(h('table', null, tb), goTo('stones'));
     } else if (o.kind === 'sync') {
       const held = o.advice.held;
       for (const x of ruleLines(o.rule).reverse()) row(topText(x), trim(x.prob / o.rule.pAcc * 100, 0) + '% of the time', fmtU('cp', x.gain - held), '');
@@ -754,6 +783,29 @@
       + (est ? 'Pieces below item level 62, pieces that are not Unique, and bracelets are estimates: their stats are worked out from the levels that were read.' : '');
   }
 
+  /* ---------- Manastones ---------- */
+  function renderStones(c) {
+    const head = clear($('stTbl').tHead), body = clear($('stTbl').tBodies[0]);
+    head.append(h('tr', null, h('th', { text: 'Piece' }), h('th', { class: 'r', text: 'Set now' }), h('th', { text: 'Engrave with' }), h('th', { class: 'r', text: 'Stop at' }), h('th', { class: 'r', text: 'Engravings' }), h('th', { class: 'r', text: 'Kinah' }), h('th', { class: 'r', text: 'Combat Power' }), h('th', { class: 'r', text: 'Kinah per 100' })));
+    const rows = Object.values(c.stones).sort((x, y) => (y.best ? y.best.net : -1) - (x.best ? x.best.net : -1));
+    let cost = 0, gain = 0;
+    for (const a of rows) {
+      const b = a.best, tr = h('tr', { class: b ? 'in' : '' }, h('td', { class: 'nw' }, h('b', { text: a.sl.name }), h('span', { class: 'sub', text: `${a.slots} slots` })), h('td', { class: 'r', text: '+' + fmtN(a.held) }));
+      if (b) { cost += b.rule.kinah; gain += b.rule.gain;
+        tr.append(h('td', { text: stoneName(a.type, b.kind) }), h('td', { class: 'r', text: '+' + fmtN(b.rule.bar) }), h('td', { class: 'r', text: trim(b.rule.tries, 1) }), h('td', { class: 'r', text: fmtK(b.rule.kinah) }), h('td', { class: 'r' }, h('b', { text: '+' + fmtN(b.rule.gain) })), h('td', { class: 'r', text: fmtK(b.rule.kinah / b.rule.gain * 100) }));
+      } else tr.append(h('td', { colspan: 6, class: 'dim', text: 'Keep this set at your price.' }));
+      body.append(tr);
+    }
+    if (rows.length > 1 && gain > 0) body.append(h('tr', { class: 'best' }, h('td', { text: 'All of them' }), h('td'), h('td'), h('td'), h('td'), h('td', { class: 'r', text: fmtK(cost) }), h('td', { class: 'r' }, h('b', { text: '+' + fmtN(gain) })), h('td', { class: 'r', text: fmtK(cost / gain * 100) })));
+    if (!rows.length) body.append(h('tr', null, h('td', { colspan: 8, class: 'dim', text: 'Look up a character to read its stones.' })));
+    const pb = clear($('stPrices'));
+    for (const t in K.STONE_PRICE) for (const k in K.STONE_PRICE[t]) { const key = stoneKey(t, k);
+      pb.append(h('label', { class: 'mat' }, h('span', { text: K.STONE_PRICE[t][k][0] }), h('input', { type: 'text', inputmode: 'numeric', placeholder: fmtN(K.STONE_PRICE[t][k][1]), value: st.stonePrice[key] != null ? fmtN(st.stonePrice[key]) : null,
+        onchange: (e) => { if (e.target.value === '') delete st.stonePrice[key]; else st.stonePrice[key] = Math.max(0, num(e.target.value)); save(); render(); } })));
+    }
+    $('stNote').textContent = `One engraving rerolls every slot and replaces the set, so the plan is a bar to stop at. Priced at ${fmtK(st.metric === 'cp' ? c.lam : st.lam.cp)} Kinah per 100 Combat Power. Intermediate odds are fitted, not published.`;
+  }
+
   /* ---------- Runes, Amulet, Belt: Combat Power at each Enhance level, counted from today ---------- */
   function renderExtra() {
     const head = clear($('xTbl').tHead), body = clear($('xTbl').tBodies[0]);
@@ -837,9 +889,10 @@
         const g = byPos[sl.pos[0]];
         if (!g) { st.gear[sl.key] = Object.assign({}, st.gear[sl.key], { name: '', lines: null, off: 'Nothing is worn in this slot.' }); continue; }
         const ok = g.grade === 'Unique' && g.capEnh === 15 && K.ILVLS.indexOf(g.ilvl) >= 0;
-        if (!ok) { st.gear[sl.key] = { ilvl: 86, enh: 0, amp: 0, cap: 5, name: g.name, lines: null, real: g.ilvl > 0 ? { ilvl: g.ilvl, enh: Math.min(15, g.enh || 0), amp: g.amp || 0 } : null, off: `${g.gradeName || g.grade}, item level ${g.ilvl}: not charted. The costs here are read for Unique gear at item level 62 and up.` }; skipped.push(g.name); continue; }
+        const stn = { stones: cleanStones(g.stones), stoneSlots: g.stoneSlots || 0 };
+        if (!ok) { st.gear[sl.key] = { ilvl: 86, enh: 0, amp: 0, cap: 5, name: g.name, stones: stn.stones, stoneSlots: stn.stoneSlots, lines: null, real: g.ilvl > 0 ? { ilvl: g.ilvl, enh: Math.min(15, g.enh || 0), amp: g.amp || 0 } : null, off: `${g.gradeName || g.grade}, item level ${g.ilvl}: not charted. The costs here are read for Unique gear at item level 62 and up.` }; skipped.push(g.name); continue; }
         const pc = K.piece(sl.key, { ilvl: g.ilvl, enh: g.enh, amp: g.amp, cap: g.capAmp });
-        st.gear[sl.key] = { ilvl: pc.ilvl, enh: pc.enh, amp: pc.amp, cap: pc.cap, name: g.name, off: '', crafted: null,
+        st.gear[sl.key] = { ilvl: pc.ilvl, enh: pc.enh, amp: pc.amp, cap: pc.cap, name: g.name, off: '', crafted: null, stones: stn.stones, stoneSlots: stn.stoneSlots,
           lines: cleanLines((g.lines || []).map((l) => ({ name: l.name, value: parseFloat(l.value), pct: /%/.test(String(l.value)) }))) };
       }
       st.extra = cleanExtra(d.gear.filter((g) => K.XPOS[g.pos]).sort((x, y) => y.pos - x.pos).map((g) => ({ pos: g.pos, id: g.id, name: g.name, level: g.enh, cap: g.capEnh, main: g.main, top: g.top || g.main })));
@@ -863,7 +916,7 @@
   function render() {
     syncRail();
     const c = C = ctx();
-    renderTarget(c); renderGrow(c); renderPlan(c); renderPiece(c); renderSyncPieces(c); renderSync(c); renderUp(c); renderCraft(c); renderExtra(); renderLadder(c);
+    renderTarget(c); renderGrow(c); renderPlan(c); renderPiece(c); renderSyncPieces(c); renderSync(c); renderUp(c); renderCraft(c); renderStones(c); renderExtra(); renderLadder(c);
   }
   function bindNum(id, set) {
     $(id).addEventListener('input', (e) => { set(e.target.value === '' ? null : Math.max(0, num(e.target.value))); save(); render(); });
