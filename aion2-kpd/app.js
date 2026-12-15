@@ -78,7 +78,7 @@
     const gear = {};
     for (const s of K.SLOTS) gear[s.key] = { ilvl: 86, enh: 10, amp: 0, cap: 5, name: '', off: '', lines: null, crafted: null };
     return { v: 1, mv: 2, sheet: DEFAULT, metric: 'cp', cp: 0, target: 0, wtype: 'bow', keep: false, skillCp: 0, mats: {}, open: '', saves: [], cur: '', cls: '', lam: { dmg: METRIC.dmg.start, cp: METRIC.cp.start }, server: '1102', name: '',
-      prices: { amp: null, enh: 30, sync: 1000000 }, critBuff: critBuffOf(DEFAULT), skill: 0, held: 0, tier: 94, tab: 'weapon', pool: 'weapon', gear, who: '',
+      prices: { amp: null, enh: 30, sync: 1000000 }, critBuff: critBuffOf(DEFAULT), skill: 0, held: 0, tier: 94, tab: 'weapon', pool: 'weapon', gear, extra: [], who: '',
       skills: null, boards: null, grow: { stigma: false, board: false, ariel: false }, pts: K.STIGMA_POINTS, crystals: K.CRYSTALS.stat, arielCrystals: K.CRYSTALS.ariel };
 
   }
@@ -86,6 +86,13 @@
   function cleanLines(a) {
     if (!Array.isArray(a)) return null;
     return a.slice(0, 8).filter((x) => x && typeof x.name === 'string').map((x) => ({ name: x.name.slice(0, 40), value: Number(x.value) || 0, pct: !!x.pct }));
+  }
+  /* the Belt, Amulet and Runes as the lookup read them */
+  function cleanExtra(a) {
+    if (!Array.isArray(a)) return [];
+    const st2 = (m) => (Array.isArray(m) ? m.slice(0, 8).filter((x) => x && typeof x.id === 'string').map((x) => ({ id: x.id.slice(0, 40), extra: parseFloat(x.extra) || 0 })) : []);
+    return a.slice(0, 4).filter((x) => x && K.XPOS[x.pos]).map((x) => ({ pos: Number(x.pos), id: Number(x.id) || 0, name: String(x.name || '').slice(0, 60),
+      level: Math.max(0, Math.min(10, Math.round(Number(x.level) || 0))), cap: Math.max(0, Math.min(10, Math.round(Number(x.cap) || 10))), main: st2(x.main), top: st2(x.top) }));
   }
   function merge(d) {
     const b = defaults();
@@ -114,6 +121,7 @@
     if (K.TIER[d.tier]) b.tier = Number(d.tier);
     if (K.SLOT[d.tab]) b.tab = d.tab;
     if (K.POOLS[d.pool]) b.pool = d.pool;
+    b.extra = cleanExtra(d.extra);
     // the lookup's own lists, kept as read
     if (Array.isArray(d.skills) && Array.isArray(d.boards)) { b.skills = d.skills; b.boards = d.boards; }
     if (d.grow) for (const k in b.grow) b.grow[k] = !!d.grow[k];
@@ -135,7 +143,7 @@
   function keep() { // write the character on screen into its saved copy
     if (!st.cur) return;
     const i = st.saves.findIndex((x) => x.id === st.cur); if (i < 0) { st.cur = ''; return; }
-    st.saves[i] = { id: st.cur, name: st.name.trim(), server: st.server, who: st.who, cp: st.cp, wtype: st.wtype, cls: st.cls, gear: JSON.parse(JSON.stringify(st.gear)), skills: st.skills, boards: st.boards };
+    st.saves[i] = { id: st.cur, name: st.name.trim(), server: st.server, who: st.who, cp: st.cp, wtype: st.wtype, cls: st.cls, gear: JSON.parse(JSON.stringify(st.gear)), skills: st.skills, boards: st.boards, extra: JSON.parse(JSON.stringify(st.extra)) };
   }
   function saveChar() {
     if (!st.name.trim()) return false;
@@ -145,8 +153,8 @@
   }
   function loadChar(id) {
     const x = st.saves.find((y) => y.id === id); if (!x) return;
-    const b = merge({ v: 1, gear: x.gear });
-    st.gear = b.gear; st.name = x.name; if (/^\d{4}$/.test(x.server)) st.server = x.server; st.who = x.who || ''; st.cp = x.cp > 0 ? x.cp : 0; st.target = 0; st.open = ''; st.tab = '';
+    const b = merge({ v: 1, gear: x.gear, extra: x.extra });
+    st.gear = b.gear; st.extra = b.extra; st.name = x.name; if (/^\d{4}$/.test(x.server)) st.server = x.server; st.who = x.who || ''; st.cp = x.cp > 0 ? x.cp : 0; st.target = 0; st.open = ''; st.tab = '';
     if (K.WEAPONS[x.wtype]) st.wtype = x.wtype; st.cls = x.cls || ''; st.cur = id;
     st.sheet = sheetFor(st.cls); st.critBuff = critBuffOf(st.sheet);
     const full = Array.isArray(x.skills) && Array.isArray(x.boards); st.skills = full ? x.skills : null; st.boards = full ? x.boards : null;
@@ -746,6 +754,30 @@
       + (est ? 'Pieces below item level 62, pieces that are not Unique, and bracelets are estimates: their stats are worked out from the levels that were read.' : '');
   }
 
+  /* ---------- Runes, Amulet, Belt: Combat Power at each Enhance level, counted from today ---------- */
+  function renderExtra() {
+    const head = clear($('xTbl').tHead), body = clear($('xTbl').tBodies[0]);
+    const tr = h('tr', null, h('th', { text: 'Piece' }), h('th', { text: 'Now' }));
+    for (let n = 1; n <= 10; n++) tr.append(h('th', { class: 'r', text: '+' + n }));
+    head.append(tr);
+    let est = false, all = 0;
+    for (const x of st.extra) {
+      const t = K.extraTrack(x); if (!t) continue;
+      est = est || t.est; all += t.left;
+      const row = h('tr', null, h('td', { class: 'nw' }, h('b', { text: { rune: 'Rune', amulet: 'Amulet', belt: 'Belt' }[t.kind] }), h('span', { class: 'sub', text: t.name })), h('td', { text: '+' + t.level }));
+      for (let n = 1; n <= 10; n++) {
+        const sp = t.steps.find((y) => y.to === n);
+        if (!sp) { row.append(h('td', { class: 'r dim', text: n > t.cap ? '' : '·' })); continue; }
+        row.append(h('td', { class: 'r' + (sp.p < 0.3 ? ' risk' : ''), title: sp.add.map((a) => `${a.name} +${trim(a.v)}${a.pct ? '%' : ''}`).join(', ') + (t.breaks ? `. Reaching +${n} from today with no fail: ${sp.chain >= 0.001 ? trim(sp.chain * 100, 1) + '%' : '1 in ' + fmtN(1 / sp.chain)}` : '') },
+          h('b', { text: '+' + fmtN(sp.cum) }), h('span', { class: 'sub', text: fmtPct(sp.p) })));
+      }
+      body.append(row);
+    }
+    if (!body.firstChild) body.append(h('tr', null, h('td', { colspan: 12, class: 'dim', text: 'Look up a character to read its Runes, Amulet and Belt.' })));
+    $('xNote').textContent = body.firstChild && st.extra.length ? `Combat Power from today, and the chance of that one step. ${fmtN(all)} in all at +10. A failed Rune step destroys the Rune; Belt and Amulet steps never fail. Scrolls are not traded, so no Kinah.`
+      + (est ? ' An item this page has no table for runs a straight line to its top level.' : '') : '';
+  }
+
   /* ---------- crafting ---------- */
   function renderCraft(c) {
     const M = c.M, m = st.metric, box = clear($('craftCards'));
@@ -810,6 +842,7 @@
         st.gear[sl.key] = { ilvl: pc.ilvl, enh: pc.enh, amp: pc.amp, cap: pc.cap, name: g.name, off: '', crafted: null,
           lines: cleanLines((g.lines || []).map((l) => ({ name: l.name, value: parseFloat(l.value), pct: /%/.test(String(l.value)) }))) };
       }
+      st.extra = cleanExtra(d.gear.filter((g) => K.XPOS[g.pos]).sort((x, y) => y.pos - x.pos).map((g) => ({ pos: g.pos, id: g.id, name: g.name, level: g.enh, cap: g.capEnh, main: g.main, top: g.top || g.main })));
       st.name = name; st.cls = d.character.className || ''; st.sheet = sheetFor(st.cls); st.critBuff = critBuffOf(st.sheet);
       st.skills = Array.isArray(d.skills) ? d.skills : null; st.boards = Array.isArray(d.boards) && d.boards.some((b) => b.nodes) ? d.boards : null;
       if (d.character.cp > 0) { st.cp = Math.round(d.character.cp); st.target = 0; }
@@ -830,7 +863,7 @@
   function render() {
     syncRail();
     const c = C = ctx();
-    renderTarget(c); renderGrow(c); renderPlan(c); renderPiece(c); renderSyncPieces(c); renderSync(c); renderUp(c); renderCraft(c); renderLadder(c);
+    renderTarget(c); renderGrow(c); renderPlan(c); renderPiece(c); renderSyncPieces(c); renderSync(c); renderUp(c); renderCraft(c); renderExtra(); renderLadder(c);
   }
   function bindNum(id, set) {
     $(id).addEventListener('input', (e) => { set(e.target.value === '' ? null : Math.max(0, num(e.target.value))); save(); render(); });

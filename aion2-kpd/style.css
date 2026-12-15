@@ -159,6 +159,9 @@ details#syncOdds .ctrl-row { margin-top: 12px; }
 .ctrl input[type="text"] { width: 124px; }
 .mat input { text-align: right; }
 
+/* Runes, Amulet, Belt */
+#xTbl td .sub { display: block; font-size: .72rem; color: var(--muted); font-weight: 400; }
+#xTbl td.risk .sub { color: var(--serious, var(--warn)); }
 /* ---------- Stigma and Daevanion ---------- */
 .bps-k { align-self: center; font-size: .7rem; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-right: 4px; }
 .k-grow .tag { background: var(--series-2, #7bd88f); } .k-grow .cost i { background: var(--series-2, #7bd88f); }

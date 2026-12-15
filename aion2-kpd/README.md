@@ -79,6 +79,12 @@ One small request per server to aion2.exchange, a quarter of a second apart. A r
 
 - **Below item level 86.** The "Gear below item level 86" section runs `swap` to 86 for every piece under it, including pieces the cards do not chart (the lookup keeps their real item level and Enhance in `gear[slot].real`). `baseAt` and `heldAt` work at any item level: below 62 they carry the read tables down a straight line, and a bracelet follows the earrings (`est`). These swaps are not in the target solver yet, because the 86 piece has no price.
 
+## Runes, Amulet and Belt
+
+Slots 23/24, 22 and 17 in NC's lookup. `extraTrack` (kpd.js) gives every Enhance step still open with its Combat Power and chance; `XTAB` holds the per-level stats read from NC for the Clash Rune, Revelation Amulet and Noble Belt, and any other item runs a straight line to its top level (the lookup function reads it as `top`). Chances are Aion 2 Maps' read of the client: Rune +1 100%, then 80, 66, 50, 33, 25, 20, 15, 12, 10% with no pity, and a fail destroys the Rune; Belt and Amulet steps are 100%. No Kinah cost, so these are not in the target solver. The page keeps them in `st.extra` and in each saved character.
+
+`DB_RATIO` (kpd.js): Combat Speed, Double Chance, Multi-hit, Weapon Damage Boost and Perfect are priced as a fixed ratio to 1% Damage Boost, read on three characters (two for Multi-hit, one for Weapon Damage Boost and Perfect). Before 2026-12-15 Multi-hit and Perfect were guessed equal to Damage Boost, which was 2.5 to 3 times too high.
+
 ## Guesses to settle
 
 - Stigma levels under 9 and the level 5 perk's 500 (no character read had a Stigma that low). Whether Stigmas past the five highest count.
