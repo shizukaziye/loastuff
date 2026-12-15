@@ -309,6 +309,19 @@ near('Stigma points for one to 20', K.stigmaCost(0, 20), 75, 0);
   near('board: PvP stats add nothing', K.effectCp('PvP Attack +3').cp, 0, 0);
 }
 
+// a piece holds each stat once: the second reroll cannot be priced on the stat the first is after
+{
+  K.tune(200000);
+  const o = { tier: 86, cost: 1e6, lam: 1e6, metric: 'cp', lines: [{ name: 'HP', value: 200 }, { name: 'MP', value: 100 }, { name: 'Might', value: 20 }] };
+  const a0 = K.syncAdvice(A2, s, p, 'weapon', o), top = K.chased(a0.pick);
+  const a1 = K.syncAdvice(A2, s, p, 'weapon', Object.assign({ rank: 1, taken: [top] }, o)), free = K.syncAdvice(A2, s, p, 'weapon', Object.assign({ rank: 1 }, o));
+  check('once: the first reroll chases a stat', top ? 1 : 0, 1, 1);
+  check('once: the second line cannot land it', a1.outs.some((x) => x.k === top) ? 1 : 0, 0, 0);
+  check('once: so the second reroll adds less', a1.pick.eGain < free.pick.eGain ? 1 : 0, 1, 1);
+  near('once: its odds still add to one', a1.outs.reduce((a, x) => a + x.prob, 0), 1, 1e-9, 12);
+  K.tune(0);
+}
+
 // ---------- 8. the baked prices ----------
 const market = require('./prices.json');
 const amps = Object.values(market.servers).map((x) => x.amp).filter((x) => x > 0);
