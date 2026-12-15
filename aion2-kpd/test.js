@@ -147,22 +147,45 @@ check('ranges shrink below item level 78', K.tierOf(70) < K.tierOf(78) && K.tier
 check('every line name maps to a stat the model prices', Object.values(K.LINE_KEYS).every((k) => A2.STATS[k]) ? 1 : 0, 1, 1);
 
 // ---------- 9. Combat Power: weights, Sync, and the cheapest road ----------
+/* Combat Power weights: straight lines through 30 characters read in the Build Analyzer on 2026-12-15, so any one
+   character sits within the fit's spread (about 15%; wider under 50k), and the flat stats and the sums are exact. */
 K.tune(0);
-check('with no Combat Power typed, the 172k fit stands', K.CPW.atk === 20 && K.CPW.db === 180 ? 1 : 0, 1, 1);
-K.tune(276000);
-near('at 276k, a point of Attack (Build Analyzer 30.4)', K.CPW.atk, 30.4, 0.3, 1);
-near('at 276k, 1% Damage Boost (Build Analyzer 319)', K.CPW.db, 319, 5, 0);
-near('at 276k, a point of Might (Build Analyzer 90)', K.CPL.might, 90, 1, 0);
+near('with no Combat Power typed, the weights are a 172k character\'s', K.CPW.atk, 8.1 + 0.074 * 172, 1e-9, 2);
+const within = (label, got, read, tol) => near(label + ' (Build Analyzer ' + read + ')', got / read, 1, tol, 2);
+K.tune(244877); // a Cleric, every Sync line read
+within('245k: a point of Attack', K.CPL.atk, 26.6, 0.1); within('245k: 1% Damage Boost', K.CPL.db, 250, 0.1);
+within('245k: 1% Combat Speed', K.CPL.combatSpeed, 378, 0.1); within('245k: a point of Might', K.CPL.might, 71.1, 0.1);
+within('245k: a point of Wisdom', K.CPL.wisdom, 53, 0.1); within('245k: a point of Destruction', K.CPL.destruction, 72.8, 0.1);
+within('245k: a point of Justice', K.CPL.justice, 22, 0.15); within('245k: a point of Death', K.CPL.death, 7.6, 0.25);
+within('245k: a point of Precision', K.CPL.precision, 9.87, 0.15); within('245k: a point of Defense', K.CPL.def, 1.1, 0.15);
+within('245k: 1% Damage Tolerance', K.CPL.tol, 173, 0.1); within('245k: a point of HP', K.CPL.hp, 0.217, 0.1);
+within('245k: an armour Amplify level (0.5% Damage Tolerance, 0.5% HP increase)', K.CPW.armourAmp, (348 + 64) / 4, 0.1);
+K.tune(169094); // a Ranger
+within('169k: a point of Attack', K.CPL.atk, 18, 0.16); within('169k: 1% Damage Boost', K.CPL.db, 175, 0.1);
+within('169k: a point of Might', K.CPL.might, 41.6, 0.16); within('169k: 1% Double Chance', K.CPL.dbl, 279, 0.1);
+within('169k: 1% Perfect', K.CPL.perfect, 56.2, 0.1); within('169k: 1% Multi-hit', K.CPL.multiHit, 71.8, 0.1);
+within('169k: 1% Weapon Damage Boost', K.CPL.wdb, 168, 0.1); within('169k: 1% Critical Damage Boost', K.CPL.critDmg, 86.9, 0.1);
+K.tune(69471); // a Ranger
+within('69k: a point of Attack', K.CPL.atk, 13.2, 0.1); within('69k: 1% Damage Boost', K.CPL.db, 84, 0.1);
+within('69k: a point of Might', K.CPL.might, 16.5, 0.1); within('69k: a point of Defense', K.CPL.def, 0.471, 0.15);
+K.tune(276000); // the Ranger read first
+within('276k: a point of Attack', K.CPL.atk, 30.4, 0.12); within('276k: 1% Damage Boost', K.CPL.db, 319, 0.12);
+within('276k: a point of Might', K.CPL.might, 90, 0.12); within('276k: a point of Wisdom', K.CPL.wisdom, 64, 0.12);
 K.tune(43000);
-near('at 43k, a point of Attack (Build Analyzer 13.2)', K.CPW.atk, 13.2, 0.3, 1);
-near('at 43k, 1% Damage Boost (Build Analyzer 48)', K.CPW.db, 48, 4, 0);
+within('43k: a point of Attack', K.CPL.atk, 13.2, 0.2); within('43k: 1% Damage Boost', K.CPL.db, 48, 0.2);
+for (const cp of [50000, 150000, 300000]) {
+  K.tune(cp);
+  near('flat at ' + cp + ': Cooldown Reduction, Penetration, Illusion', K.CPL.cdr + K.CPL.pen + K.CPL.illusion, 300 + 2 + 31.5, 1e-9, 1);
+  near('at ' + cp + ': Might is a tenth of 1% Attack increase', K.CPL.might, K.CPL.atkInc / 10, 1e-9, 2);
+  near('at ' + cp + ': Perfect is a fifth of Combat Speed', K.CPL.perfect, K.CPL.combatSpeed / 5, 1e-9, 2);
+}
+check('only Time and Space are still guesses', Object.keys(K.CPL_GUESS).sort().join() === 'space,time' ? 1 : 0, 1, 1);
 K.tune(181000);
-near('at 181k, a point of Attack (Build Analyzer 23.2)', K.CPW.atk, 23.2, 0.5, 1);
 const wc = K.metricOuts(K.syncOutcomes(A2, s, p, 'weapon', { tier: 94 }), 'cp');
 near('cp: Sync chances still sum to 1', wc.reduce((a, x) => a + x.prob, 0), 1, 1e-9, 3);
 check('cp: outcomes are sorted by Combat Power', wc.every((x, i, a) => !i || x.gain <= a[i - 1].gain) ? 1 : 0, 1, 1);
 near('cp: an Attack line reads its Combat Power', wc.find((x) => x.k === 'atk').gain * K.CP_UNIT, 48 * K.CPW.atk, 1e-6, 1);
-check('cp: guessed weights are marked', wc.find((x) => x.k === 'precision').est && !wc.find((x) => x.k === 'db').est && !wc.find((x) => x.k === 'wdb').est ? 1 : 0, 1, 1);
+check('cp: read weights are not marked as guesses', !wc.find((x) => x.k === 'might').est && !wc.find((x) => x.k === 'db').est && !wc.find((x) => x.k === 'wdb').est ? 1 : 0, 1, 1);
 
 /* ---------- Runes, Amulet, Belt ---------- */
 K.tune(114336); // the Ranger the Build Analyzer priced these on

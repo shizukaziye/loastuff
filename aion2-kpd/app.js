@@ -517,7 +517,7 @@
     }
     $('syncPiecesNote').textContent = (read ? 'One row per stat line, weakest first; each is priced with the piece’s other lines kept. "Settle at" is the weakest line worth stopping on at your price, at the top of its range. ' : 'Look your character up to read each piece’s lines. Until then every piece is priced as if it held one dead line. ')
       + `A Sync is ${fmtK(st.prices.sync)} Kinah; Syncs and Kinah are averages. Pick a row for the slot’s full odds.`
-      + (st.metric === 'cp' ? ' Combat Power per line is measured on one character for some stats and a guess for the rest: see How it works.' : '');
+      + (st.metric === 'cp' ? ' Combat Power per line is the average for a character at your Combat Power: see How it works.' : '');
   }
   function renderSync(c) {
     const M = c.M, m = st.metric, lam = st.lam[m], cost = st.prices.sync, held = m === 'dmg' ? st.held / 100 : 0, opts = { tier: st.tier, skill: st.skill / 100, skillCp: st.skillCp };
@@ -543,7 +543,7 @@
     $('syncH').textContent = `${K.POOL_NAMES[st.pool]}: where to set the bar`;
     const lb = clear($('syncLines').tBodies[0]);
     for (const o of shown.outs) lb.append(h('tr', null,
-      h('td', null, o.label, o.est ? h('span', { class: 'dim', text: m === 'cp' ? ' (a guess)' : ' (range is an estimate)' }) : null),
+      h('td', null, o.label, o.est ? h('span', { class: 'dim', text: m === 'cp' && o.cpEst ? ' (a guess)' : ' (range is an estimate)' }) : null),
       h('td', { class: 'r', text: o.hi != null ? `${trim(o.lo)}${o.unit} to ${trim(o.hi)}${o.unit}` : '—' }),
       h('td', { class: 'r', text: trim(o.prob * 100, 1) + '%' }),
       h('td', { class: 'r' + (o.gain > 0 ? '' : ' dim'), text: o.gain > 0 ? fmtU(m, o.gain) : 'none' })));
@@ -757,8 +757,8 @@
     body.append(sb);
     if (g.stat) body.append(boardBlock('Daevanion: Nezekan, Zikel, Vaizel, Triniel', g.stat, 'f-crystals', 'crystals'));
     if (g.ariel) body.append(boardBlock('Daevanion: Ariel', g.ariel, 'f-arielCrystals', 'arielCrystals'));
-    $('growNote').textContent = 'Read from NC’s lookup. Combat Power per skill level and per node is what Aion 2 Maps’ Build Analyzer showed on one Cleric at 180,000, scaled to your Combat Power. '
-      + 'Guesses: Stigma levels under 9, the three Damage Tolerance stats. The best route is a search, not a proof, and it chases Combat Power only: it will close a damage node for a skill level. A reset costs 500 Kinah a node.';
+    $('growNote').textContent = 'Read from NC’s lookup. Combat Power per skill level is what Aion 2 Maps’ Build Analyzer shows for every character. '
+      + 'A node’s stats are priced for the average character at your Combat Power; Boss Damage Tolerance is read on one character. The best route is a search, not a proof, and it chases Combat Power only: it will close a damage node for a skill level. A reset costs 500 Kinah a node.';
   }
 
   /* ---------- below item level 86 ---------- */

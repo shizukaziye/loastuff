@@ -133,43 +133,58 @@
     return { slot, ilvl, enh, amp, cap, name: o.name || '' };
   }
 
-  /* Combat Power: the game publishes no formula. These weights fit what Aion 2 Maps' planner showed step by step for
-     one Cleric at 172,000 Combat Power (Dec 2026): about 20 a point of Attack, 180 for 1% Damage Boost, 0.75 a point
-     of Defense, 0.1 a point of HP, and 88 for an armour Amplify level's two 0.5% lines. A rough guide only.
-     tune(cp), below, rescales them for a character at another Combat Power. */
-  const CPW = { atk: 20, db: 180, def: 0.75, hp: 0.1, armourAmp: 88 };
-  /* Combat Power for a point (or 1%) of each stat a Sync line can carry, on a character at 276,000.
-     MEASURED on one Ranger at 276,000 in Aion 2 Maps' Build Analyzer (read 2026-12-15): Attack 30.4, Damage Boost 319,
-     Critical Hit 8.4, Might 90, Destruction 93, Wisdom 64, Illusion 31.5, Double Chance 490, Combat Speed 490.
-     GUESSED (CPL_GUESS): Precision at 25 (a point is 0.1% Critical Hit and 0.1% Accuracy, so about 1.5 Critical Hit
-     at 8.4 and as much again for Accuracy; it was first set equal to Might, which put a Precision line above a
-     Damage Boost line, and Shizu caught it); Attack Increase from Destruction (a point is 0.1% Attack); Weapon Damage
-     Boost, Multi-hit and Perfect as Damage Boost; Critical Damage Boost as half of it; Front, Back and Critical Attack
-     as half of Attack; Time, Death and Justice between Illusion and Wisdom. Lines the model has no stat for
-     (Accuracy, HP, Defense and the rest) count as 0, which is surely low. */
-  const CPL_276 = { atk: 30.4, db: 319, critHit: 8.4, might: 90, precision: 25, combatSpeed: 490, wdb: 319, multiHit: 319, flatPos: 15, flatCrit: 15,
-    dbl: 490, atkInc: 900, critDmg: 160, perfect: 319, time: 49, wisdom: 64, destruction: 93, death: 40, illusion: 31.5, justice: 40 };
-  const CPL_GUESS = { precision: true, flatPos: true, flatCrit: true, atkInc: true, critDmg: true, time: true, death: true, justice: true };
+  /* Combat Power. NCSOFT publishes no formula; this is what Aion 2 Maps' Build Analyzer shows, READ 2026-12-15 on 30
+     public characters from 40,000 to 408,000 (all eight classes: its Stats tab) and on 12 of them line by line (its
+     Sync tab, which prices every line a slot can roll). The shape that fits all of them:
+
+       offence = 10 x E x (1 + Attack increase) x M
+       E = Attack + Attack Bonus + about 0.46 x Max Attack + part of PvE and Boss Attack + a base near 230
+       M = 1 + Combat Speed + Double Chance + 0.645 Damage Boost + 0.66 PvE Damage Boost + 0.31 Boss Damage Boost
+             + 0.6 Weapon Damage Boost + 0.3 Critical Damage Boost + 0.3 Front or Back Damage Boost
+             + 0.26 Multi-hit + 0.2 Perfect                                   (each as a fraction: 10% = 0.1)
+
+     So a point of Attack is worth 10 x (1 + Attack increase) x M, and 1% of anything inside M is worth its
+     coefficient x E x (1 + Attack increase) / 10. With the character's own numbers this gives Attack's figure to
+     about 1% on all 30. Outside that product sits a list of flat stats that read the same on every character:
+     Cooldown Reduction and Move Speed 300 for 1%, Penetration 2 a point, Front and Back Attack 5, MP 0.256,
+     Critical Hit Resist 1.05, Evasion 0.8, Block 0.85, Double Resist 88 and Perfect Resist 19.7 for 1%.
+     Min Attack, Power Shard stats, Intelligence, Willpower, Flight Power, Status Effect stats and Multi-hit Resist
+     add nothing. Defence looks like a second product of the same kind (Defense, Defense increase, the Tolerances).
+
+     The page knows only the character's total Combat Power, not E and M, so tune(cp) uses straight lines fitted to
+     those characters. Typical miss 7% (Attack) to 10% (Attack increase), worst 15 to 25%: two characters at one
+     Combat Power differ by that much, and one at 408,000 read like a 215,000 one (most of its total sits in
+     titles, pets and the rest, which add little to E). Main and Pantheon stats are sums of their two effects at
+     0.1% a point: Might is a tenth of 1% Attack increase, Wisdom a tenth of 1% Double plus 15, and so on.
+     GUESSED (CPL_GUESS): Time and Space only. No slot the Sync tab prices can roll them, so they are built from
+     the same rule (Time = a tenth of 1% Combat Speed and of 1% Double Resist). With no figure typed the weights
+     are those of a character at 172,000. */
+  const CPW = { atk: 0, db: 0, def: 0, hp: 0, armourAmp: 0 };
+  const CPL_GUESS = { time: true, space: true };
   const CPL = {};
-  /* Stats that keep a steady ratio to 1% Damage Boost from one character to the next, read in the Build Analyzer on a
-     114,000 Ranger, a 180,000 Cleric and the 276,000 Ranger (2026-12-15): Combat Speed and Double Chance 220, 280 and
-     490 against Damage Boost 132, 189 and 319; Multi-hit 54 and 75 against 132 and 189; Weapon Damage Boost 126 and
-     Perfect 44 against 132 (one character). They do not follow Attack: on Attack's line Combat Speed came out a third
-     too high at 114,000. */
-  const DB_RATIO = { db: 1, wdb: 0.95, multiHit: 0.4, perfect: 0.33, combatSpeed: 1.55, dbl: 1.55 };
-  /* The same stat is worth more Combat Power on a stronger character. The Build Analyzer shows 10 Attack at 132, 232,
-     229 to 262 and 304 on characters at 43,000, 181,000, 199,000 and 276,000, and 1% Damage Boost at 48, 186, 200 to
-     265 and 319: near enough a straight line in the character's own Combat Power. tune(cp) sets every weight for a
-     character at `cp`; with no figure it keeps the fit to the 172,000 Cleric. Nine characters, so a rough guide. */
   function tune(cp) {
-    const k = Number(cp) > 0 ? Number(cp) / 1000 : 0;
-    const atk = k ? 10 + 0.074 * k : 20, f = atk / CPL_276.atk;
-    CPW.atk = atk; CPW.db = k ? Math.max(40, 1.16 * k) : 180; CPW.def = k ? 0.9 * f : 0.75; CPW.hp = k ? 0.2 * f : 0.1; CPW.armourAmp = 88 * atk / 20;
-    for (const key in CPL_276) CPL[key] = CPL_276[key] * f;
-    for (const key in DB_RATIO) CPL[key] = CPW.db * DB_RATIO[key];
-    CPL.critDmg = CPW.db / 2;
-    // Critical Hit barely moves with the character: 7.56 a point at 114,000, 7.5 at 180,000, 8.4 at 276,000
-    if (k) CPL.critHit = 7 + 0.005 * k;
+    const k = Number(cp) > 0 ? Number(cp) / 1000 : 172;
+    const spd = 20 + 1.57 * k;                       // 1% Combat Speed or Double Chance: E x (1 + Attack increase) / 10
+    const inc = Math.max(20, 3.15 * k - 59);         // 1% Attack increase: E x M / 10
+    const defInc = Math.max(15, 0.6 * k - 19.5);     // 1% Defense increase
+    const tol = Math.min(175, 51 + 0.495 * k);       // 1% Damage Tolerance (all, weapon or PvE): none read above 173
+    const critInc = 28 + 0.17 * k, con = 1.94 + 0.0049 * k, endure = 13.3 + 0.12 * k, resto = 6.3 + 0.062 * k;
+    const precision = 6.8 + 0.0177 * k;
+    Object.assign(CPL, {
+      atk: 8.1 + 0.074 * k, pveAtk: 9.4 + 0.036 * k, bossAtk: 4.4 + 0.017 * k, maxAtk: 3.9 + 0.037 * k,
+      combatSpeed: spd, dbl: spd, db: 0.645 * spd, pveDb: 0.66 * spd, bossDb: 0.31 * spd, wdb: 0.6 * spd, critDmg: 0.3 * spd,
+      posDb: 0.3 * spd, multiHit: 0.26 * spd, perfect: 0.2 * spd,
+      atkInc: inc, might: inc / 10, destruction: inc / 10 + 2, wisdom: spd / 10 + 15, time: spd / 10 + 8.8, illusion: 31.5,
+      death: critInc / 10 + 2, justice: defInc / 10 + 0.02 * spd, life: con + resto / 10, destiny: 0.7 + endure / 10,
+      freedom: precision - critInc / 10 + 0.1, space: 30.5,
+      critHit: 7 + 0.004 * k, critInc, flatCrit: 5.1 + 0.0014 * k, flatPos: 5, flatPosCrit: 3, acc: 5.86 + 0.0041 * k, precision,
+      pen: 2, cdr: 300, moveSpeed: 300,
+      def: 0.19 + 0.00335 * k, defInc, tol, critTol: tol / 2, bossTol: 0.67 * tol, hp: 0.164 + 0.00016 * k, con, dex: 0.7, mp: 0.256,
+      critResist: 1.05, evasion: 0.8, block: 0.85, posDef: 0.107, hpRegen: 0.13, mpRegen: 0.5, dblResist: 88, perfectResist: 19.7,
+      endure, resto, endurePen: 14.8, pveDef: 0.2, bossDef: 0.1
+    });
+    CPW.atk = CPL.atk; CPW.db = CPL.db; CPW.def = CPL.def; CPW.hp = CPL.hp;
+    CPW.armourAmp = 0.5 * tol + 5 * con; // an armour Amplify level: 0.5% Damage Tolerance and 0.5% HP increase
     return CPW;
   }
   tune(0);
@@ -313,8 +328,8 @@
     const sk = Math.max(0, Number(o.skill) || 0), skCp = Math.max(0, Number(o.skillCp) || 0);
     if (share < 1) { out.push({ k: null, skill: true, label: '+1 to a skill', prob: 1 - share, gain: sk, gainLo: sk, cp: skCp, cpLo: skCp }); used += 1 - share; }
     // a bracelet's two other deity stats add no damage but are deity stats all the same
-    const restCp = pool === 'bracelet' ? lineCp('justice', 15) : 0;
-    out.push({ k: null, rest: true, label: 'Any other line', prob: Math.max(0, 1 - used), gain: 0, gainLo: 0, cp: restCp, cpLo: restCp, cpEst: true });
+    const restCp = pool === 'bracelet' ? (lineCp('freedom', 15) + lineCp('life', 15) + lineCp('destiny', 15)) / 3 : 0;
+    out.push({ k: null, rest: true, label: 'Any other line', prob: Math.max(0, 1 - used), gain: 0, gainLo: 0, cp: restCp, cpLo: restCp, cpEst: pool !== 'bracelet' });
     return out.sort((a, b) => b.gain - a.gain);
   }
   /* The same outcomes on the page's scale. Every Sync sum below reads `gain` as a fraction, where 0.01 is one unit
@@ -576,7 +591,8 @@
      - Active: 100 a level to 15 and 200 from 16, plus 400 at 12, 700 at 16 and 800 at 20 (the Specialty steps).
      - Passive: 100 a level to 14, 200 from 15 to 20, 300 from 21.
      - Stigma: 100 for each Stigma point the level costs (1, 2, 4, 8 a level in each block of five), plus 1,000, 1,500
-       and 2,000 at levels 10, 15 and 20 (the perks). GUESSED: the 500 at level 5, and every level under 9. */
+       and 2,000 at levels 10, 15 and 20 (the perks), and 500 at level 5. Levels 5 to 20 were stepped one by one on a
+       Ranger's Stigma (4 to 5 is 600, 5 to 9 are 200 each, 9 to 10 is 1,200); levels 1 to 4 follow the same rule. */
   const STIGMA_CAP = 20, STIGMA_SLOTS = 5, STIGMA_POINTS = 350, SHARD_KINAH = 250000, SHARDS_FOR_KINAH = 20;
   const stigmaPts = (n) => (n <= 5 ? 1 : n <= 10 ? 2 : n <= 15 ? 4 : 8);
   const SKILL_BONUS = { active: { 12: 400, 16: 700, 20: 800 }, passive: {}, stigma: { 5: 500, 10: 1000, 15: 1500, 20: 2000 } };
@@ -616,28 +632,28 @@
   }
 
   /* Daevanion. A node costs crystals by its grade; the four stat boards spend one pool, Ariel and Azphel their own.
-     BOARD_W: Combat Power for a point (or 1%) of each stat a node can give, READ on the same Cleric at 180,000 (the
-     Build Analyzer's price for each unopened node, and its Stats tab). Every stat but Cooldown Reduction is scaled
-     with Attack's weight for another character (tune). `g` marks a GUESS: the three Damage Tolerance stats were all
-     open on the Cleric, so they stand at Boss Damage Tolerance's figure. PvP and Status Effect stats add nothing,
-     which is why Azphel's board is worth almost no Combat Power. */
+     BOARD_W: the weight (a key of CPL, set by tune) for each stat a node can give. Aion 2 Maps prices a node with
+     the same weight it gives that stat on gear: read on four characters' unopened nodes, 2026-12-15. PvE Damage
+     Tolerance stands at Damage Tolerance's weight (a Rune's own steps show it: +54 for 0.5% at 114,000) and Boss
+     Damage Tolerance at 0.67 of it (one Cleric). PvP and Status Effect stats and Multi-hit Resist add nothing, which
+     is why Azphel's board is worth almost no Combat Power. */
   const NODE_COST = { Common: 1, Rare: 2, Legend: 3, Unique: 4 };
-  const BOARD_REF_ATK = 20.4;
   const BOARD_W = {
-    'attack bonus': [20.4], 'pve attack': [15.2], 'boss attack': [7], 'critical hit': [7.5], 'critical hit resist': [1], 'defense bonus': [0.667],
-    'hp': [0.19], 'mp': [0.26], 'damage boost': [189], 'pve damage boost': [189], 'boss damage boost': [89], 'critical damage boost': [84],
-    'multi-hit chance': [75], 'combat speed': [280], 'cooldown reduction': [300, 'flat'], 'boss damage tolerance': [94],
-    'damage tolerance': [94, 'g'], 'pve damage tolerance': [94, 'g'], 'critical damage tolerance': [73], 'multi-hit resist': [0],
-    'pve defense': [0.2], 'boss defense': [0.1], 'pve evasion': [0.8], 'pve accuracy': [6.6]
+    'attack bonus': 'atk', 'pve attack': 'pveAtk', 'boss attack': 'bossAtk', 'critical hit': 'critHit', 'critical hit resist': 'critResist',
+    'defense bonus': 'def', 'hp': 'hp', 'mp': 'mp', 'damage boost': 'db', 'pve damage boost': 'pveDb', 'boss damage boost': 'bossDb',
+    'critical damage boost': 'critDmg', 'multi-hit chance': 'multiHit', 'combat speed': 'combatSpeed', 'double chance': 'dbl', 'perfect chance': 'perfect',
+    'cooldown reduction': 'cdr', 'damage tolerance': 'tol', 'pve damage tolerance': 'tol', 'boss damage tolerance': 'bossTol',
+    'critical damage tolerance': 'critTol', 'pve defense': 'pveDef', 'boss defense': 'bossDef', 'pve evasion': 'evasion', 'pve accuracy': 'acc',
+    'weapon damage boost': 'wdb', 'attack increase': 'atkInc', 'penetration': 'pen'
   };
   const BOARD_GROUPS = { stat: [71, 72, 73, 74], ariel: [75], azphel: [76] };
   const CRYSTALS = { stat: 416, ariel: 180, azphel: 146 }; // what the game hands out today (Aion 2 Maps, 2026-12-15)
   function effectCp(desc) {
     const m = /^(.*?)\s*\+\s*([\d.,]+)\s*(%?)$/.exec(String(desc || ''));
     if (!m) return { cp: 0, guess: false };
-    const w = BOARD_W[m[1].trim().toLowerCase()];
-    if (!w) return { cp: 0, guess: false };
-    return { cp: w[0] * Number(m[2].replace(/,/g, '')) * (w[1] === 'flat' ? 1 : CPW.atk / BOARD_REF_ATK), guess: w[1] === 'g' };
+    const key = BOARD_W[m[1].trim().toLowerCase()];
+    if (!key) return { cp: 0, guess: false };
+    return { cp: (CPL[key] || 0) * Number(m[2].replace(/,/g, '')), guess: !!CPL_GUESS[key] };
   }
 
   /* One pool of boards as a graph. `boards` and `skills` come from the lookup. A skill node is worth the level it
@@ -783,11 +799,10 @@
   const XNAME = { CombatSpeed: 'Combat Speed', DefensePierce: 'Penetration', AdditionalHitRate: 'Multi-hit', PvEAmplifyDamage: 'PvE Damage Boost', PvEDecreaseDamage: 'PvE Damage Tolerance',
     SealStoneAddDamage: 'Power Shard Damage', ArmorDefense: 'Defense', HPMax: 'HP', AmplifyWeaponDamage: 'Weapon Damage Boost', Perfect: 'Perfect' };
   const XPCT = { CombatSpeed: 1, AdditionalHitRate: 1, PvEAmplifyDamage: 1, PvEDecreaseDamage: 1, AmplifyWeaponDamage: 1, Perfect: 1 };
-  /* Combat Power for a point (or 1%) of each of NC's stat ids, on the character tune() was last called for. Read on
-     the 114,000 Ranger: Penetration 2.0 a point against Attack 18.1; PvE Damage Boost 126 against Damage Boost 132.
-     PvE Damage Tolerance at 0.8 of Damage Boost is fitted to the Rune's own steps (+54 for 0.5%), one character.
-     Power Shard Damage showed 0. */
-  const xWeight = (id) => ({ CombatSpeed: CPL.combatSpeed, DefensePierce: 0.11 * CPW.atk, AdditionalHitRate: CPL.multiHit, PvEAmplifyDamage: 0.95 * CPW.db, PvEDecreaseDamage: 0.8 * CPW.db,
+  /* Combat Power for a point (or 1%) of each of NC's stat ids, on the character tune() was last called for.
+     Penetration is 2.0 a point on all 30 characters read. PvE Damage Tolerance is Damage Tolerance's weight: the
+     Rune's own steps (+54 for 0.5% at 114,000) land on it. Power Shard Damage showed 0. */
+  const xWeight = (id) => ({ CombatSpeed: CPL.combatSpeed, DefensePierce: CPL.pen, AdditionalHitRate: CPL.multiHit, PvEAmplifyDamage: CPL.pveDb, PvEDecreaseDamage: CPL.tol,
     AmplifyWeaponDamage: CPL.wdb, Perfect: CPL.perfect, ArmorDefense: CPW.def, HPMax: CPW.hp })[id] || 0;
   /* x: { pos, id, name, level, cap, main: [{ id, extra }], top: [{ id, extra }] } as the page keeps it.
      Returns every step still open: { to, p, add: [{ id, name, v, pct }], cp, cum (Combat Power from today),
@@ -829,7 +844,7 @@
   const STONES = { superior: { name: 'Superior', tiers: [0.5, 0.35, 0.15], dmg: true }, intermediate: { name: 'Intermediate', tiers: [0.8, 0.17, 0.03], dmg: false, guess: true } };
   const STONE_LINES = [{ k: 'atk', p: 0.1, v: [3, 5, 10] }, { k: 'critHit', p: 0.1, v: [7, 10, 15] }, { k: 'acc', p: 0.1, v: [7, 10, 15] }, { k: 'eva', p: 0.1, v: [7, 10, 15] }]
     .concat(['db', 'wdb', 'critDmg', 'posDb', 'posDb'].map((k) => ({ k, p: 0.005, v: [0.1, 0.3, 1], dmg: true })));
-  const stoneW = (k) => ({ atk: CPW.atk, critHit: CPL.critHit, acc: 0.33 * CPW.atk, eva: 0.2 * CPW.atk, db: CPW.db, wdb: CPL.wdb, critDmg: CPL.critDmg, posDb: 0.48 * CPW.db, hp: CPW.hp, def: CPW.def, other: 0.5 * CPW.atk })[k] || 0;
+  const stoneW = (k) => ({ atk: CPW.atk, critHit: CPL.critHit, acc: CPL.acc, eva: 0.2 * CPW.atk, db: CPW.db, wdb: CPL.wdb, critDmg: CPL.critDmg, posDb: CPL.posDb, hp: CPW.hp, def: CPW.def, other: 0.5 * CPW.atk })[k] || 0;
   const STONE_IDS = { WeaponFixingDamage: 'atk', Critical: 'critHit', Accuracy: 'acc', HPMax: 'hp', ArmorDefense: 'def' };
   const STONE_NAMES = { 'damage boost': 'db', 'weapon damage boost': 'wdb', 'critical damage boost': 'critDmg', 'front attack damage boost': 'posDb', 'back attack damage boost': 'posDb' };
   /* Combat Power of the stones a piece holds: [{ id, name, value }] as NC's lookup lists them */
