@@ -568,6 +568,196 @@
     return { reach, at };
   }
 
+  /* ---------- skill levels, Stigma and the Daevanion boards ---------- */
+  /* Combat Power for one skill level. READ 2026-12-15 in Aion 2 Maps' Build Analyzer on one Cleric at 180,000 by
+     stepping a skill up and down; a Ranger at 276,000 shows the same 1,000 for level 20, so these look flat.
+     - Active: 100 a level to 15 and 200 from 16, plus 400 at 12, 700 at 16 and 800 at 20 (the Specialty steps).
+     - Passive: 100 a level to 14, 200 from 15 to 20, 300 from 21.
+     - Stigma: 100 for each Stigma point the level costs (1, 2, 4, 8 a level in each block of five), plus 1,000, 1,500
+       and 2,000 at levels 10, 15 and 20 (the perks). GUESSED: the 500 at level 5, and every level under 9. */
+  const STIGMA_CAP = 20, STIGMA_SLOTS = 5, STIGMA_POINTS = 350, SHARD_KINAH = 250000, SHARDS_FOR_KINAH = 20;
+  const stigmaPts = (n) => (n <= 5 ? 1 : n <= 10 ? 2 : n <= 15 ? 4 : 8);
+  const SKILL_BONUS = { active: { 12: 400, 16: 700, 20: 800 }, passive: {}, stigma: { 5: 500, 10: 1000, 15: 1500, 20: 2000 } };
+  function skillStep(kind, n) {
+    if (n < 1) return 0;
+    const base = kind === 'stigma' ? 100 * stigmaPts(n) : kind === 'passive' ? (n >= 21 ? 300 : n >= 15 ? 200 : 100) : (n >= 16 ? 200 : 100);
+    return base + ((SKILL_BONUS[kind] || {})[n] || 0);
+  }
+  function skillCp(kind, level) { let t = 0; for (let n = 1; n <= level; n++) t += skillStep(kind, n); return t; }
+  const stigmaCost = (from, to) => { let t = 0; for (let n = from + 1; n <= to; n++) t += stigmaPts(n); return t; };
+
+  /* Stigma for one character. `skills` is the lookup's list; the five highest count as the slotted ones.
+     `points` is the most Stigma points the character can hold (350 with a membership on 2026-12-15, 375 fills five).
+     best: the levels that add the most Combat Power inside that budget (exact, a small knapsack). */
+  function stigmaPlan(skills, points) {
+    const mine = (skills || []).filter((k) => k.kind === 'stigma' && k.level > 0).sort((a, b) => b.level - a.level).slice(0, STIGMA_SLOTS);
+    const rows = mine.map((k) => ({ name: k.name, level: Math.min(STIGMA_CAP, k.level) }));
+    while (rows.length < STIGMA_SLOTS) rows.push({ name: '', level: 0, empty: true });
+    let cp = 0, spent = 0;
+    for (const r of rows) { r.cp = skillCp('stigma', r.level); r.gain = skillCp('stigma', STIGMA_CAP) - r.cp; r.pts = stigmaCost(r.level, STIGMA_CAP); cp += r.cp; spent += stigmaCost(0, r.level); }
+    const full = { gain: rows.reduce((a, r) => a + r.gain, 0), pts: rows.reduce((a, r) => a + r.pts, 0) };
+    const B = Math.max(0, Math.min(full.pts, Math.round((Number(points) || 0) - spent)));
+    let best = new Float64Array(B + 1), pick = [];
+    for (const r of rows) {
+      const nb = Float64Array.from(best), ch = new Int8Array(B + 1).fill(-1);
+      for (let to = r.level + 1; to <= STIGMA_CAP; to++) {
+        const c = stigmaCost(r.level, to), g = skillCp('stigma', to) - r.cp;
+        for (let b = c; b <= B; b++) if (best[b - c] + g > nb[b]) { nb[b] = best[b - c] + g; ch[b] = to; }
+      }
+      best = nb; pick.push(ch);
+    }
+    let b = 0; for (let i = 1; i <= B; i++) if (best[i] > best[b]) b = i;
+    const out = { gain: best[b], pts: b, levels: rows.map((r) => r.level) };
+    for (let i = rows.length - 1, left = b; i >= 0; i--) { const to = pick[i][left]; if (to > 0) { out.levels[i] = to; left -= stigmaCost(rows[i].level, to); } }
+    rows.forEach((r, i) => { r.to = out.levels[i]; });
+    return { rows, cp, spent, full, best: out, budget: B };
+  }
+
+  /* Daevanion. A node costs crystals by its grade; the four stat boards spend one pool, Ariel and Azphel their own.
+     BOARD_W: Combat Power for a point (or 1%) of each stat a node can give, READ on the same Cleric at 180,000 (the
+     Build Analyzer's price for each unopened node, and its Stats tab). Every stat but Cooldown Reduction is scaled
+     with Attack's weight for another character (tune). `g` marks a GUESS: the three Damage Tolerance stats were all
+     open on the Cleric, so they stand at Boss Damage Tolerance's figure. PvP and Status Effect stats add nothing,
+     which is why Azphel's board is worth almost no Combat Power. */
+  const NODE_COST = { Common: 1, Rare: 2, Legend: 3, Unique: 4 };
+  const BOARD_REF_ATK = 20.4;
+  const BOARD_W = {
+    'attack bonus': [20.4], 'pve attack': [15.2], 'boss attack': [7], 'critical hit': [7.5], 'critical hit resist': [1], 'defense bonus': [0.667],
+    'hp': [0.19], 'mp': [0.26], 'damage boost': [189], 'pve damage boost': [189], 'boss damage boost': [89], 'critical damage boost': [84],
+    'multi-hit chance': [75], 'combat speed': [280], 'cooldown reduction': [300, 'flat'], 'boss damage tolerance': [94],
+    'damage tolerance': [94, 'g'], 'pve damage tolerance': [94, 'g'], 'critical damage tolerance': [73], 'multi-hit resist': [0],
+    'pve defense': [0.2], 'boss defense': [0.1], 'pve evasion': [0.8], 'pve accuracy': [6.6]
+  };
+  const BOARD_GROUPS = { stat: [71, 72, 73, 74], ariel: [75], azphel: [76] };
+  const CRYSTALS = { stat: 416, ariel: 180, azphel: 146 }; // what the game hands out today (Aion 2 Maps, 2026-12-15)
+  function effectCp(desc) {
+    const m = /^(.*?)\s*\+\s*([\d.,]+)\s*(%?)$/.exec(String(desc || ''));
+    if (!m) return { cp: 0, guess: false };
+    const w = BOARD_W[m[1].trim().toLowerCase()];
+    if (!w) return { cp: 0, guess: false };
+    return { cp: w[0] * Number(m[2].replace(/,/g, '')) * (w[1] === 'flat' ? 1 : CPW.atk / BOARD_REF_ATK), guess: w[1] === 'g' };
+  }
+
+  /* One pool of boards as a graph. `boards` and `skills` come from the lookup. A skill node is worth the level it
+     adds, so it depends on how many of that skill's nodes are open: `lv0` is the skill's level with none of this
+     pool's nodes. Neighbours are up, down, left and right (every open node NC lists reaches the start that way). */
+  function boardModel(boards, skills, ids) {
+    const byName = {}; for (const k of skills || []) byName[k.name] = k;
+    const nodes = [], lv0 = {}, kindOf = {};
+    for (const b of boards || []) {
+      if (ids.indexOf(b.id) < 0 || !b.nodes) continue;
+      const at = {};
+      for (const n of b.nodes) {
+        const start = n.t === 'Start', sk = n.t === 'SkillLevel' ? String(n.e[0] || '').replace(/\s*\+\s*\d+$/, '') : null;
+        let cp = 0, guess = false;
+        if (!sk) for (const d of n.e) { const x = effectCp(d); cp += x.cp; guess = guess || x.guess; }
+        const nd = { i: nodes.length, board: b.id, boardName: b.name, id: n.id, r: n.r, c: n.c, grade: n.g, start, cost: start ? 0 : NODE_COST[n.g] || 1,
+          was: start || !!n.o, skill: sk, stat: cp, guess, label: sk ? sk + ' +1' : n.e.join(', '), nb: [] };
+        nodes.push(nd); at[n.r + ',' + n.c] = nd;
+        if (sk) { kindOf[sk] = byName[sk] ? byName[sk].kind : n.g === 'Rare' ? 'passive' : 'active'; if (!(sk in lv0)) lv0[sk] = byName[sk] ? byName[sk].level : 0; if (n.o) lv0[sk]--; }
+      }
+      for (const nd of nodes) if (nd.board === b.id) for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const m = at[(nd.r + dr) + ',' + (nd.c + dc)]; if (m) nd.nb.push(m.i); }
+    }
+    for (const k in lv0) lv0[k] = Math.max(0, lv0[k]);
+    const M = { nodes, lv0, kindOf, ids };
+    M.state = (open) => { const cnt = {}; let spent = 0; for (const n of nodes) if (open[n.i] && !n.start) { spent += n.cost; if (n.skill) cnt[n.skill] = (cnt[n.skill] || 0) + 1; } return { open, cnt, spent }; };
+    M.now = () => M.state(nodes.map((n) => n.was));
+    M.value = (s) => { let t = 0; for (const n of nodes) if (s.open[n.i] && !n.skill) t += n.stat; for (const k in s.cnt) t += skillCp(kindOf[k], lv0[k] + s.cnt[k]) - skillCp(kindOf[k], lv0[k]); return t; };
+    M.total = nodes.reduce((a, n) => a + n.cost, 0);
+    return M;
+  }
+  /* what opening one node adds. For a skill node it is the best average over the levels still to come, so a cheap
+     level on the way to a dear one (19 on the way to 20) is not passed over. `exact` gives the next level alone. */
+  function nodeGain(M, s, n, exact) {
+    if (!n.skill) return n.stat;
+    const kind = M.kindOf[n.skill], lv = M.lv0[n.skill] + (s.cnt[n.skill] || 0);
+    if (exact) return skillStep(kind, lv + 1);
+    let left = 0; for (const m of M.nodes) if (m.skill === n.skill && !s.open[m.i]) left++;
+    let best = 0, sum = 0; for (let k = 1; k <= left; k++) { sum += skillStep(kind, lv + k); best = Math.max(best, sum / k); }
+    return best;
+  }
+  const nodeLoss = (M, s, n) => (n.skill ? skillStep(M.kindOf[n.skill], M.lv0[n.skill] + (s.cnt[n.skill] || 0)) : n.stat);
+  /* the cheapest way to every unopened node from what is open: crystals first, then the most Combat Power on the way */
+  function reach(M, s, board) {
+    const N = M.nodes, cost = new Float64Array(N.length).fill(Infinity), gain = new Float64Array(N.length), prev = new Int32Array(N.length).fill(-1), done = new Uint8Array(N.length);
+    const idx = []; for (const n of N) if (board == null || n.board === board) { idx.push(n.i); if (s.open[n.i]) cost[n.i] = 0; }
+    for (;;) {
+      let u = -1; for (const i of idx) if (!done[i] && isFinite(cost[i]) && (u < 0 || cost[i] < cost[u] || (cost[i] === cost[u] && gain[i] > gain[u]))) u = i;
+      if (u < 0) break; done[u] = 1;
+      for (const v of N[u].nb) {
+        if (s.open[v] || done[v]) continue;
+        const c = cost[u] + N[v].cost, g = gain[u] + nodeGain(M, s, N[v]);
+        if (c < cost[v] || (c === cost[v] && g > gain[v])) { cost[v] = c; gain[v] = g; prev[v] = u; }
+      }
+    }
+    const out = [];
+    for (const i of idx) if (!s.open[i] && isFinite(cost[i])) { const path = []; for (let v = i; v >= 0 && !s.open[v]; v = prev[v]) path.push(v); out.push({ node: N[i], cost: cost[i], gain: gain[i], path: path.reverse() }); }
+    return out;
+  }
+  const openNode = (M, s, i) => { const n = M.nodes[i]; if (s.open[i]) return; s.open[i] = true; s.spent += n.cost; if (n.skill) s.cnt[n.skill] = (s.cnt[n.skill] || 0) + 1; };
+  const shutNode = (M, s, i) => { const n = M.nodes[i]; s.open[i] = false; s.spent -= n.cost; if (n.skill) s.cnt[n.skill]--; };
+  /* spend up to `budget` crystals, always on the road with the most Combat Power a crystal */
+  function grow(M, s, budget) {
+    const boards = [...new Set(M.nodes.map((n) => n.board))], cand = {};
+    for (const b of boards) cand[b] = reach(M, s, b);
+    for (;;) {
+      let best = null;
+      for (const b of boards) for (const x of cand[b]) if (x.gain > 0 && x.cost <= budget - s.spent + 1e-9 && (!best || x.gain / x.cost > best.gain / best.cost + 1e-12)) best = x;
+      if (!best) break;
+      for (const i of best.path) openNode(M, s, i);
+      // a skill's nodes sit on several boards, so every board is read again after a skill node
+      if (best.path.some((i) => M.nodes[i].skill)) for (const b of boards) cand[b] = reach(M, s, b); else cand[best.node.board] = reach(M, s, best.node.board);
+    }
+    return s;
+  }
+  /* can this open node be closed and leave every other open node on its board joined to the start? */
+  function canShut(M, s, i) {
+    const n = M.nodes[i]; if (n.start || !s.open[i]) return false;
+    const seen = new Set(), st = []; let want = 0;
+    for (const m of M.nodes) if (m.board === n.board && s.open[m.i] && m.i !== i) { want++; if (m.start) { st.push(m.i); seen.add(m.i); } }
+    while (st.length) for (const v of M.nodes[st.pop()].nb) if (v !== i && s.open[v] && !seen.has(v)) { seen.add(v); st.push(v); }
+    return seen.size === want;
+  }
+  /* The best board found for `budget` crystals (never fewer than are spent): keep what is open, or first close every
+     end node worth less than a bar per crystal and spend what that frees; the bar that ends highest wins. A search,
+     not a proof: `gain` is what it found, and 0 means it found nothing better. */
+  function bestBoard(M, budget) {
+    const now = M.now(), base = M.value(now), B = Math.max(budget || 0, now.spent);
+    const copy = (s) => ({ open: s.open.slice(), cnt: Object.assign({}, s.cnt), spent: s.spent });
+    const bars = [0, ...new Set(M.nodes.filter((n) => n.was && !n.start).map((n) => Math.round(nodeLoss(M, now, n) / n.cost * 100) / 100 + 0.01))].sort((a, b) => a - b);
+    let best = null;
+    for (const bar of bars) {
+      const s = copy(now);
+      for (let again = bar > 0; again;) {
+        again = false;
+        const weak = M.nodes.filter((n) => s.open[n.i] && !n.start && nodeLoss(M, s, n) / n.cost < bar).sort((a, b) => nodeLoss(M, s, a) / a.cost - nodeLoss(M, s, b) / b.cost);
+        for (const n of weak) if (canShut(M, s, n.i)) { shutNode(M, s, n.i); again = true; break; }
+      }
+      grow(M, s, B);
+      const v = M.value(s);
+      if (!best || v > best.cp + 1e-9) best = { state: s, cp: v, bar };
+    }
+    const s = best.state, drop = [], take = [];
+    for (const n of M.nodes) { if (n.was && !s.open[n.i]) drop.push(n); if (!n.was && s.open[n.i]) take.push(n); }
+    return { cp: best.cp, base, gain: best.cp - base, spent: s.spent, was: now.spent, budget: B, drop, take, state: s };
+  }
+  /* everything on one pool: what is open, what every node would add, the best board at the crystals that exist */
+  function boardPlan(boards, skills, group, crystals) {
+    const M = boardModel(boards, skills, BOARD_GROUPS[group]);
+    if (!M.nodes.length) return null;
+    const now = M.now(), all = M.state(M.nodes.map(() => true)), base = M.value(now);
+    const cap = Math.max(0, Number(crystals) || 0);
+    // what each road adds for certain: its nodes opened in order, each skill level at its own price
+    const buys = reach(M, now).map((x) => {
+      const s = { open: now.open.slice(), cnt: Object.assign({}, now.cnt), spent: now.spent }; let g = 0;
+      for (const i of x.path) { g += nodeGain(M, s, M.nodes[i], true); openNode(M, s, i); }
+      return Object.assign(x, { gain: g });
+    }).filter((x) => x.gain > 0).sort((a, b) => b.gain / b.cost - a.gain / a.cost);
+    const pvp = group === 'azphel'; // a PvP board is not laid out for Combat Power, so no route is offered for it
+    return { M, group, now, cp: base, spent: now.spent, total: M.total, full: { gain: M.value(all) - base, crystals: M.total - now.spent },
+      same: pvp ? null : bestBoard(M, now.spent), best: pvp ? null : bestBoard(M, Math.max(cap, now.spent)), buys };
+  }
+
 
   // Raising a Unique piece's Soul Binding Rate to 100%: ten Binds
   const BIND_STEPS = [[30000, 10], [42000, 12], [59000, 16], [83000, 21], [117000, 27], [164000, 36], [230000, 46], [322000, 60], [451000, 78], [632000, 102]];
@@ -625,7 +815,10 @@
 
   const api = { XPOS, extraTrack, ILVLS, ENH_ODDS, AMP_ODDS, ENH_COST, AMP_COST, GAINS, SLOTS, SLOT, CPW, CPL, CPL_GUESS, tune, CP_UNIT, lineCp, metricOuts, freshLine, bestFresh,
     BASE, baseOf, baseAt, heldAt, LINES_CRAFTED, LINES_DROPPED, CRAFT, RUNGS, WEAPONS, MATS, rungOf, rungBill, craftRoad, swap, cheapest, POOLS, POOL_NAMES, TIER, tierOf, LINE_KEYS, BIND_STEPS,
-    tries, enhOdds, ampCap, table, nearestIlvl, piece, steps, attemptCost, track, stretches, plan, syncOutcomes, syncRules, bestSync, cheapestSync, syncAdvice };
+    tries, enhOdds, ampCap, table, nearestIlvl, piece, steps, attemptCost, track, stretches, plan, syncOutcomes, syncRules, bestSync, cheapestSync, syncAdvice,
+    STIGMA_CAP, STIGMA_SLOTS, STIGMA_POINTS, SHARD_KINAH, SHARDS_FOR_KINAH, stigmaPts, stigmaCost, skillStep, skillCp, stigmaPlan,
+    NODE_COST, BOARD_W, BOARD_GROUPS, CRYSTALS, effectCp, boardModel, nodeGain, nodeLoss, reach, bestBoard, boardPlan };
+
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.A2K = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
