@@ -47,6 +47,8 @@
   const fmtG = (frac) => '+' + (frac * 100).toFixed(frac < 0.00995 ? 3 : 2) + '%';
   const fmtPct = (p) => trim(p * 100, 0) + '%';
   const levelText = (enh, amp) => (amp > 0 ? 'Amplify ' + amp : '+' + enh);
+  const fmtU = (metric, frac) => (metric === 'cp' ? (frac < 0 ? '\u2212' : '+') + fmtN(Math.abs(frac) * K.CP_UNIT) : (frac < 0 ? '\u2212' + fmtG(-frac).slice(1) : fmtG(frac)));
+  const isCrafted = (g) => (g.crafted == null ? /dragon lord/i.test(g.name || '') : !!g.crafted);
   const joinOr = (a) => (a.length > 1 ? a.slice(0, -1).join(', ') + ' or ' + a[a.length - 1] : a.join(''));
 
   /* the two scales: Kinah per 1% damage, or per 100 Combat Power */
@@ -74,8 +76,8 @@
   /* ---------- state ---------- */
   function defaults() {
     const gear = {};
-    for (const s of K.SLOTS) gear[s.key] = { ilvl: 86, enh: 10, amp: 0, cap: 5, name: '', off: '', lines: null };
-    return { v: 1, sheet: DEFAULT, metric: 'dmg', lam: { dmg: METRIC.dmg.start, cp: METRIC.cp.start }, server: '1102', name: '',
+    for (const s of K.SLOTS) gear[s.key] = { ilvl: 86, enh: 10, amp: 0, cap: 5, name: '', off: '', lines: null, crafted: null };
+    return { v: 1, mv: 2, sheet: DEFAULT, metric: 'cp', cp: 0, target: 0, wtype: 'bow', keep: false, skillCp: 0, mats: {}, open: '', lam: { dmg: METRIC.dmg.start, cp: METRIC.cp.start }, server: '1102', name: '',
       prices: { amp: null, enh: 30, sync: 1000000 }, critBuff: critBuffOf(DEFAULT), skill: 0, held: 0, tier: 94, tab: 'weapon', pool: 'weapon', gear, who: '' };
   }
   /* a piece's Soul Binding lines as the lookup read them: [{ name, value, pct }], or null when set by hand */
@@ -88,7 +90,13 @@
     if (!d || typeof d !== 'object' || d.v !== 1) return b;
     if (d.sheet === 'mine' ? !!mathSheet() : (Z.PRESETS[d.sheet] && d.sheet !== 'kr' && d.sheet !== 'global')) b.sheet = d.sheet;
     b.critBuff = critBuffOf(b.sheet);
-    if (d.metric === 'cp') b.metric = 'cp';
+    if (d.mv === 2 && d.metric === 'dmg') b.metric = 'dmg'; // before mv 2 damage was the default, never a choice
+    if (d.cp > 0) b.cp = Math.round(d.cp);
+    if (d.target > 0) b.target = Math.round(d.target);
+    if (K.WEAPONS[d.wtype]) b.wtype = d.wtype;
+    b.keep = !!d.keep;
+    if (d.skillCp >= 0) b.skillCp = Number(d.skillCp);
+    if (d.mats && typeof d.mats === 'object') for (const k in K.MATS) if (d.mats[k] >= 0 && d.mats[k] !== null) b.mats[k] = Number(d.mats[k]);
     if (d.lam) for (const m of ['dmg', 'cp']) if (d.lam[m] > 0) b.lam[m] = Number(d.lam[m]);
     if (/^\d{4}$/.test(d.server)) b.server = d.server;
     if (typeof d.name === 'string') b.name = d.name.slice(0, 24);
@@ -104,7 +112,7 @@
     if (d.gear) for (const s of K.SLOTS) {
       const g = d.gear[s.key]; if (!g) continue;
       const pc = K.piece(s.key, g);
-      b.gear[s.key] = { ilvl: pc.ilvl, enh: pc.enh, amp: pc.amp, cap: pc.cap, name: typeof g.name === 'string' ? g.name.slice(0, 60) : '', off: typeof g.off === 'string' ? g.off.slice(0, 120) : '', lines: cleanLines(g.lines) };
+      b.gear[s.key] = { ilvl: pc.ilvl, enh: pc.enh, amp: pc.amp, cap: pc.cap, name: typeof g.name === 'string' ? g.name.slice(0, 60) : '', off: typeof g.off === 'string' ? g.off.slice(0, 120) : '', lines: cleanLines(g.lines), crafted: typeof g.crafted === 'boolean' ? g.crafted : null };
     }
     return b;
   }
@@ -115,6 +123,7 @@
 
   /* ---------- the sums ---------- */
   function ctx() {
+    K.tune(st.cp); // Combat Power per stat grows with the character's own
     const v = Object.assign({}, sheetValues(st.sheet), { critBuff: st.critBuff });
     const s = A.toState(v), p = A.toParams(v);
     const prices = { enh: st.prices.enh, amp: st.prices.amp == null ? marketAmp() : st.prices.amp };
@@ -125,7 +134,67 @@
       tracks.push(K.track(A, s, p, K.piece(sl.key, g), prices));
     }
     const M = METRIC[st.metric], lam = st.lam[st.metric];
-    return { s, p, prices, tracks, M, lam, plan: K.plan(tracks, lam, st.metric) };
+    const c = { s, p, prices, tracks, M, lam, plan: K.plan(tracks, lam, st.metric) };
+    c.sync = syncAll(c, st.metric); c.craft = craftAll(c, st.metric);
+    // the target planner always counts Combat Power
+    c.syncCp = st.metric === 'cp' ? c.sync : syncAll(c, 'cp'); c.craftCp = st.metric === 'cp' ? c.craft : craftAll(c, 'cp');
+    c.sol = solve(c);
+    // Syncs that pay at your price, on pieces whose lines were read
+    c.syncPlan = { cost: 0, gain: 0, n: 0 };
+    for (const k in c.sync) for (const a of c.sync[k]) if (a.known && a.best) { c.syncPlan.cost += a.best.kinah; c.syncPlan.gain += a.best.eGain; c.syncPlan.n++; }
+    return c;
+  }
+  /* every line worth a look on every piece: the weakest stat line first, then the next (each priced with the others kept) */
+  function syncAll(c, metric) {
+    const out = {};
+    for (const tr of c.tracks) {
+      const pc = tr.piece, g = st.gear[pc.slot];
+      const o = { tier: pc.ilvl, skill: st.skill / 100, skillCp: st.skillCp, cost: st.prices.sync, lam: st.lam[metric], lines: g.lines, held: metric === 'dmg' ? st.held / 100 : 0, metric };
+      const first = K.syncAdvice(A, c.s, c.p, tr.slot.pool, o), list = [first];
+      if (first.known) for (let r = 1; r < first.count; r++) list.push(K.syncAdvice(A, c.s, c.p, tr.slot.pool, Object.assign({ rank: r }, o)));
+      out[pc.slot] = list;
+    }
+    return out;
+  }
+  /* every crafted rung a slot could move to, at every level of the new piece. An option's gain is on the page's scale. */
+  function craftAll(c, metric) {
+    const out = {}, lam = st.lam[metric];
+    for (const tr of c.tracks) {
+      const pc = tr.piece, pool = tr.slot.pool, g = st.gear[pc.slot];
+      if (!K.CRAFT[pool]) continue;
+      const crafted = isCrafted(g), cur = crafted ? K.rungOf(pc.ilvl) : -1, opts = [];
+      const extra = crafted ? 0 : K.LINES_CRAFTED - K.LINES_DROPPED; // lines read on a piece are its stat lines only; skill lines fill the rest
+      for (let r = crafted ? cur + 1 : K.rungOf(pc.ilvl); r <= 5; r++) {
+        const ilvl = K.ILVLS[r], road = K.craftRoad(pool, st.wtype, cur, r, st.mats);
+        const sw = K.swap(A, c.s, c.p, pc, ilvl, c.prices, crafted && st.keep ? pc.enh + pc.amp : 0);
+        if (!road || !sw) continue;
+        let line = null;
+        if (extra > 0) line = K.bestFresh(K.freshLine(K.metricOuts(K.syncOutcomes(A, c.s, c.p, pool, { tier: ilvl, skill: st.skill / 100, skillCp: st.skillCp }), metric), st.prices.sync), lam);
+        const lineCost = line ? extra * line.kinah : 0, lineGain = line ? extra * line.eGain : 0;
+        for (const row of sw.rows) opts.push({ rung: r, ilvl, road, row, from: sw.from, line, extra, mats: road.cost, hone: row.cost, lineCost, lineGain,
+          cost: road.cost + row.cost + lineCost, gain: (metric === 'cp' ? row.cp / K.CP_UNIT : row.gain) + lineGain });
+      }
+      // The card's pick: each rung taken to the level the worn piece holds today, so the figure is what crafting adds
+      // and not what the Enhance levels on top of it add. The target at the top weighs every level of every rung.
+      const lvl = pc.enh + pc.amp, same = [];
+      for (let r = 0; r <= 5; r++) { let o = null; for (const x of opts) if (x.rung === r && x.row.level <= lvl) o = x; if (o) same.push(o); }
+      let best = null;
+      for (const o of same) if (o.gain > 0 && (!best || o.cost / o.gain < best.cost / best.gain)) best = o;
+      out[pc.slot] = { crafted, cur, extra, opts, same, best };
+    }
+    return out;
+  }
+  /* the cheapest road to any Combat Power: one level per piece (worn or crafted), one bar per line */
+  function solve(c) {
+    const groups = [];
+    for (const tr of c.tracks) {
+      const key = tr.piece.slot, opts = tr.rows.map((r) => ({ kind: 'hone', slot: tr.slot, track: tr, row: r, cost: r.sumCost, cp: r.sumCp }));
+      const cr = c.craftCp[key];
+      if (cr) for (const o of cr.opts) opts.push({ kind: 'craft', slot: tr.slot, track: tr, craft: o, cost: o.cost, cp: o.gain * K.CP_UNIT });
+      groups.push({ options: opts });
+      c.syncCp[key].forEach((a, i) => { if (a.known && a.rules.length) groups.push({ options: a.rules.map((r) => ({ kind: 'sync', slot: tr.slot, track: tr, advice: a, rule: r, rank: i, cost: r.kinah, cp: r.eGain * K.CP_UNIT })) }); });
+    }
+    return K.cheapest(groups, 60000, 10);
   }
   const stretchName = (x) => (x.from === x.to ? x.to.label : x.from.label + ' to ' + x.to.label);
 
@@ -144,7 +213,7 @@
     $('sheetNote').textContent = st.sheet === 'mine' ? 'The sheet you saved in Damage Math, as it stands now.' : 'A built-in sheet from Damage Math. Edit it there, then pick "My Damage Math sheet" here.';
     fillServers();
     $('f-name').value = st.name;
-    $('f-metric').value = st.metric;
+    $('f-skillCp').value = st.skillCp;
     $('f-enh').value = st.prices.enh; $('f-sync').value = st.prices.sync;
     $('f-critBuff').value = st.critBuff; $('f-skill').value = st.skill; $('f-held').value = st.held; $('f-tier').value = st.tier;
     syncRail();
@@ -161,6 +230,8 @@
   /* the fields that follow something else: the price field and slider, and the Amplify Stone price */
   function syncRail() {
     const M = METRIC[st.metric];
+    for (const b of $('metricSeg').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.m === st.metric ? 'true' : 'false');
+    document.body.dataset.metric = st.metric;
     $('lamLabel').textContent = 'Kinah you would pay for ' + M.unit;
     if (document.activeElement !== $('f-lam')) $('f-lam').value = Math.round(st.lam[st.metric]);
     $('f-lamRange').value = lamToPos(st.lam[st.metric], M);
@@ -183,42 +254,10 @@
     if (patch.amp > 0) g.enh = 15;
     if (g.enh < 15) g.amp = 0;
     const pc = K.piece(key, g);
-    st.gear[key] = { ilvl: pc.ilvl, enh: pc.enh, amp: pc.amp, cap: pc.cap, name: patch.ilvl != null ? '' : g.name, off: '', lines: patch.ilvl != null ? null : g.lines }; // a new item level is another piece
+    st.gear[key] = { ilvl: pc.ilvl, enh: pc.enh, amp: pc.amp, cap: pc.cap, name: patch.ilvl != null ? '' : g.name, off: '', lines: patch.ilvl != null ? null : g.lines, crafted: patch.ilvl != null ? null : g.crafted }; // a new item level is another piece
     save(); render();
   }
-  /* The Sync plan on a card. Sync is always judged by damage, at your price for 1% damage, whatever the steps are ranked by. */
-  const URGENCY = { high: ['High', 3], medium: ['Medium', 2], low: ['Low', 1], none: ['None', 0] };
   const lineText = (ln) => `${ln.name} ${trim(ln.value)}${ln.pct ? '%' : ''}`;
-  function syncBox(tr) {
-    const pc = tr.piece, g = st.gear[pc.slot], pool = tr.slot.pool, lam = st.lam.dmg;
-    const a = K.syncAdvice(A, C.s, C.p, pool, { tier: pc.ilvl, skill: st.skill / 100, cost: st.prices.sync, lam, lines: g.lines, held: st.held / 100 });
-    const [word, pips] = URGENCY[a.urgency], r = a.pick;
-    const txt = h('p', { class: 'sync-t' });
-    if (a.known && !a.give) txt.append('Only +1 skill lines here, and the page does not price those.');
-    else {
-      if (a.give) txt.append('Reroll ', h('b', { text: lineText(a.give) }), a.give.gain > 0 ? `, your weakest line (${fmtG(a.give.gain)} at its best). ` : ', which adds no damage here. ');
-      else txt.append(st.held > 0 ? `Reroll a line worth ${trim(st.held)}% or less. ` : 'Reroll a line that adds no damage. ');
-      if (r) txt.append('Stop at ', h('b', { text: acceptText(r) }), a.best ? '.' : '. That costs more than your price.');
-      else txt.append('No line on this slot\u2019s list beats it.');
-      const guess = r ? r.accept.filter((x) => x.est && x.gain > 0).map((x) => x.label) : [];
-      if (guess.length) txt.append(` The range of ${joinOr(guess)} is an estimate.`);
-    }
-    const dl = h('dl');
-    if (r) {
-      dl.append(h('dt', { text: 'Syncs' }), h('dd', { text: `${trim(r.syncs, 1)} (${fmtK(r.kinah)})` }));
-      dl.append(h('dt', { text: 'Adds' }), h('dd', { text: fmtG(r.eGain) }));
-      dl.append(h('dt', { text: 'Kinah per 1%' }), h('dd', { text: fmtK(r.rate) }));
-    }
-    return h('div', { class: 'sync u-' + a.urgency },
-      h('p', { class: 'sync-h' }, h('span', { text: 'Sync' }),
-        h('span', { class: 'urg', title: 'How much a Sync matters here: high when it costs half your price or less for 1% damage, medium when it pays at your price, low when it costs up to four times your price, none past that or when no line beats what you hold.' },
-          h('i', { class: 'pips', 'aria-hidden': 'true', text: '\u25CF'.repeat(pips) + '\u25CB'.repeat(3 - pips) }), ' ' + word)),
-      txt, r ? dl : null,
-      r ? h('button', { class: 'btn sm open', type: 'button', onclick: () => {
-        st.pool = pool; if (K.TIER[pc.ilvl]) st.tier = pc.ilvl; st.held = Math.round(a.held * 10000) / 100;
-        save(); fillRail(); render(); $('sync').scrollIntoView({ behavior: 'smooth' });
-      } }, 'Sync table') : null);
-  }
   function card(pick, c) {
     const tr = pick.track, pc = tr.piece, key = pc.slot, M = c.M, g = st.gear[key];
     const done = !tr.rows.length, last = pick.last, flat = tr.slot.fam === 'armour' && st.metric === 'dmg';
@@ -239,8 +278,7 @@
       h('div', { class: 'card-top' }, h('h3', { text: tr.slot.name }), g.name ? h('span', { class: 'nm', title: g.name, text: g.name }) : null),
       now, to, flat ? null : dl,
       !flat && tr.rows.some((r) => r.est) ? h('p', { class: 'est', text: 'Attack per level is an estimate at this item level.' }) : null,
-      done || flat ? null : h('button', { class: 'btn sm open', type: 'button', onclick: () => { st.tab = key; save(); render(); $('piece').scrollIntoView({ behavior: 'smooth' }); } }, 'Level by level'),
-      syncBox(tr));
+      done || flat ? null : h('button', { class: 'btn sm open', type: 'button', onclick: () => { st.tab = key; save(); render(); $('piece').scrollIntoView({ behavior: 'smooth' }); } }, 'Level by level'));
   }
   function offCard(sl) {
     const g = st.gear[sl.key];
@@ -269,27 +307,17 @@
     $('armourNote').textContent = st.metric === 'dmg'
       ? 'Armour’s Enhance and Amplify add Defense, HP and Damage Tolerance, not damage, so only its Sync is rated here. Set "Rank steps by" to Combat Power to chart its levels. The belt has no Sync lines. The Revelation Amulet and Clash Runes do add damage, but their costs are not read yet.'
       : 'Armour charted by Combat Power, with stats per level read at item level 86 and scaled for the others. The belt, amulet and runes are not charted.';
-    const unitsGain = st.metric === 'cp' ? P.cp / 100 : P.gain * 100;
+    const SP = c.syncPlan, unitsGain = (st.metric === 'cp' ? P.cp / 100 : P.gain * 100), all = unitsGain + SP.gain * 100, cost = P.cost + SP.cost;
     const tiles = clear($('tiles'));
     const tile = (k, v, s) => tiles.append(h('div', { class: 'tile' }, h('p', { class: 'k', text: k }), h('p', { class: 'v', text: v }), h('p', { class: 's', text: s })));
-    tile(M.gainHead, M.total(unitsGain), st.metric === 'cp' ? 'and ' + fmtG(P.gain) + ' damage' : 'on this sheet, against its boss');
-    tile('Cost', fmtK(P.cost), unitsGain > 0 ? fmtK(P.cost / unitsGain) + ' ' + M.per + ' on average' : 'nothing to buy');
-    tile('Kinah fees', fmtK(kinah), `${steps} step${steps === 1 ? '' : 's'} on ${pieces} piece${pieces === 1 ? '' : 's'}`);
-    tile('Enhance Stones', fmtN(enhSt), `counted at ${trim(c.prices.enh)} Kinah each`);
-    tile('Amplify Stones', fmtN(ampSt), `at ${fmtN(c.prices.amp)} Kinah each`);
-    tile('With bad luck', fmtK(worst), 'if every try waits for pity');
-
-    $('heroK').textContent = `At ${fmtK(c.lam)} Kinah ${M.per === 'per 1%' ? 'per 1% damage' : M.per}`;
-    const hv = clear($('heroV')), cheapest = P.ladder[0];
-    if (pieces) hv.append(h('b', { text: M.total(unitsGain) }), st.metric === 'cp' ? ' Combat Power for ' : ' damage for ', h('b', { text: fmtK(P.cost) }), ' Kinah');
-    else hv.append(cheapest ? 'Nothing is that cheap' : 'Nothing left to raise');
-    const next = P.ladder.find((x) => x.rate > c.lam);
-    $('heroS').textContent = pieces
-      ? `${steps} step${steps === 1 ? '' : 's'} on ${pieces} piece${pieces === 1 ? '' : 's'}. The dearest is ${dear.track.slot.name} ${stretchName(dear.stop)} at ${fmtK(dear.stop.rate)} ${M.per}.` + (next ? ` Next up: ${next.slot.name} ${stretchName(next)} at ${fmtK(next.rate)}.` : '')
-      : cheapest ? `Your cheapest open step is ${cheapest.slot.name} ${stretchName(cheapest)} at ${fmtK(cheapest.rate)} ${M.per}.` : 'Every charted piece is at its cap.';
-    $('planNote').textContent = 'Costs are averages over many tries and count stones at the prices on the left. A step on one piece is priced as if the others stay where they are. '
-      + `Sync is rated at ${fmtK(st.prices.sync)} Kinah a Sync against your price of ${fmtK(st.lam.dmg)} for 1% damage: high when it costs half that or less, medium when it pays, low up to four times that, none past it or when no line beats what you hold. Syncs and their Kinah are averages. `
-      + (K.SLOTS.some((sl) => st.gear[sl.key].lines) ? 'The line to reroll is the weakest stat line the lookup read; +1 skill lines are left alone.' : 'Look your character up to have the page pick the line to reroll on each piece.');
+    if (st.metric === 'cp') tile('Combat Power after', st.cp ? fmtN(st.cp + all * 100) : M.total(all), st.cp ? `from ${fmtN(st.cp)}: ${M.total(unitsGain)} levels, ${M.total(SP.gain * 100)} Syncs` : `${M.total(unitsGain)} levels, ${M.total(SP.gain * 100)} Syncs`);
+    else tile('Damage', M.total(all), `${M.total(unitsGain)} levels, ${M.total(SP.gain * 100)} Syncs; +${fmtN(P.cp)} Combat Power from the levels`);
+    tile('Cost', fmtK(cost), all > 0 ? fmtK(cost / all) + ' ' + M.per + ' on average' : 'nothing to buy');
+    tile('Levels', fmtK(P.cost), `${steps} step${steps === 1 ? '' : 's'} on ${pieces} piece${pieces === 1 ? '' : 's'}, ${fmtK(kinah)} of it Kinah fees`);
+    tile('Syncs', fmtK(SP.cost), SP.n ? `${SP.n} line${SP.n === 1 ? '' : 's'} worth rerolling, on average` : 'none pays, or no lines read yet');
+    tile('Stones', fmtN(enhSt) + ' / ' + fmtN(ampSt), `Enhance at ${trim(c.prices.enh)}, Amplify at ${fmtN(c.prices.amp)} Kinah`);
+    tile('With bad luck', fmtK(worst), 'levels, if every try waits for pity');
+    $('planNote').textContent = `Everything that costs ${fmtK(c.lam)} Kinah ${M.per} or less. Costs are averages over many tries and count stones at the prices on the left. A step on one piece is priced as if the others stay where they are.`;
   }
 
   /* ---------- 2. every step ---------- */
@@ -383,12 +411,55 @@
     const names = rule.accept.filter((x) => x.gain > 0).map((x) => x.label);
     return names.length > 4 ? `any of ${names.length} lines: ${names.slice(0, 3).join(', ')} …` : joinOr(names);
   }
+  /* a rule's lines, weakest first: the one you settle for, then everything better */
+  const ruleLines = (r) => r.accept.filter((x) => x.gain > 0).slice().sort((x, y) => x.gain - y.gain);
+  const topText = (x) => (x.hi != null ? `${x.label} ${trim(x.hi)}${x.unit}` : x.label);
+  function chips(lines, max) {
+    const box = h('span', { class: 'chips' });
+    for (const x of lines.slice(0, max)) box.append(h('span', { class: 'chip', title: x.hi != null ? `${trim(x.lo)}${x.unit} to ${trim(x.hi)}${x.unit}, ${trim(x.prob * 100, 1)}% a Sync` : `${trim(x.prob * 100, 1)}% a Sync`, text: topText(x) }));
+    if (lines.length > max) box.append(h('span', { class: 'chip more', text: '+' + (lines.length - max) }));
+    return box;
+  }
+  function openOdds(tr, a) {
+    st.pool = tr.slot.pool; if (K.TIER[tr.piece.ilvl]) st.tier = tr.piece.ilvl;
+    if (st.metric === 'dmg') st.held = Math.round(a.held * 10000) / 100;
+    save(); fillRail(); render(); $('syncOdds').open = true; $('syncOdds').scrollIntoView({ behavior: 'smooth' });
+  }
+  function renderSyncPieces(c) {
+    const M = c.M, body = clear($('syncPieces').tBodies[0]);
+    clear($('syncPieces').tHead).append(h('tr', null, h('th', { text: 'Piece' }), h('th', { text: 'Reroll' }), h('th', { text: 'Settle at' }), h('th', { text: 'Or better' }),
+      h('th', { class: 'r', text: 'Syncs' }), h('th', { class: 'r', text: 'Kinah' }), h('th', { class: 'r', text: M.gainHead }), h('th', { class: 'r', text: M.short }), h('th', { text: 'At your price' })));
+    let read = false;
+    for (const tr of c.tracks) {
+      const list = c.sync[tr.piece.slot] || [];
+      list.forEach((a, i) => {
+        if (a.known) read = true;
+        const r = a.pick, name = i === 0 ? h('td', { class: 'nw' }, h('b', { text: tr.slot.name })) : h('td');
+        if (a.known && !a.give) { if (i === 0) body.append(h('tr', null, name, h('td', { colspan: 8, class: 'dim', text: 'Only +1 skill lines, which the page cannot price.' }))); return; }
+        const give = a.give ? lineText(a.give) : st.metric === 'dmg' && st.held > 0 ? `a line worth ${trim(st.held)}%` : 'a dead line';
+        if (!r) { if (i === 0) body.append(h('tr', null, name, h('td', { text: give }), h('td', { colspan: 7, class: 'dim', text: 'Nothing on the list beats it.' }))); return; }
+        const ls = ruleLines(r);
+        body.append(h('tr', { class: a.best ? 'in' : null, tabindex: 0, onclick: () => openOdds(tr, a), onkeydown: (e) => { if (e.key === 'Enter') openOdds(tr, a); } },
+          name, h('td', { class: a.known ? null : 'dim', text: give }),
+          h('td', null, ls.length ? chips(ls.slice(0, 1), 1) : '—'), h('td', null, ls.length > 1 ? chips(ls.slice(1).reverse(), 4) : h('span', { class: 'dim', text: '—' })),
+          h('td', { class: 'r', text: trim(r.syncs, 1) }), h('td', { class: 'r', text: fmtK(r.kinah) }), h('td', { class: 'r', text: fmtU(st.metric, r.eGain) }), h('td', { class: 'r', text: fmtK(r.rate) }),
+          h('td', { class: a.best ? 'yes' : 'dim', text: a.best ? 'Worth it' : 'Too dear' })));
+      });
+    }
+    $('syncPiecesNote').textContent = (read ? 'One row per stat line, weakest first; each is priced with the piece’s other lines kept. "Settle at" is the weakest line worth stopping on at your price, at the top of its range. ' : 'Look your character up to read each piece’s lines. Until then every piece is priced as if it held one dead line. ')
+      + `A Sync is ${fmtK(st.prices.sync)} Kinah; Syncs and Kinah are averages. Pick a row for the slot’s full odds.`
+      + (st.metric === 'cp' ? ' Combat Power per line is measured on one character for some stats and a guess for the rest: see How it works.' : '');
+  }
   function renderSync(c) {
-    const lam = st.lam.dmg, cost = st.prices.sync, held = st.held / 100, opts = { tier: st.tier, skill: st.skill / 100 };
+    const M = c.M, m = st.metric, lam = st.lam[m], cost = st.prices.sync, held = m === 'dmg' ? st.held / 100 : 0, opts = { tier: st.tier, skill: st.skill / 100, skillCp: st.skillCp };
+    $('heldCtl').style.display = m === 'dmg' ? '' : 'none';
+    clear($('syncTbl').tHead).append(h('tr', null, h('th', { text: 'Slot' }), h('th', { text: 'Keep syncing until you land' }), h('th', { class: 'r', text: 'Syncs' }), h('th', { class: 'r', text: 'Kinah' }), h('th', { class: 'r', text: M.gainHead }), h('th', { class: 'r', text: M.head }), h('th', { text: 'At your price' })));
+    clear($('syncRules').tHead).append(h('tr', null, h('th', { text: 'Stop at' }), h('th', { class: 'r', text: 'Chance a Sync' }), h('th', { class: 'r', text: 'Syncs' }), h('th', { class: 'r', text: 'Kinah' }), h('th', { class: 'r', text: M.gainHead }), h('th', { class: 'r', text: M.head })));
+    clear($('syncLines').tHead).append(h('tr', null, h('th', { text: 'Line' }), h('th', { class: 'r', text: 'Range' }), h('th', { class: 'r', text: 'Chance a Sync' }), h('th', { class: 'r', text: M.gainHead + ' at top roll' })));
     const body = clear($('syncTbl').tBodies[0]);
     let shown = null;
     for (const pool of Object.keys(K.POOLS)) {
-      const outs = K.syncOutcomes(A, c.s, c.p, pool, opts), rules = K.syncRules(outs, cost, held);
+      const outs = K.metricOuts(K.syncOutcomes(A, c.s, c.p, pool, opts), m), rules = K.syncRules(outs, cost, held);
       const best = K.bestSync(rules, lam), r = best || K.cheapestSync(rules);
       if (pool === st.pool) shown = { outs, rules, pick: r, best };
       body.append(h('tr', { class: pool === st.pool ? 'on' : null, tabindex: 0, onclick: () => { st.pool = pool; save(); render(); }, onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); st.pool = pool; save(); render(); } } },
@@ -396,31 +467,148 @@
         h('td', { text: r ? acceptText(r) : 'no line beats the one you hold' }),
         h('td', { class: 'r', text: r ? trim(r.syncs, 1) : '—' }),
         h('td', { class: 'r', text: r ? fmtK(r.kinah) : '—' }),
-        h('td', { class: 'r', text: r ? fmtG(r.eGain) : '—' }),
+        h('td', { class: 'r', text: r ? fmtU(m, r.eGain) : '—' }),
         h('td', { class: 'r', text: r ? fmtK(r.rate) : '—' }),
         h('td', { class: best ? 'yes' : 'dim', text: best ? 'Worth it' : 'Too dear' })));
     }
     $('syncH').textContent = `${K.POOL_NAMES[st.pool]}: where to set the bar`;
     const lb = clear($('syncLines').tBodies[0]);
     for (const o of shown.outs) lb.append(h('tr', null,
-      h('td', null, o.label, o.est ? h('span', { class: 'dim', text: ' (range is an estimate)' }) : null),
+      h('td', null, o.label, o.est ? h('span', { class: 'dim', text: m === 'cp' ? ' (a guess)' : ' (range is an estimate)' }) : null),
       h('td', { class: 'r', text: o.hi != null ? `${trim(o.lo)}${o.unit} to ${trim(o.hi)}${o.unit}` : '—' }),
       h('td', { class: 'r', text: trim(o.prob * 100, 1) + '%' }),
-      h('td', { class: 'r' + (o.gain > 0 ? '' : ' dim'), text: o.gain > 0 ? fmtG(o.gain) : 'none' })));
+      h('td', { class: 'r' + (o.gain > 0 ? '' : ' dim'), text: o.gain > 0 ? fmtU(m, o.gain) : 'none' })));
     const rb = clear($('syncRules').tBodies[0]);
     for (const r of shown.rules) {
-      const worst = r.accept.reduce((m, x) => (x.gain < m.gain ? x : m), r.accept[0]);
+      const worst = r.accept.reduce((x, y) => (y.gain < x.gain ? y : x), r.accept[0]);
       rb.append(h('tr', { class: shown.pick && r.threshold === shown.pick.threshold ? 'best' : null },
         h('td', { text: r.accept.length > 1 ? worst.label + ' or better' : worst.label + ' only' }),
         h('td', { class: 'r', text: trim(r.pAcc * 100, 1) + '%' }),
         h('td', { class: 'r', text: trim(r.syncs, 1) }),
         h('td', { class: 'r', text: fmtK(r.kinah) }),
-        h('td', { class: 'r', text: fmtG(r.eGain) }),
+        h('td', { class: 'r', text: fmtU(m, r.eGain) }),
         h('td', { class: 'r', text: fmtK(r.rate) })));
     }
     if (!shown.rules.length) rb.append(h('tr', null, h('td', { colspan: 6, class: 'dim', text: 'No line in this list beats the one you hold.' })));
-    $('syncNote').textContent = `Priced at ${fmtK(cost)} Kinah a Sync and judged at ${fmtK(lam)} Kinah per 1% damage. The highlighted row ${shown.best ? 'leaves the most behind at that price' : 'is the cheapest per 1%; none pays at that price'}. `
-      + (st.pool === 'bracelet' ? 'Bracelets roll eight deity stats and no skill lines; the two that add no damage here are folded into one row.' : 'The game may leave out stats the piece already has, which would lift each chance a little.');
+    $('syncNote').textContent = `Priced at ${fmtK(cost)} Kinah a Sync and judged at ${fmtK(lam)} Kinah ${M.per}. The highlighted row ${shown.best ? 'leaves the most behind at that price' : 'is the cheapest; none pays at that price'}. `
+      + (st.pool === 'bracelet' ? 'Bracelets roll eight deity stats and no skill lines; the two the damage model lacks are folded into one row.' : 'The game may leave out stats the piece already has, which would lift each chance a little.');
+  }
+
+  /* ---------- the target ---------- */
+  const KIND = { hone: 'Hone', sync: 'Sync', craft: 'Craft' };
+  function stepWhat(o) {
+    const pc = o.track.piece;
+    if (o.kind === 'hone') return [levelText(pc.enh, pc.amp) + ' → ', h('b', { text: o.row.label })];
+    if (o.kind === 'craft') return [h('b', { text: K.RUNGS[o.craft.rung] }), ` (item level ${o.craft.ilvl}) → `, h('b', { text: o.craft.row.label })];
+    const ls = ruleLines(o.rule);
+    return [o.advice.give ? lineText(o.advice.give) : 'a dead line', ' → ', chips(ls.slice(0, 1), 1), ls.length > 1 ? h('span', { class: 'dim', text: ' or better: ' }) : null, ls.length > 1 ? chips(ls.slice(1).reverse(), 3) : null];
+  }
+  function goTo(id, fn) { return h('button', { class: 'btn sm', type: 'button', onclick: (e) => { e.stopPropagation(); if (fn) fn(); save(); render(); $(id).scrollIntoView({ behavior: 'smooth' }); } }, 'Full breakdown'); }
+  function stepMore(o) {
+    const box = h('div', { class: 'step-more' }), tb = h('tbody'), row = (a, b, cc, d) => tb.append(h('tr', null, h('td', { text: a }), h('td', { class: 'r dim', text: b }), h('td', { class: 'r', text: cc }), h('td', { class: 'r', text: d })));
+    if (o.kind === 'hone') {
+      for (const r of o.track.rows) { if (r.level > o.row.level) break; row(r.label, r.maxTries > 1 ? `${fmtPct(r.chance)}, ${trim(r.tries, 1)} tries` : 'always', '+' + fmtN(r.cp), fmtK(r.cost)); }
+      box.append(h('table', null, tb), goTo('piece', () => { st.tab = o.track.piece.slot; }));
+    } else if (o.kind === 'sync') {
+      const held = o.advice.held;
+      for (const x of ruleLines(o.rule).reverse()) row(topText(x), trim(x.prob / o.rule.pAcc * 100, 0) + '% of the time', fmtU('cp', x.gain - held), '');
+      row('On average', `${trim(o.rule.syncs, 1)} Syncs`, fmtU('cp', o.rule.eGain), fmtK(o.rule.kinah));
+      box.append(h('table', null, tb), goTo('syncs'));
+    } else {
+      const cr = o.craft;
+      for (const s of cr.road.steps) row(s.name, s.expected < s.cost ? 'skipped one time in four' : s.bill.length + ' materials', '', fmtK(s.expected));
+      row(`Enhance and Amplify to ${cr.row.label}`, 'from ' + (cr.from > 15 ? 'Amplify ' + (cr.from - 15) : '+' + cr.from), '', fmtK(cr.hone));
+      if (cr.extra > 0 && cr.line) row(`Its extra line${cr.extra > 1 ? 's' : ''}: ${ruleLines(cr.line).length ? topText(ruleLines(cr.line)[0]) + ' or better' : 'whatever lands'}`, `${trim(cr.extra * cr.line.syncs, 1)} Syncs`, fmtU('cp', cr.lineGain), fmtK(cr.lineCost));
+      box.append(h('table', null, tb), goTo('craft'));
+    }
+    return box;
+  }
+  function renderTarget(c) {
+    const now = st.cp, first = Math.floor(now / 10000) * 10000 + 10000, target = st.target > now ? st.target : first;
+    if (document.activeElement !== $('f-cp')) $('f-cp').value = now || '';
+    if (document.activeElement !== $('f-target')) $('f-target').value = target;
+    const sol = c.sol, res = sol.at(target - now);
+    // every 10,000 from here
+    const cb = clear($('tgChips'));
+    for (let t = first, n = 0; n < 6; t += 10000, n++) {
+      const r = sol.at(t - now);
+      cb.append(h('button', { class: 'bp' + (t === target ? ' on' : '') + (r.ok ? '' : ' off'), type: 'button', onclick: () => { st.target = t; st.open = ''; save(); render(); } },
+        h('b', { text: fmtN(t / 1000) + 'k' }), h('span', { text: r.ok ? fmtK(r.cost) : 'out of reach' })));
+      if (!r.ok) break;
+    }
+    const sum = clear($('tgSum')), list = clear($('tgSteps'));
+    if (!res.ok) {
+      sum.append(h('p', { class: 'v', text: 'Out of reach' }), h('p', { class: 's', text: `Everything charted adds ${fmtN(sol.reach >= 60000 ? 60000 : sol.reach)}${sol.reach >= 60000 ? ' or more' : ''}: up to ${fmtN(now + Math.min(60000, sol.reach))}.` }));
+    } else {
+      const picks = res.picks.map((x) => x.option).sort((a, b) => a.cost / a.cp - b.cost / b.cp), max = picks.reduce((m, o) => Math.max(m, o.cost), 1);
+      sum.append(h('p', { class: 'v' }, h('b', { text: fmtK(res.cost) }), ' Kinah'), h('p', { class: 's', text: `+${fmtN(res.cp)} Combat Power in ${picks.length} step${picks.length === 1 ? '' : 's'}, on average` }));
+      const by = new Map();
+      for (const o of picks) { const k = o.track.piece.slot; if (!by.has(k)) by.set(k, { slot: o.slot, key: k, items: [], cost: 0, cp: 0 }); const g = by.get(k); g.items.push(o); g.cost += o.cost; g.cp += o.cp; }
+      const rows = [...by.values()].sort((x, y) => x.cost / x.cp - y.cost / y.cp), top = rows.reduce((mx, g) => Math.max(mx, g.cost), 1);
+      const line = (o) => h('span', { class: 'ln k-' + o.kind }, h('span', { class: 'tag', text: KIND[o.kind] }), h('span', null, stepWhat(o)));
+      for (const g of rows) {
+        const open = st.open === g.key, main = g.items.filter((o) => o.kind !== 'sync'), syncs = g.items.filter((o) => o.kind === 'sync');
+        const what = h('span', { class: 'what' }, main.map(line), syncs.length ? line(syncs[0]) : null,
+          syncs.length > 1 ? h('span', { class: 'ln dim', text: `and ${syncs.length - 1} more line${syncs.length > 2 ? 's' : ''} to Sync` }) : null);
+        const toggle = () => { st.open = open ? '' : g.key; save(); render(); };
+        list.append(h('div', { class: 'step' + (open ? ' open' : ''), role: 'button', tabindex: 0, 'aria-expanded': open ? 'true' : 'false', onclick: toggle,
+          onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } } },
+          h('span', { class: 'pc', text: g.slot.name }), what, h('span', { class: 'cpv', text: '+' + fmtN(g.cp) }),
+          h('span', { class: 'cost' }, h('i', { style: `width:${Math.max(2, 100 * g.cost / top).toFixed(0)}%`, 'aria-hidden': 'true' }), h('span', { text: fmtK(g.cost) }))));
+        if (open) for (const o of g.items) list.append(h('div', { class: 'step-more' }, h('p', { class: 'sm-h' }, line(o), h('span', { class: 'cpv', text: ` +${fmtN(o.cp)} for ${fmtK(o.cost)}` })), stepMore(o)));
+      }
+      if (!picks.length) list.append(h('p', { class: 'dim', text: 'You are there already.' }));
+    }
+    const P = c.plan, SP = c.syncPlan, effCp = st.metric === 'cp' ? P.cp + SP.gain * K.CP_UNIT : P.cp;
+    $('tgNote').textContent = (now ? '' : 'Type your Combat Power, or look your character up, to plan against real breakpoints. ')
+      + `At your price (${fmtK(c.lam)} Kinah ${c.M.per}) the plan below ends at ${now ? fmtN(now + effCp) : '+' + fmtN(effCp)} for ${fmtK(P.cost + (st.metric === 'cp' ? SP.cost : 0))}. `
+      + 'The road here is the cheapest mix of Enhance, Amplify, Sync and crafting that reaches the target; costs are averages, and a Sync’s Combat Power is what it lands on average. Pick a piece to open it.';
+    $('heroK').textContent = `To reach ${fmtN(target)} Combat Power`;
+    const hv = clear($('heroV'));
+    if (res.ok) hv.append(h('b', { text: fmtK(res.cost) }), ' Kinah for ', h('b', { text: '+' + fmtN(res.cp) })); else hv.append('Out of reach of what is charted');
+    $('heroS').textContent = `At ${fmtK(c.lam)} Kinah ${c.M.per}, your price buys ${c.M.total((st.metric === 'cp' ? P.cp / 100 : P.gain * 100) + SP.gain * 100)} for ${fmtK(P.cost + SP.cost)}.`;
+  }
+
+  /* ---------- crafting ---------- */
+  function renderCraft(c) {
+    const M = c.M, m = st.metric, box = clear($('craftCards'));
+    const ws = clear($('f-wtype')); for (const k in K.WEAPONS) ws.append(h('option', { value: k }, K.WEAPONS[k][0])); ws.value = st.wtype;
+    $('f-keep').checked = st.keep;
+    for (const tr of c.tracks) {
+      const key = tr.piece.slot, cr = c.craft[key]; if (!cr) continue;
+      const g = st.gear[key], b = cr.best, dl = h('dl'), row = (k, v) => dl.append(h('dt', { text: k }), h('dd', { text: v }));
+      const flag = h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: cr.crafted, onchange: (e) => { st.gear[key].crafted = e.target.checked; save(); render(); } }), ' worn piece is crafted');
+      let to, verdict = null, more = null;
+      if (!b) to = h('p', { class: 'to hold', text: cr.opts.length ? 'No rung adds anything' : 'Already the top rung' });
+      else {
+        const units = b.gain * 100, rate = b.cost / units;
+        to = h('p', { class: 'to' }, h('b', { text: String(b.ilvl) }), ' ', h('span', { class: 'rung', text: K.RUNGS[b.rung] + ', to ' + b.row.label }));
+        row('Materials', fmtK(b.mats)); row('Enhance and Amplify', fmtK(b.hone));
+        if (b.extra > 0 && b.line) row(`Sync ${b.extra > 1 ? b.extra + ' extra lines' : 'the extra line'}`, `${fmtK(b.lineCost)} (${fmtU(m, b.lineGain)})`);
+        row('Whole road', fmtK(b.cost)); row('Adds', fmtU(m, b.gain)); row(M.short, fmtK(rate));
+        verdict = h('p', { class: 'verdict' + (rate <= c.lam ? ' yes' : '') , text: rate <= c.lam ? 'Worth it at your price' : `Craft once your other steps cost more than ${fmtK(rate)} ${M.per}` });
+        const tb = h('tbody');
+        for (const bo of cr.same) {
+          tb.append(h('tr', { class: bo === b ? 'best' : null }, h('td', { text: `${bo.ilvl} to ${bo.row.label}` }), h('td', { class: 'r', text: fmtK(bo.mats) }), h('td', { class: 'r', text: fmtK(bo.cost) }), h('td', { class: 'r', text: fmtU(m, bo.gain) }), h('td', { class: 'r', text: bo.gain > 0 ? fmtK(bo.cost / bo.gain / 100) : '—' })));
+        }
+        const bill = h('ul', { class: 'bill' });
+        for (const s of b.road.steps) bill.append(h('li', null, h('b', { text: `${s.ilvl} ${s.name}: ${fmtK(s.cost)}` }), s.expected < s.cost ? ' (free one time in four) ' : ' ', s.bill.map((x) => `${x.qty} ${x.name}`).join(', ')));
+        more = h('details', { class: 'more' }, h('summary', { text: 'Every rung, and the bill' }),
+          h('div', { class: 'tbl-wrap' }, h('table', null, h('thead', null, h('tr', null, h('th', { text: 'Rung' }), h('th', { class: 'r', text: 'Materials' }), h('th', { class: 'r', text: 'Whole road' }), h('th', { class: 'r', text: M.gainHead }), h('th', { class: 'r', text: M.short }))), tb)), bill);
+      }
+      box.append(h('article', { class: 'card craft' + (b && b.cost / b.gain / 100 <= c.lam ? ' go' : '') },
+        h('div', { class: 'card-top' }, h('h3', { text: tr.slot.name }), h('span', { class: 'nm', text: `now ${tr.piece.ilvl}, ${levelText(tr.piece.enh, tr.piece.amp)}` })),
+        to, b ? dl : null, verdict, flag, more));
+    }
+    const mb = clear($('matGrid'));
+    for (const k in K.MATS) {
+      if (k.slice(0, 5) === 'base_' && K.WEAPONS[k.slice(5)] && k.slice(5) !== st.wtype) continue;
+      mb.append(h('label', { class: 'mat' }, h('span', { text: K.MATS[k][0] }), h('input', { type: 'number', min: 0, step: 1000, inputmode: 'numeric', placeholder: fmtN(K.MATS[k][1]), value: st.mats[k] != null ? st.mats[k] : null,
+        onchange: (e) => { if (e.target.value === '') delete st.mats[k]; else st.mats[k] = Math.max(0, num(e.target.value)); save(); render(); } })));
+    }
+    $('craftNote').textContent = 'Each card shows the rung with the lowest cost for what it adds, with the new piece brought back to the level the worn one holds today: materials for every rung from where the slot stands, Enhance and Amplify on the new piece, and a Sync plan for the line a crafted piece has over a dropped one. Levels past that are priced under Honing, and the target at the top weighs both together. '
+      + (st.keep ? 'A crafted piece keeps its Enhance and Amplify levels through an upgrade recipe. ' : 'Every new piece starts at +0. ')
+      + 'The lines you hold now are counted as carried over like for like. Great success (25%) is taken to hand over the Splendent rung for nothing; a craft is taken never to fail.';
   }
 
   /* ---------- lookup ---------- */
@@ -442,10 +630,13 @@
         const ok = g.grade === 'Unique' && g.capEnh === 15 && K.ILVLS.indexOf(g.ilvl) >= 0;
         if (!ok) { st.gear[sl.key] = { ilvl: 86, enh: 0, amp: 0, cap: 5, name: g.name, lines: null, off: `${g.gradeName || g.grade}, item level ${g.ilvl}: not charted. The costs here are read for Unique gear at item level 62 and up.` }; skipped.push(g.name); continue; }
         const pc = K.piece(sl.key, { ilvl: g.ilvl, enh: g.enh, amp: g.amp, cap: g.capAmp });
-        st.gear[sl.key] = { ilvl: pc.ilvl, enh: pc.enh, amp: pc.amp, cap: pc.cap, name: g.name, off: '',
+        st.gear[sl.key] = { ilvl: pc.ilvl, enh: pc.enh, amp: pc.amp, cap: pc.cap, name: g.name, off: '', crafted: null,
           lines: cleanLines((g.lines || []).map((l) => ({ name: l.name, value: parseFloat(l.value), pct: /%/.test(String(l.value)) }))) };
       }
       st.name = name;
+      if (d.character.cp > 0) { st.cp = Math.round(d.character.cp); st.target = 0; }
+      const wt = { Cleric: 'mace', Ranger: 'bow', Gladiator: 'greatsword', Templar: 'longsword', Assassin: 'dagger', Sorcerer: 'spellbook', Spiritmaster: 'orb', Chanter: 'staff' }[d.character.className];
+      if (wt) st.wtype = wt;
       st.tab = '';
       st.who = `${d.character.name}, ${d.character.className}, ${fmtN(d.character.cp)} Combat Power on ${d.character.serverName}.`;
       note.textContent = 'Read ' + st.who + (skipped.length ? ` Not charted: ${skipped.join(', ')}.` : '') + ' Damage per stat still comes from the sheet above.';
@@ -461,7 +652,7 @@
   function render() {
     syncRail();
     const c = C = ctx();
-    renderPlan(c); renderLadder(c); renderPiece(c); renderSync(c);
+    renderTarget(c); renderPlan(c); renderPiece(c); renderSyncPieces(c); renderSync(c); renderCraft(c); renderLadder(c);
   }
   function bindNum(id, set) {
     $(id).addEventListener('input', (e) => { set(e.target.value === '' ? null : Math.max(0, num(e.target.value))); save(); render(); });
@@ -472,7 +663,12 @@
     $('f-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') lookup(); });
     $('f-name').addEventListener('input', (e) => { st.name = e.target.value.slice(0, 24); save(); });
     $('lookupBtn').addEventListener('click', lookup);
-    $('f-metric').addEventListener('change', (e) => { st.metric = e.target.value === 'cp' ? 'cp' : 'dmg'; save(); render(); });
+    for (const b of $('metricSeg').querySelectorAll('button')) b.addEventListener('click', () => { st.metric = b.dataset.m === 'dmg' ? 'dmg' : 'cp'; save(); render(); });
+    bindNum('f-cp', (v) => { st.cp = Math.round(v || 0); });
+    bindNum('f-target', (v) => { st.target = Math.round(v || 0); st.open = ''; });
+    bindNum('f-skillCp', (v) => { st.skillCp = v || 0; });
+    $('f-wtype').addEventListener('change', (e) => { st.wtype = e.target.value; save(); render(); });
+    $('f-keep').addEventListener('change', (e) => { st.keep = e.target.checked; save(); render(); });
     bindNum('f-lam', (v) => { if (v > 0) st.lam[st.metric] = v; });
     $('f-lamRange').addEventListener('input', (e) => { st.lam[st.metric] = posToLam(num(e.target.value), METRIC[st.metric]); save(); render(); });
     bindNum('f-amp', (v) => { st.prices.amp = v; });

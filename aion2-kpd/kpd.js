@@ -135,8 +135,35 @@
 
   /* Combat Power: the game publishes no formula. These weights fit what Aion 2 Maps' planner showed step by step for
      one Cleric at 172,000 Combat Power (Dec 2026): about 20 a point of Attack, 180 for 1% Damage Boost, 0.75 a point
-     of Defense, 0.1 a point of HP, and 88 for an armour Amplify level's two 0.5% lines. A rough guide only. */
+     of Defense, 0.1 a point of HP, and 88 for an armour Amplify level's two 0.5% lines. A rough guide only.
+     tune(cp), below, rescales them for a character at another Combat Power. */
   const CPW = { atk: 20, db: 180, def: 0.75, hp: 0.1, armourAmp: 88 };
+  /* Combat Power for a point (or 1%) of each stat a Sync line can carry, on a character at 276,000.
+     MEASURED on one Ranger at 276,000 in Aion 2 Maps' Build Analyzer (read 2026-12-15): Attack 30.4, Damage Boost 319,
+     Critical Hit 8.4, Might 90, Destruction 93, Wisdom 64, Illusion 31.5, Double Chance 490, Combat Speed 490.
+     GUESSED (CPL_GUESS): Precision as Might; Attack Increase from Destruction (a point is 0.1% Attack); Weapon Damage
+     Boost, Multi-hit and Perfect as Damage Boost; Critical Damage Boost as half of it; Front, Back and Critical Attack
+     as half of Attack; Time, Death and Justice between Illusion and Wisdom. Lines the model has no stat for
+     (Accuracy, HP, Defense and the rest) count as 0, which is surely low. */
+  const CPL_276 = { atk: 30.4, db: 319, critHit: 8.4, might: 90, precision: 90, combatSpeed: 490, wdb: 319, multiHit: 319, flatPos: 15, flatCrit: 15,
+    dbl: 490, atkInc: 900, critDmg: 160, perfect: 319, time: 49, wisdom: 64, destruction: 93, death: 40, illusion: 31.5, justice: 40 };
+  const CPL_GUESS = { precision: true, wdb: true, multiHit: true, flatPos: true, flatCrit: true, atkInc: true, critDmg: true, perfect: true, time: true, death: true, justice: true };
+  const CPL = {};
+  /* The same stat is worth more Combat Power on a stronger character. The Build Analyzer shows 10 Attack at 132, 232,
+     229 to 262 and 304 on characters at 43,000, 181,000, 199,000 and 276,000, and 1% Damage Boost at 48, 186, 200 to
+     265 and 319: near enough a straight line in the character's own Combat Power. tune(cp) sets every weight for a
+     character at `cp`; with no figure it keeps the fit to the 172,000 Cleric. Nine characters, so a rough guide. */
+  function tune(cp) {
+    const k = Number(cp) > 0 ? Number(cp) / 1000 : 0;
+    const atk = k ? 10 + 0.074 * k : 20, f = atk / CPL_276.atk;
+    CPW.atk = atk; CPW.db = k ? Math.max(40, 1.16 * k) : 180; CPW.def = k ? 0.9 * f : 0.75; CPW.hp = k ? 0.2 * f : 0.1; CPW.armourAmp = 88 * atk / 20;
+    for (const key in CPL_276) CPL[key] = CPL_276[key] * f;
+    for (const key of ['db', 'wdb', 'multiHit', 'perfect']) CPL[key] = CPW.db * CPL_276[key] / CPL_276.db;
+    CPL.critDmg = CPW.db / 2;
+    return CPW;
+  }
+  tune(0);
+  const lineCp = (k, v) => (CPL[k] || 0) * v;
 
   /* every step still open on a piece, in order */
   function steps(pc) {
@@ -268,11 +295,22 @@
       const hi = PCT[ln.k] ? Math.round(ln.hi * f * 100) / 100 : Math.round(ln.hi * f);
       const lo = PCT[ln.k] ? Math.round(ln.lo * f * 100) / 100 : Math.round(ln.lo * f);
       const prob = share * ln.w / 100; used += prob;
-      out.push({ k: ln.k, label: ln.name, lo, hi, unit: PCT[ln.k] ? '%' : '', prob, est: ln.est, gain: A2.gain1(s, p, ln.k, hi, base), gainLo: A2.gain1(s, p, ln.k, lo, base) });
+      out.push({ k: ln.k, label: ln.name, lo, hi, unit: PCT[ln.k] ? '%' : '', prob, est: ln.est, gain: A2.gain1(s, p, ln.k, hi, base), gainLo: A2.gain1(s, p, ln.k, lo, base),
+        cp: lineCp(ln.k, hi), cpLo: lineCp(ln.k, lo), cpEst: !!CPL_GUESS[ln.k] });
     }
-    if (share < 1) { out.push({ k: null, skill: true, label: '+1 to a skill', prob: 1 - share, gain: Math.max(0, Number(o.skill) || 0), gainLo: Math.max(0, Number(o.skill) || 0) }); used += 1 - share; }
-    out.push({ k: null, label: 'A line that adds no damage', prob: Math.max(0, 1 - used), gain: 0, gainLo: 0 });
+    const sk = Math.max(0, Number(o.skill) || 0), skCp = Math.max(0, Number(o.skillCp) || 0);
+    if (share < 1) { out.push({ k: null, skill: true, label: '+1 to a skill', prob: 1 - share, gain: sk, gainLo: sk, cp: skCp, cpLo: skCp }); used += 1 - share; }
+    // a bracelet's two other deity stats add no damage but are deity stats all the same
+    const restCp = pool === 'bracelet' ? lineCp('time', 15) : 0;
+    out.push({ k: null, rest: true, label: 'Any other line', prob: Math.max(0, 1 - used), gain: 0, gainLo: 0, cp: restCp, cpLo: restCp, cpEst: true });
     return out.sort((a, b) => b.gain - a.gain);
+  }
+  /* The same outcomes on the page's scale. Every Sync sum below reads `gain` as a fraction, where 0.01 is one unit
+     (1% damage). For Combat Power one unit is 100, so `gain` becomes Combat Power / 10,000. */
+  const CP_UNIT = 10000;
+  function metricOuts(outs, metric) {
+    if (metric !== 'cp') return outs;
+    return outs.map((x) => Object.assign({}, x, { gain: x.cp / CP_UNIT, gainLo: x.cpLo / CP_UNIT, est: x.est || x.cpEst })).sort((a, b) => b.gain - a.gain);
   }
 
   /* "Keep syncing until the line is worth at least this" for every sensible bar. `held` is what the line you give up
@@ -317,34 +355,202 @@
      'low' when the cheapest bar costs up to four times your price, 'none' past that or when nothing on the list
      beats what you hold. */
   function syncAdvice(A2, s, p, pool, o) {
-    let outs = syncOutcomes(A2, s, p, pool, { tier: o.tier, skill: o.skill });
+    const metric = o.metric === 'cp' ? 'cp' : 'dmg';
+    let outs = metricOuts(syncOutcomes(A2, s, p, pool, { tier: o.tier, skill: o.skill, skillCp: o.skillCp }), metric);
     const base = A2.dmg(s, p), known = Array.isArray(o.lines);
-    let give = null;
-    const mine = !known ? [] : o.lines.map((ln) => {
+    const worth = (key, v) => (metric === 'cp' ? lineCp(key, v) / CP_UNIT : A2.gain1(s, p, key, v, base));
+    const mine = !known ? [] : o.lines.map((ln, i) => {
       const key = LINE_KEYS[String(ln.name || '').trim().toLowerCase()] || null, v = Number(ln.value) || 0;
       const top = key && outs.find((x) => x.k === key);
-      const now = key ? A2.gain1(s, p, key, v, base) : 0;
-      return { name: ln.name, value: ln.value, key, gain: Math.max(0, top ? Math.max(top.gain, now) : now) };
+      const now = key ? worth(key, v) : 0;
+      return { name: ln.name, value: ln.value, pct: !!ln.pct, key, i, gain: Math.max(0, top ? Math.max(top.gain, now) : now) };
     });
-    for (const ln of mine) if (!give || ln.gain < give.gain) give = ln;
+    // weakest first; o.rank picks the line to give up (0 = the weakest, 1 = the next, ...)
+    const order = mine.slice().sort((a, b) => a.gain - b.gain || a.i - b.i);
+    const give = order[Math.max(0, Math.round(Number(o.rank) || 0))] || null;
     if (give) {
       const kept = new Set(mine.filter((ln) => ln !== give && ln.key).map((ln) => ln.key));
       const gone = outs.filter((x) => x.k && kept.has(x.k)).reduce((a, x) => a + x.prob, 0);
       const stats = outs.filter((x) => !x.skill).reduce((a, x) => a + x.prob, 0);
       if (gone > 0 && stats - gone > 1e-9) outs = outs.filter((x) => !(x.k && kept.has(x.k))).map((x) => (x.skill ? x : Object.assign({}, x, { prob: x.prob * stats / (stats - gone) })));
     }
-    if (known && !give) return { known, give: null, held: 0, outs, rules: [], best: null, cheapest: null, pick: null, urgency: 'none' };
+    if (known && !give) return { known, give: null, held: 0, outs, rules: [], best: null, cheapest: null, pick: null, urgency: 'none', count: mine.length };
     const held = known ? give.gain : Math.max(0, Number(o.held) || 0);
     const rules = syncRules(outs, o.cost, held);
     const best = bestSync(rules, o.lam), cheapest = cheapestSync(rules);
     const urgency = best ? (best.rate <= o.lam / 2 ? 'high' : 'medium') : cheapest && cheapest.rate <= 4 * o.lam ? 'low' : 'none';
-    return { known, give, held, outs, rules, best, cheapest, pick: best || cheapest, urgency };
+    return { known, give, held, outs, rules, best, cheapest, pick: best || cheapest, urgency, count: mine.length };
   }
+
+  /* A line that arrives already rolled (the extra line on a crafted piece): keep it, or Sync until it clears a bar.
+     The first roll is free, so a bar costs (1 - p) / p Syncs. Returns one entry per bar, "take what comes" first. */
+  function freshLine(outs, cost) {
+    const levels = [...new Set(outs.map((x) => x.gain))].sort((a, b) => a - b);
+    return levels.map((th) => {
+      const acc = outs.filter((x) => x.gain >= th - 1e-15), pAcc = acc.reduce((a, x) => a + x.prob, 0);
+      const syncs = (1 - pAcc) / pAcc;
+      return { threshold: th, accept: acc, pAcc, syncs, kinah: syncs * cost, eGain: acc.reduce((a, x) => a + x.prob * x.gain, 0) / pAcc };
+    });
+  }
+  const bestFresh = (rules, lam) => rules.reduce((b, r) => (!b || r.eGain * 100 * lam - r.kinah > b.eGain * 100 * lam - b.kinah ? r : b), null);
+
+  /* ---------- gear: base stats, and the crafted ladder ---------- */
+  /* What a Unique piece holds at +0, by item level 62, 70, 78, 86, 94, 102. Read from MetaBot's item pages on
+     2026-12-15 (the crafted Dragon Lord line; the dropped necklace, ring and breastplate read at 86 hold the same).
+     A weapon's figure is the middle of a longsword's Attack range: other weapon types sit a little higher or lower,
+     but the step between item levels is what a swap is priced on. */
+  const BASE = {
+    weapon: { atk: [285.5, 323, 360, 398, 435.5, 472.5] }, guard: { atk: [127, 144, 160, 177, 194, 210] },
+    necklace: { atk: [95, 108, 120, 133, 145, 158], def: [228, 259, 288, 318, 349, 378] },
+    earrings: { atk: [79, 90, 100, 111, 121, 131], def: [190, 216, 240, 265, 291, 315] },
+    ring: { atk: [63, 72, 80, 88, 97, 105], def: [152, 172, 192, 212, 232, 252] },
+    chest: { def: [457, 517, 576, 637, 697, 756], hp: [248, 280, 312, 344, 376, 408] },
+    legs: { def: [381, 431, 480, 531, 581, 630], hp: [186, 210, 234, 258, 282, 306] },
+    helm: { def: [342, 388, 432, 477, 523, 567], hp: [155, 175, 195, 215, 235, 255] },
+    gloves: { def: [304, 345, 384, 424, 465, 504], hp: [124, 140, 156, 172, 188, 204] }
+  };
+  BASE.shoulders = BASE.helm; BASE.boots = BASE.gloves; BASE.cloak = BASE.gloves;
+  function baseOf(pool, ilvl) {
+    const b = BASE[pool], i = ILVLS.indexOf(Number(ilvl));
+    if (!b || i < 0) return null;
+    return { atk: b.atk ? b.atk[i] : 0, def: b.def ? b.def[i] : 0, hp: b.hp ? b.hp[i] : 0 };
+  }
+  // Soul Binding stat lines on a Unique piece: a crafted Dragon Lord piece rolls five, the dropped pieces read roll four
+  // (the Enraged Kromede weapon three). MetaBot's item pages, 2026-12-15.
+  const LINES_CRAFTED = 5, LINES_DROPPED = 4;
+
+  /* The crafted ladder, one rung per item level: 62 True, 70 Splendent True, 78 White, 86 Splendent White, 94 Wise,
+     102 Splendent Wise Dragon Lord (Asmodian names differ, recipes do not). MetaBot's read of the client's recipes.
+     Each rung: [Artisan's Ultimate Refining Stone, Balaur part, Wrathful Mind, Wrathful Will, Wrathful Ego, ore / log /
+     gem, Radiant Odyle]. The even rungs (62, 78, 94) also eat one Artisan's Splendent piece for the slot and have a
+     25% great success that hands over the Splendent rung above for nothing. */
+  const CRAFT = {
+    weapon: [[4, 22, 10, 0, 0, 9, 5], [0, 11, 4, 0, 0, 0, 0], [5, 29, 3, 15, 0, 12, 7], [0, 15, 0, 5, 0, 1, 2], [6, 41, 3, 3, 20, 15, 9], [2, 21, 0, 0, 7, 2, 3]],
+    helm: [[2, 9, 4, 0, 0, 3, 2], [0, 5, 2, 0, 0, 0, 0], [2, 12, 2, 6, 0, 5, 3], [0, 6, 0, 2, 0, 1, 1], [4, 17, 2, 2, 8, 7, 4], [1, 9, 0, 0, 3, 2, 2]],
+    chest: [[3, 15, 7, 0, 0, 6, 3], [0, 8, 3, 0, 0, 0, 0], [3, 19, 2, 10, 0, 8, 5], [0, 10, 0, 4, 0, 1, 1], [4, 27, 2, 2, 13, 10, 6], [1, 14, 0, 0, 5, 2, 2]],
+    legs: [[2, 11, 5, 0, 0, 4, 2], [0, 6, 2, 0, 0, 0, 0], [2, 14, 2, 8, 0, 6, 4], [0, 7, 0, 3, 0, 1, 1], [4, 20, 2, 2, 11, 8, 5], [1, 10, 0, 0, 4, 2, 2]],
+    gloves: [[2, 7, 3, 0, 0, 2, 2], [0, 4, 1, 0, 0, 0, 0], [2, 10, 2, 5, 0, 4, 2], [0, 5, 0, 2, 0, 1, 1], [2, 14, 2, 2, 7, 6, 3], [1, 7, 0, 0, 3, 2, 2]],
+    boots: [[2, 9, 5, 0, 0, 2, 2], [0, 5, 2, 0, 0, 0, 0], [3, 12, 2, 8, 0, 5, 3], [0, 6, 0, 3, 0, 1, 1], [3, 17, 2, 2, 11, 8, 4], [1, 9, 0, 0, 4, 2, 2]],
+    necklace: [[3, 14, 6, 0, 0, 6, 2], [0, 7, 2, 0, 0, 0, 0], [3, 19, 2, 9, 0, 8, 5], [0, 10, 0, 3, 0, 1, 1], [4, 26, 2, 2, 12, 8, 7], [1, 13, 0, 0, 4, 2, 2]],
+    earrings: [[2, 11, 5, 0, 0, 5, 2], [0, 6, 2, 0, 0, 0, 0], [3, 15, 2, 8, 0, 6, 4], [0, 8, 0, 3, 0, 1, 1], [3, 21, 2, 2, 11, 7, 5], [1, 11, 0, 0, 4, 2, 2]],
+    ring: [[2, 8, 4, 0, 0, 3, 2], [0, 4, 2, 0, 0, 0, 0], [2, 11, 2, 6, 0, 5, 3], [0, 6, 0, 2, 0, 1, 1], [2, 16, 2, 2, 8, 5, 3], [1, 8, 0, 0, 3, 2, 2]]
+  };
+  CRAFT.guard = CRAFT.weapon; CRAFT.shoulders = CRAFT.helm; CRAFT.cloak = CRAFT.gloves;
+  const RUNGS = ['True Dragon Lord', 'Splendent True Dragon Lord', 'White Dragon Lord', 'Splendent White Dragon Lord', 'Wise Dragon Lord', 'Splendent Wise Dragon Lord'];
+  // which Balaur part and which raw material a slot's recipes take; a weapon's depend on its type
+  const WEAPONS = { greatsword: ['Greatsword', 'horn', 'ore'], longsword: ['Longsword', 'horn', 'ore'], dagger: ['Dagger', 'horn', 'ore'], mace: ['Mace', 'horn', 'ore'],
+    bow: ['Bow', 'scale', 'log'], staff: ['Staff', 'scale', 'log'], orb: ['Orb', 'scale', 'sapphire'], spellbook: ['Spellbook', 'scale', 'ruby'] };
+  const CRAFT_OF = { guard: ['horn', 'ore'], necklace: ['scale', 'ruby'], earrings: ['scale', 'diamond'], ring: ['scale', 'sapphire'] };
+  /* Lowest listing on Nezekan (NA East, Elyos), aion2.exchange, 2026-12-15. `base_*` is the Artisan's Splendent piece
+     the even rungs eat. Hard Balaur Leather at 5,000 is three listings and looks like a stray low one. */
+  const MATS = {
+    stone: ["Artisan's Ultimate Refining Stone", 488553], mind: ['Wrathful Mind', 3588888], will: ['Wrathful Will', 1949900], ego: ['Wrathful Ego', 4266666], odyle: ['Radiant Odyle', 818000],
+    ore: ['Radiant Orichalcum Ore', 800000], log: ['Radiant Yggdrasil Log', 1499999], sapphire: ['Radiant Sapphire Gemstone', 939997], ruby: ['Radiant Ruby Gemstone', 990000], diamond: ['Radiant Diamond Gemstone', 944962],
+    horn0: ['Fine Thick Balaur Horn', 49555], horn1: ['Fine Hard Balaur Horn', 85000], horn2: ['Fine Durable Balaur Horn', 89999],
+    leather0: ['Tanned Thick Balaur Leather', 59988], leather1: ['Tanned Hard Balaur Leather', 5000], leather2: ['Tanned Durable Balaur Leather', 55000],
+    scale0: ['Enhanced Thick Balaur Scale', 34997], scale1: ['Enhanced Hard Balaur Scale', 79990], scale2: ['Enhanced Durable Balaur Scale', 70000],
+    base_greatsword: ["Artisan's Splendent Orichalcum Greatsword", 19999999], base_longsword: ["Artisan's Splendent Orichalcum Longsword", 18000000], base_dagger: ["Artisan's Splendent Orichalcum Dagger", 14000000],
+    base_mace: ["Artisan's Splendent Orichalcum Mace", 15990000], base_bow: ["Artisan's Splendent Yggdrasil Bow", 25000000], base_staff: ["Artisan's Splendent Yggdrasil Staff", 19499999],
+    base_orb: ["Artisan's Splendent Truth Orb", 13999999], base_spellbook: ["Artisan's Splendent Truth Spellbook", 21999998], base_guard: ["Artisan's Splendent Orichalcum Guard", 16800000],
+    base_chest: ["Artisan's Splendent Orichalcum Breastplate", 11111111], base_legs: ["Artisan's Splendent Orichalcum Greaves", 13888888], base_helm: ["Artisan's Splendent Orichalcum Helm", 9799974],
+    base_shoulders: ["Artisan's Splendent Orichalcum Pauldrons", 11499999], base_gloves: ["Artisan's Splendent Orichalcum Gloves", 13900000], base_boots: ["Artisan's Splendent Orichalcum Boots", 11500000],
+    base_cloak: ["Artisan's Splendent Orichalcum Cloak", 10000000], base_necklace: ["Artisan's Splendent Ruby Necklace", 13999975], base_earrings: ["Artisan's Splendent Diamond Earrings", 14400000],
+    base_ring: ["Artisan's Splendent Sapphire Ring", 8250000]
+  };
+  const rungOf = (ilvl) => ILVLS.indexOf(Number(ilvl));
+  /* One rung's bill for a slot: [{ key, name, qty, price, cost }]. `mats` overrides MATS prices by key. */
+  function rungBill(pool, wtype, rung, mats) {
+    const rec = CRAFT[pool]; if (!rec || !rec[rung]) return null;
+    const w = pool === 'weapon' ? (WEAPONS[wtype] || WEAPONS.longsword) : null;
+    const [part, raw] = w ? [w[1], w[2]] : CRAFT_OF[pool] || ['leather', 'ore'];
+    const keys = ['stone', part + (rung >> 1), 'mind', 'will', 'ego', raw, 'odyle'], out = [];
+    const px = (k) => (mats && mats[k] >= 0 && mats[k] !== null && mats[k] !== '' ? Number(mats[k]) : MATS[k][1]);
+    if (rung % 2 === 0) { const k = 'base_' + (w ? wtype in WEAPONS ? wtype : 'longsword' : pool); out.push({ key: k, name: MATS[k][0], qty: 1, price: px(k), cost: px(k) }); }
+    rec[rung].forEach((q, i) => { if (q > 0) out.push({ key: keys[i], name: MATS[keys[i]][0], qty: q, price: px(keys[i]), cost: q * px(keys[i]) }); });
+    return out;
+  }
+  /* The road from one rung to another (from = -1 for a slot with no crafted piece). Each step: its bill, its cost, and
+     the cost you expect to pay: a Splendent rung reached right after its base craft is skipped one time in four. */
+  function craftRoad(pool, wtype, from, to, mats) {
+    const steps = []; let total = 0;
+    for (let r = from + 1; r <= to; r++) {
+      const bill = rungBill(pool, wtype, r, mats); if (!bill) return null;
+      const cost = bill.reduce((a, x) => a + x.cost, 0), exp = r % 2 === 1 && r - 1 > from ? 0.75 * cost : cost;
+      total += exp;
+      steps.push({ rung: r, ilvl: ILVLS[r], name: RUNGS[r], bill, cost, expected: exp });
+    }
+    return { steps, cost: total };
+  }
+
+  /* A different piece in a slot: what each of its levels would add over the piece worn today, and the Enhance and
+     Amplify bill to get there. `start` is the level the new piece arrives at: 0 for a new piece, or the worn piece's
+     own level when an upgrade recipe is taken to carry it over. Rows: level, label, stat changes d, cp, gain, cost. */
+  function swap(A2, s, p, pc, toIlvl, prices, start) {
+    const slot = SLOT[pc.slot], b0 = baseOf(slot.pool, pc.ilvl), b1 = baseOf(slot.pool, toIlvl);
+    if (!b0 || !b1) return null;
+    const held = { atk: 0, def: 0, hp: 0, db: 0, extra: 0 };
+    for (const st of steps(piece(pc.slot, { ilvl: pc.ilvl, enh: 0, cap: pc.cap }))) {
+      if (st.level > pc.enh + pc.amp) break;
+      held.atk += st.d.atk; held.def += st.d.def; held.hp += st.d.hp; held.db += st.d.db; held.extra += st.amp && slot.fam === 'armour' ? CPW.armourAmp : 0;
+    }
+    const fresh = piece(pc.slot, { ilvl: toIlvl, enh: 0 }), from = Math.min(Math.max(0, Math.round(Number(start) || 0)), 15 + fresh.cap);
+    const base = A2.dmg(s, p), now = { atk: 0, def: 0, hp: 0, db: 0, extra: 0 }, rows = [];
+    let cost = 0;
+    const row = (level, label, st) => {
+      const d = { atk: b1.atk - b0.atk + now.atk - held.atk, def: b1.def - b0.def + now.def - held.def, hp: b1.hp - b0.hp + now.hp - held.hp, db: now.db - held.db };
+      rows.push({ level, label, d, cost, est: st ? st.est : false,
+        cp: d.atk * CPW.atk + d.db * CPW.db + d.def * CPW.def + d.hp * CPW.hp + now.extra - held.extra,
+        gain: A2.gain(s, p, [{ stat: 'atk', amount: d.atk }, { stat: 'db', amount: d.db }], base) });
+    };
+    if (from === 0) row(0, '+0', null);
+    for (const st of steps(fresh)) {
+      now.atk += st.d.atk; now.def += st.d.def; now.hp += st.d.hp; now.db += st.d.db; now.extra += st.amp && slot.fam === 'armour' ? CPW.armourAmp : 0;
+      if (st.level < from) continue;
+      if (st.level > from) cost += st.tries * attemptCost(st, prices);
+      row(st.level, st.label, st);
+    }
+    return { piece: fresh, slot, from, rows };
+  }
+
+  /* The cheapest way to add at least `need` Combat Power. groups: [{ options: [{ cost, cp, ... }] }]; at most one
+     option is taken from each group (a piece stops on one level; a line settles on one bar). Exact for the figures
+     it is given, to within `unit` Combat Power. Returns reach (the most the groups can add) and at(need). */
+  function cheapest(groups, maxNeed, unit) {
+    unit = unit || 10;
+    const reach = groups.reduce((a, g) => a + g.options.reduce((m, o) => Math.max(m, o.cp), 0), 0);
+    const G = Math.max(0, Math.ceil(Math.min(maxNeed, reach) / unit));
+    let best = new Float64Array(G + 1).fill(Infinity); best[0] = 0;
+    const choice = [];
+    for (const g of groups) {
+      const nb = Float64Array.from(best), ch = new Int16Array(G + 1).fill(-1);
+      g.options.forEach((o, i) => {
+        const u = Math.floor(o.cp / unit);
+        if (!(u > 0) || !(o.cost >= 0) || !isFinite(o.cost)) return;
+        for (let c = 1; c <= G; c++) { const v = best[c > u ? c - u : 0] + o.cost; if (v < nb[c]) { nb[c] = v; ch[c] = i; } }
+      });
+      best = nb; choice.push(ch);
+    }
+    function at(need) {
+      let c = Math.ceil(Math.max(0, need) / unit);
+      if (c > G || !isFinite(best[c])) return { ok: false, need, reach };
+      const picks = []; let cost = 0, cp = 0;
+      for (let gi = groups.length - 1; gi >= 0; gi--) {
+        const i = choice[gi][c]; if (i < 0) continue;
+        const o = groups[gi].options[i];
+        picks.push({ group: groups[gi], option: o }); cost += o.cost; cp += o.cp;
+        c = Math.max(0, c - Math.floor(o.cp / unit));
+      }
+      return { ok: true, need, reach, cost, cp, picks: picks.reverse() };
+    }
+    return { reach, at };
+  }
+
 
   // Raising a Unique piece's Soul Binding Rate to 100%: ten Binds
   const BIND_STEPS = [[30000, 10], [42000, 12], [59000, 16], [83000, 21], [117000, 27], [164000, 36], [230000, 46], [322000, 60], [451000, 78], [632000, 102]];
 
-  const api = { ILVLS, ENH_ODDS, AMP_ODDS, ENH_COST, AMP_COST, GAINS, SLOTS, SLOT, CPW, POOLS, POOL_NAMES, TIER, tierOf, LINE_KEYS, BIND_STEPS,
+  const api = { ILVLS, ENH_ODDS, AMP_ODDS, ENH_COST, AMP_COST, GAINS, SLOTS, SLOT, CPW, CPL, CPL_GUESS, tune, CP_UNIT, lineCp, metricOuts, freshLine, bestFresh,
+    BASE, baseOf, LINES_CRAFTED, LINES_DROPPED, CRAFT, RUNGS, WEAPONS, MATS, rungOf, rungBill, craftRoad, swap, cheapest, POOLS, POOL_NAMES, TIER, tierOf, LINE_KEYS, BIND_STEPS,
     tries, enhOdds, ampCap, table, nearestIlvl, piece, steps, attemptCost, track, stretches, plan, syncOutcomes, syncRules, bestSync, cheapestSync, syncAdvice };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.A2K = api;

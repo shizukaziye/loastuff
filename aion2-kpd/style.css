@@ -86,3 +86,71 @@ tr.in .bar i { background: var(--accent-fill); }
 @media (max-width: 560px) {
   .cards { grid-template-columns: 1fr; }
 }
+
+/* ---------- the Combat Power / Damage switch ---------- */
+.seg { display: inline-flex; border: 1px solid var(--mast-line); border-radius: 99px; padding: 3px; margin: 0 0 22px; background: rgba(255, 255, 255, .03); }
+.seg button { background: transparent; border: 0; border-radius: 99px; padding: 6px 18px; min-height: 34px; cursor: pointer; color: var(--mast-ink-2); font-size: .88rem; }
+.seg button[aria-pressed="true"] { background: var(--mast-accent); color: #14110a; font-weight: 600; }
+
+/* ---------- the target ---------- */
+.tg-head { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 14px; margin: 0 0 14px; }
+.tg-head .ctrl input { width: 132px; font-size: 1.05rem; }
+.tg-arrow { font-size: 1.3rem; color: var(--muted); padding-bottom: 4px; }
+.tg-sum { margin-left: auto; text-align: right; }
+.tg-sum .v { margin: 0; font-family: var(--font-display); font-size: 1.9rem; line-height: 1.1; }
+.tg-sum .v b { color: var(--accent); font-weight: 400; }
+.tg-sum .s { margin: 2px 0 0; font-size: .8rem; color: var(--ink-2); }
+.bps { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }
+.bp { display: grid; gap: 1px; text-align: left; background: var(--surface-2); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; min-width: 92px; cursor: pointer; }
+.bp b { font-family: var(--font-display); font-weight: 400; font-size: 1.1rem; }
+.bp span { font-size: .76rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.bp:hover { border-color: var(--ink-2); }
+.bp.on { border-color: var(--accent-fill); background: var(--accent-wash); }
+.bp.off { opacity: .55; }
+.steps { display: grid; gap: 4px; }
+.step { display: grid; grid-template-columns: 96px minmax(0, 1fr) 70px 150px; gap: 10px; align-items: center; padding: 7px 10px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 6px; cursor: pointer; font-size: .86rem; }
+.step:hover, .step.open { border-color: var(--line-strong); }
+.tag { display: inline-block; width: 46px; font-size: .64rem; letter-spacing: .1em; text-transform: uppercase; text-align: center; border-radius: 3px; padding: 1px 0; color: #0d1017; font-weight: 700; flex: none; }
+.ln { display: flex; gap: 8px; align-items: baseline; min-width: 0; }
+.ln.dim { padding-left: 54px; font-size: .78rem; }
+.step .what { display: grid; gap: 4px; }
+.sm-h { margin: 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; font-size: .84rem; }
+.sm-h .cpv { color: var(--accent); font-variant-numeric: tabular-nums; }
+.k-hone .tag { background: var(--series-1); } .k-sync .tag { background: var(--series-3); } .k-craft .tag { background: var(--accent-fill); }
+.step .pc { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.step .what { min-width: 0; color: var(--ink-2); }
+.step .what b { color: var(--ink); font-weight: 600; }
+.step .cpv { text-align: right; font-variant-numeric: tabular-nums; color: var(--accent); }
+.step .cost { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; font-variant-numeric: tabular-nums; }
+.step .cost i { justify-self: end; height: 8px; border-radius: 2px; background: var(--line-strong); min-width: 2px; }
+.k-hone .cost i { background: var(--series-1); } .k-sync .cost i { background: var(--series-3); } .k-craft .cost i { background: var(--accent-fill); }
+.step-more { margin: -2px 0 6px 20px; padding: 8px 12px; border-left: 2px solid var(--line-strong); display: grid; gap: 8px; justify-items: start; }
+.step-more table { font-size: .8rem; width: auto; min-width: min(100%, 460px); }
+.step-more td { padding: 3px 10px 3px 0; border: 0; }
+.chips { display: inline-flex; flex-wrap: wrap; gap: 4px; vertical-align: middle; }
+.chip { border: 1px solid var(--line-strong); border-radius: 99px; padding: 0 8px; font-size: .76rem; white-space: nowrap; color: var(--ink); }
+.chip.more { color: var(--muted); }
+#syncPieces tbody tr { cursor: pointer; }
+#syncPieces tr.in td:first-child { box-shadow: inset 3px 0 0 var(--accent-fill); }
+#syncPieces td { vertical-align: top; }
+details#syncOdds .ctrl-row { margin-top: 12px; }
+
+/* ---------- crafting ---------- */
+.chk { display: inline-flex; align-items: center; gap: 6px; font-size: .78rem; color: var(--ink-2); cursor: pointer; }
+.card.craft .to b { font-size: 1.5rem; }
+.card.craft .rung { font-family: var(--font-body); font-size: .8rem; color: var(--ink-2); }
+.card .verdict { margin: 0; font-size: .78rem; color: var(--muted); }
+.card .verdict.yes { color: var(--accent); font-weight: 600; }
+.card details.more { margin-top: 0; }
+.card details.more table { font-size: .74rem; }
+.card details.more th, .card details.more td { padding: 3px 4px; }
+.bill { margin: 8px 0 0; padding-left: 16px; font-size: .74rem; color: var(--ink-2); display: grid; gap: 4px; }
+.mats { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 6px 14px; margin-top: 10px; }
+.mat { display: grid; grid-template-columns: minmax(0, 1fr) 116px; gap: 8px; align-items: center; font-size: .78rem; color: var(--ink-2); }
+.mat input { width: 100%; }
+@media (max-width: 720px) {
+  .step { grid-template-columns: minmax(0, 1fr) 70px 110px; }
+  .step .what { grid-column: 1 / -1; order: 5; }
+  .tg-sum { margin-left: 0; text-align: left; width: 100%; }
+  .step-more { margin-left: 8px; }
+}
