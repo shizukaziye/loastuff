@@ -62,7 +62,9 @@ NC's lookup sends no CORS headers, so the page cannot ask it directly. A Pages F
 
 Pages builds `functions/` and deploys it with the site, so a push to `main` is the deploy; there is no `wrangler deploy` step. A plain file server has no Functions: to try the lookup locally, serve the site with `npx wrangler pages dev . --port 8788` from the repo root.
 
-The lookup reads gear only. Damage per stat still comes from the chosen Damage Math sheet.
+The lookup reads gear only. Damage per stat comes from a sheet picked for you: the one you saved in Damage Math if there is one, else the built-in sheet for the character's class.
+
+**Saved characters.** A lookup saves the character in this browser (`localStorage`, up to 20), and every later change is written to that save. The list at the top of the rail switches between them; Save keeps a hand-set character under the typed name, Delete removes the one shown. Nothing leaves the browser.
 
 ## Prices (`prices.json`)
 
@@ -79,6 +81,7 @@ One small request per server to aion2.exchange, a quarter of a second apart. A r
 - Whether an upgrade recipe keeps the piece's Enhance, Amplify and Sync lines. The page has a box for Enhance and Amplify (default: a new piece at +0) and always counts held lines as carried over like for like.
 - Crafts never fail (the client has success tables by proficiency that are not read).
 - A weapon's base Attack is a longsword's. Dropped and crafted pieces at one item level hold the same base stats where both were read (86).
+- Precision on a Sync line is set at 25 Combat Power a point on a 276,000 character (a guess, about a quarter of Might). It was first set equal to Might, which put a Precision 33 line above Damage Boost 6.8%.
 - Combat Power for lines with no stat in the model (Accuracy, HP, Defense, Regen) is 0.
 
 ## Not charted

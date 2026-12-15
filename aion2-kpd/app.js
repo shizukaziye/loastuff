@@ -7,7 +7,7 @@
   /* The gear lookup: a Pages Function on this site (functions/api/aion2-lookup.js at the repo root). */
   const LOOKUP = '/api/aion2-lookup';
   const $ = (id) => document.getElementById(id);
-  const num = (x) => Number(x) || 0;
+  const num = (x) => Number(String(x == null ? '' : x).replace(/[,\s]/g, '')) || 0;
 
   /* ---------- tiny DOM helpers (text only, never innerHTML) ---------- */
   function h(tag, attrs, ...kids) {
@@ -77,7 +77,7 @@
   function defaults() {
     const gear = {};
     for (const s of K.SLOTS) gear[s.key] = { ilvl: 86, enh: 10, amp: 0, cap: 5, name: '', off: '', lines: null, crafted: null };
-    return { v: 1, mv: 2, sheet: DEFAULT, metric: 'cp', cp: 0, target: 0, wtype: 'bow', keep: false, skillCp: 0, mats: {}, open: '', lam: { dmg: METRIC.dmg.start, cp: METRIC.cp.start }, server: '1102', name: '',
+    return { v: 1, mv: 2, sheet: DEFAULT, metric: 'cp', cp: 0, target: 0, wtype: 'bow', keep: false, skillCp: 0, mats: {}, open: '', saves: [], cur: '', cls: '', lam: { dmg: METRIC.dmg.start, cp: METRIC.cp.start }, server: '1102', name: '',
       prices: { amp: null, enh: 30, sync: 1000000 }, critBuff: critBuffOf(DEFAULT), skill: 0, held: 0, tier: 94, tab: 'weapon', pool: 'weapon', gear, who: '' };
   }
   /* a piece's Soul Binding lines as the lookup read them: [{ name, value, pct }], or null when set by hand */
@@ -95,6 +95,9 @@
     if (d.target > 0) b.target = Math.round(d.target);
     if (K.WEAPONS[d.wtype]) b.wtype = d.wtype;
     b.keep = !!d.keep;
+    if (typeof d.cls === 'string') b.cls = d.cls.slice(0, 24);
+    if (Array.isArray(d.saves)) b.saves = d.saves.slice(0, 20).filter((x) => x && typeof x.id === 'string' && typeof x.name === 'string' && x.gear && typeof x.gear === 'object');
+    if (typeof d.cur === 'string' && b.saves.some((x) => x.id === d.cur)) b.cur = d.cur;
     if (d.skillCp >= 0) b.skillCp = Number(d.skillCp);
     if (d.mats && typeof d.mats === 'object') for (const k in K.MATS) if (d.mats[k] >= 0 && d.mats[k] !== null) b.mats[k] = Number(d.mats[k]);
     if (d.lam) for (const m of ['dmg', 'cp']) if (d.lam[m] > 0) b.lam[m] = Number(d.lam[m]);
@@ -120,7 +123,30 @@
   let st;
   try { st = merge(JSON.parse(localStorage.getItem(KEY) || 'null')); } catch (e) { st = defaults(); }
   let saveT = 0;
-  function save() { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* storage can be unavailable */ } }, 400); }
+  /* ---------- saved characters (this browser only) ---------- */
+  const saveId = () => st.server + ':' + st.name.trim().toLowerCase();
+  const sheetFor = (cls) => (mathSheet() ? 'mine' : Object.keys(Z.PRESETS).find((k) => k !== 'kr' && k !== 'global' && cls && Z.PRESETS[k].label.indexOf(cls) >= 0) || DEFAULT);
+  function keep() { // write the character on screen into its saved copy
+    if (!st.cur) return;
+    const i = st.saves.findIndex((x) => x.id === st.cur); if (i < 0) { st.cur = ''; return; }
+    st.saves[i] = { id: st.cur, name: st.name.trim(), server: st.server, who: st.who, cp: st.cp, wtype: st.wtype, cls: st.cls, gear: JSON.parse(JSON.stringify(st.gear)) };
+  }
+  function saveChar() {
+    if (!st.name.trim()) return false;
+    const id = saveId();
+    if (!st.saves.some((x) => x.id === id)) { if (st.saves.length >= 20) st.saves.shift(); st.saves.push({ id }); }
+    st.cur = id; keep(); return true;
+  }
+  function loadChar(id) {
+    const x = st.saves.find((y) => y.id === id); if (!x) return;
+    const b = merge({ v: 1, gear: x.gear });
+    st.gear = b.gear; st.name = x.name; if (/^\d{4}$/.test(x.server)) st.server = x.server; st.who = x.who || ''; st.cp = x.cp > 0 ? x.cp : 0; st.target = 0; st.open = ''; st.tab = '';
+    if (K.WEAPONS[x.wtype]) st.wtype = x.wtype; st.cls = x.cls || ''; st.cur = id;
+    st.sheet = sheetFor(st.cls); st.critBuff = critBuffOf(st.sheet);
+  }
+  const flush = () => { clearTimeout(saveT); try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* storage can be unavailable */ } };
+  function save() { keep(); clearTimeout(saveT); saveT = setTimeout(flush, 400); }
+  window.addEventListener('pagehide', () => { keep(); flush(); });
 
   /* ---------- the sums ---------- */
   function ctx() {
@@ -207,15 +233,17 @@
     return Math.round(x / m) * m;
   }
   function fillRail() {
-    const sel = clear($('sheet'));
-    for (const k of Object.keys(Z.PRESETS)) if (k !== 'kr' && k !== 'global') sel.append(h('option', { value: k }, Z.PRESETS[k].label));
-    if (mathSheet()) sel.append(h('option', { value: 'mine' }, 'My Damage Math sheet'));
-    sel.value = st.sheet;
-    $('sheetNote').textContent = st.sheet === 'mine' ? 'The sheet you saved in Damage Math, as it stands now.' : 'A built-in sheet from Damage Math. Edit it there, then pick "My Damage Math sheet" here.';
+    const sel = clear($('saved'));
+    if (!st.saves.length) sel.append(h('option', { value: '' }, 'No saved characters yet'));
+    else { if (!st.cur) sel.append(h('option', { value: '' }, 'Not saved')); for (const x of st.saves) { const s = serverInfo(x.server); sel.append(h('option', { value: x.id }, x.name + (s ? ' (' + s.name + ')' : '') + (x.cp ? ', ' + fmtN(x.cp) : ''))); } }
+    sel.value = st.cur; sel.disabled = !st.saves.length;
+    $('delBtn').disabled = !st.cur;
+    $('sheetNote').textContent = (st.cur ? 'Saved in this browser, and kept up to date as you change it. ' : 'Look a character up, or set the gear by hand and press Save. Saves stay in this browser. ')
+      + (st.sheet === 'mine' ? 'Damage per stat comes from the sheet you saved in Damage Math.' : `Damage per stat comes from a built-in ${st.cls || 'Ranger'} sheet until you save your own in Damage Math.`);
     fillServers();
     $('f-name').value = st.name;
     $('f-skillCp').value = st.skillCp;
-    $('f-enh').value = st.prices.enh; $('f-sync').value = st.prices.sync;
+    $('f-enh').value = st.prices.enh; if (document.activeElement !== $('f-sync')) $('f-sync').value = fmtN(st.prices.sync);
     $('f-critBuff').value = st.critBuff; $('f-skill').value = st.skill; $('f-held').value = st.held; $('f-tier').value = st.tier;
     syncRail();
   }
@@ -234,10 +262,11 @@
     for (const b of $('metricSeg').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.m === st.metric ? 'true' : 'false');
     document.body.dataset.metric = st.metric;
     $('lamLabel').textContent = 'Kinah you would pay for ' + M.unit;
-    if (document.activeElement !== $('f-lam')) $('f-lam').value = Math.round(st.lam[st.metric]);
+    if (document.activeElement !== $('f-lam')) $('f-lam').value = fmtN(st.lam[st.metric]);
     $('f-lamRange').value = lamToPos(st.lam[st.metric], M);
     const s = serverInfo(st.server), auto = st.prices.amp == null;
-    if (document.activeElement !== $('f-amp')) $('f-amp').value = auto ? marketAmp() : st.prices.amp;
+    if (document.activeElement !== $('f-amp')) $('f-amp').value = fmtN(auto ? marketAmp() : st.prices.amp);
+    if (document.activeElement !== $('f-sync')) $('f-sync').value = fmtN(st.prices.sync);
     const when = market.read ? new Date(market.read).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : null;
     $('ampHint').textContent = s
       ? `Kinah. Lowest listing on ${s.name} (${s.faction}, ${s.region}), read ${when}: ${fmtN(s.amp)}.` + (auto ? '' : ' Clear the field to follow it.')
@@ -526,8 +555,8 @@
   }
   function renderTarget(c) {
     const now = st.cp, first = Math.floor(now / 10000) * 10000 + 10000, target = st.target > now ? st.target : first;
-    if (document.activeElement !== $('f-cp')) $('f-cp').value = now || '';
-    if (document.activeElement !== $('f-target')) $('f-target').value = target;
+    if (document.activeElement !== $('f-cp')) $('f-cp').value = now ? fmtN(now) : '';
+    if (document.activeElement !== $('f-target')) $('f-target').value = fmtN(target);
     const sol = c.sol, res = sol.at(target - now);
     // every 10,000 from here
     const cb = clear($('tgChips'));
@@ -626,7 +655,7 @@
     const mb = clear($('matGrid'));
     for (const k in K.MATS) {
       if (k.slice(0, 5) === 'base_' && K.WEAPONS[k.slice(5)] && k.slice(5) !== st.wtype) continue;
-      mb.append(h('label', { class: 'mat' }, h('span', { text: K.MATS[k][0] }), h('input', { type: 'number', min: 0, step: 1000, inputmode: 'numeric', placeholder: fmtN(K.MATS[k][1]), value: st.mats[k] != null ? st.mats[k] : null,
+      mb.append(h('label', { class: 'mat' }, h('span', { text: K.MATS[k][0] }), h('input', { type: 'text', inputmode: 'numeric', placeholder: fmtN(K.MATS[k][1]), value: st.mats[k] != null ? fmtN(st.mats[k]) : null,
         onchange: (e) => { if (e.target.value === '') delete st.mats[k]; else st.mats[k] = Math.max(0, num(e.target.value)); save(); render(); } })));
     }
     $('craftNote').textContent = 'Each card shows the rung with the lowest cost for what it adds, with the new piece brought back to the level the worn one holds today: materials for every rung from where the slot stands, Enhance and Amplify on the new piece, and a Sync plan for the line a crafted piece has over a dropped one. Levels past that are priced under Honing, and the target at the top weighs both together. '
@@ -656,14 +685,14 @@
         st.gear[sl.key] = { ilvl: pc.ilvl, enh: pc.enh, amp: pc.amp, cap: pc.cap, name: g.name, off: '', crafted: null,
           lines: cleanLines((g.lines || []).map((l) => ({ name: l.name, value: parseFloat(l.value), pct: /%/.test(String(l.value)) }))) };
       }
-      st.name = name;
+      st.name = name; st.cls = d.character.className || ''; st.sheet = sheetFor(st.cls); st.critBuff = critBuffOf(st.sheet);
       if (d.character.cp > 0) { st.cp = Math.round(d.character.cp); st.target = 0; }
       const wt = { Cleric: 'mace', Ranger: 'bow', Gladiator: 'greatsword', Templar: 'longsword', Assassin: 'dagger', Sorcerer: 'spellbook', Spiritmaster: 'orb', Chanter: 'staff' }[d.character.className];
       if (wt) st.wtype = wt;
       st.tab = '';
       st.who = `${d.character.name}, ${d.character.className}, ${fmtN(d.character.cp)} Combat Power on ${d.character.serverName}.`;
-      note.textContent = 'Read ' + st.who + (skipped.length ? ` Not charted: ${skipped.join(', ')}.` : '') + ' Damage per stat still comes from the sheet above.';
-      save(); render();
+      note.textContent = 'Read ' + st.who + (skipped.length ? ` Not charted: ${skipped.join(', ')}.` : '') + ' Saved in this browser.';
+      saveChar(); save(); fillRail(); render();
     } catch (e) {
       note.textContent = (e && e.message ? e.message : 'The lookup failed.') + ' You can set each piece by hand below.';
     }
@@ -681,7 +710,10 @@
     $(id).addEventListener('input', (e) => { set(e.target.value === '' ? null : Math.max(0, num(e.target.value))); save(); render(); });
   }
   function wire() {
-    $('sheet').addEventListener('change', (e) => { st.sheet = e.target.value; st.critBuff = critBuffOf(st.sheet); save(); fillRail(); render(); });
+    $('saved').addEventListener('change', (e) => { if (!e.target.value) return; keep(); loadChar(e.target.value); save(); fillRail(); render(); $('lookupNote').textContent = st.who ? 'Last read: ' + st.who : 'Set by hand.'; });
+    $('saveBtn').addEventListener('click', () => { if (saveChar()) { save(); fillRail(); } else { $('sheetNote').textContent = 'Type a character name under "Read your gear" first, then press Save.'; $('f-name').focus(); } });
+    $('delBtn').addEventListener('click', () => { st.saves = st.saves.filter((x) => x.id !== st.cur); st.cur = ''; save(); fillRail(); });
+    for (const id of ['f-lam', 'f-amp', 'f-sync', 'f-cp', 'f-target']) $(id).addEventListener('blur', () => { syncRail(); render(); });
     $('f-server').addEventListener('change', (e) => { st.server = e.target.value; save(); render(); });
     $('f-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') lookup(); });
     $('f-name').addEventListener('input', (e) => { st.name = e.target.value.slice(0, 24); save(); });
@@ -705,9 +737,9 @@
   }
 
   fillRail(); wire(); render();
-  if (st.who) $('lookupNote').textContent = 'Last read: ' + st.who + ' Damage per stat still comes from the sheet above.';
+  if (st.who) $('lookupNote').textContent = 'Last read: ' + st.who;
   fetch('prices.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).then((d) => {
     if (!d || !d.servers) return;
-    market = d; fillServers(); render();
+    market = d; fillServers(); fillRail(); render();
   }).catch(() => { /* the page works on the built-in price */ });
 })();
