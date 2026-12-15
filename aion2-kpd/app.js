@@ -1,7 +1,7 @@
 /* Aion 2 KPD Chart: everything on screen. The maths lives in kpd.js (A2K) and Damage Math's model.js (A2). */
 (function () {
   'use strict';
-  const A = window.A2, Z = window.A2P, K = window.A2K;
+  const A = window.A2, Z = window.A2P, K = window.A2K, COLL = window.A2C || { WINGS: [], TITLES: [] };
   const KEY = 'aion2-kpd-v1', MATH_KEY = 'aion2-damage-math-v3', DEFAULT = 'paroxysmal';
   const SVGNS = 'http://www.w3.org/2000/svg';
   /* The gear lookup: a Pages Function on this site (functions/api/aion2-lookup.js at the repo root). */
@@ -78,7 +78,7 @@
     const gear = {};
     for (const s of K.SLOTS) gear[s.key] = { ilvl: 86, enh: 10, amp: 0, cap: 5, name: '', off: '', lines: null, crafted: null };
     return { v: 1, mv: 2, sheet: DEFAULT, metric: 'cp', cp: 0, target: 0, wtype: 'bow', keep: false, skillCp: 0, mats: {}, open: '', saves: [], cur: '', cls: '', lam: { dmg: METRIC.dmg.start, cp: METRIC.cp.start }, server: '1102', name: '',
-      prices: { amp: null, enh: 30, sync: 1000000 }, critBuff: critBuffOf(DEFAULT), skill: 0, held: 0, tier: 94, tab: 'weapon', pool: 'weapon', gear, extra: [], stonePrice: {}, who: '',
+      prices: { amp: null, enh: 30, sync: 1000000 }, critBuff: critBuffOf(DEFAULT), skill: 0, held: 0, tier: 94, tab: 'weapon', pool: 'weapon', gear, extra: [], coll: cleanColl(null), stonePrice: {}, who: '',
       skills: null, boards: null, grow: { stigma: false, board: false, ariel: false }, pts: K.STIGMA_POINTS, crystals: K.CRYSTALS.stat, arielCrystals: K.CRYSTALS.ariel };
 
   }
@@ -89,6 +89,21 @@
   }
   const cleanStones = (a) => (Array.isArray(a) ? a.slice(0, 6).filter((x) => x && typeof x.id === 'string').map((x) => ({ id: x.id.slice(0, 40), name: String(x.name || '').slice(0, 40), value: parseFloat(x.value) || 0 })) : null);
   const stoneKey = (type, kind) => type + ':' + kind;
+  /* Arcana, titles and wings: what the lookup read (arcana, titles, wing) and what the player ticked
+     (wings: names owned; lack: ids of titles not earned). Kept with each saved character. */
+  function cleanColl(d) {
+    d = d && typeof d === 'object' ? d : {};
+    const str = (x, n) => String(x == null ? '' : x).slice(0, n), list = (a, n, f) => (Array.isArray(a) ? a.slice(0, n).map(f) : []);
+    const out = { arcana: [], titles: null, wing: str(d.wing, 60), wings: {}, lack: {} };
+    out.arcana = list(d.arcana, 5, (x) => ({ pos: Number(x.pos) || 0, name: str(x.name, 60), grade: str(x.grade, 20), level: Math.max(0, Math.round(Number(x.level) || 0)), cap: Math.max(0, Math.round(Number(x.cap) || 0)),
+      stat: x.stat ? { id: str(x.stat.id, 30), name: str(x.stat.name, 40), value: parseFloat(x.stat.value) || 0, extra: parseFloat(x.stat.extra) || 0 } : null, lineCap: Math.round(Number(x.lineCap) || 0),
+      skills: list(x.skills, 6, (k) => ({ name: str(k.name, 60), level: Math.round(Number(k.level) || 0) })), set: x.set ? { name: str(x.set.name, 40), count: Math.round(Number(x.set.count) || 0) } : null }));
+    if (d.titles && Array.isArray(d.titles.worn)) out.titles = { owned: Math.round(Number(d.titles.owned) || 0), total: Math.round(Number(d.titles.total) || 0),
+      worn: list(d.titles.worn, 3, (t) => ({ id: Number(t.id) || 0, name: str(t.name, 80), kind: str(t.kind, 20), owned: Math.round(Number(t.owned) || 0), total: Math.round(Number(t.total) || 0), equip: list(t.equip, 6, (e) => str(e, 60)), own: list(t.own, 4, (e) => str(e, 60)) })) };
+    if (d.wings && typeof d.wings === 'object') for (const w of COLL.WINGS) if (d.wings[w[0]]) out.wings[w[0]] = 1;
+    if (d.lack && typeof d.lack === 'object') for (const t of COLL.TITLES) if (d.lack[t[0]]) out.lack[t[0]] = 1;
+    return out;
+  }
   /* the Belt, Amulet and Runes as the lookup read them */
   function cleanExtra(a) {
     if (!Array.isArray(a)) return [];
@@ -123,7 +138,7 @@
     if (K.TIER[d.tier]) b.tier = Number(d.tier);
     if (K.SLOT[d.tab]) b.tab = d.tab;
     if (K.POOLS[d.pool]) b.pool = d.pool;
-    b.extra = cleanExtra(d.extra);
+    b.extra = cleanExtra(d.extra); b.coll = cleanColl(d.coll);
     if (d.stonePrice && typeof d.stonePrice === 'object') for (const t in K.STONE_PRICE) for (const k in K.STONE_PRICE[t]) { const v = d.stonePrice[stoneKey(t, k)]; if (v >= 0 && v !== null) b.stonePrice[stoneKey(t, k)] = Number(v); }
     // the lookup's own lists, kept as read
     if (Array.isArray(d.skills) && Array.isArray(d.boards)) { b.skills = d.skills; b.boards = d.boards; }
@@ -132,7 +147,7 @@
     if (d.gear) for (const s of K.SLOTS) {
       const g = d.gear[s.key]; if (!g) continue;
       const pc = K.piece(s.key, g);
-      b.gear[s.key] = { ilvl: pc.ilvl, enh: pc.enh, amp: pc.amp, cap: pc.cap, name: typeof g.name === 'string' ? g.name.slice(0, 60) : '', off: typeof g.off === 'string' ? g.off.slice(0, 120) : '', lines: cleanLines(g.lines), crafted: typeof g.crafted === 'boolean' ? g.crafted : null, stones: cleanStones(g.stones), stoneSlots: Math.max(0, Math.min(6, Math.round(Number(g.stoneSlots) || 0))),
+      b.gear[s.key] = { ilvl: pc.ilvl, enh: pc.enh, amp: pc.amp, cap: pc.cap, name: typeof g.name === 'string' ? g.name.slice(0, 60) : '', off: typeof g.off === 'string' ? g.off.slice(0, 120) : '', lines: cleanLines(g.lines), crafted: typeof g.crafted === 'boolean' ? g.crafted : null, rate: g.rate >= 0 && g.rate !== null ? Number(g.rate) : null, fused: typeof g.fused === 'boolean' ? g.fused : null, stones: cleanStones(g.stones), stoneSlots: Math.max(0, Math.min(6, Math.round(Number(g.stoneSlots) || 0))),
         real: g.real && g.real.ilvl > 0 ? { ilvl: Math.round(Number(g.real.ilvl)), enh: Math.max(0, Math.min(15, Math.round(Number(g.real.enh) || 0))), amp: Math.max(0, Math.min(5, Math.round(Number(g.real.amp) || 0))) } : null };
     }
     return b;
@@ -146,7 +161,7 @@
   function keep() { // write the character on screen into its saved copy
     if (!st.cur) return;
     const i = st.saves.findIndex((x) => x.id === st.cur); if (i < 0) { st.cur = ''; return; }
-    st.saves[i] = { id: st.cur, name: st.name.trim(), server: st.server, who: st.who, cp: st.cp, wtype: st.wtype, cls: st.cls, gear: JSON.parse(JSON.stringify(st.gear)), skills: st.skills, boards: st.boards, extra: JSON.parse(JSON.stringify(st.extra)) };
+    st.saves[i] = { id: st.cur, name: st.name.trim(), server: st.server, who: st.who, cp: st.cp, wtype: st.wtype, cls: st.cls, gear: JSON.parse(JSON.stringify(st.gear)), skills: st.skills, boards: st.boards, extra: JSON.parse(JSON.stringify(st.extra)), coll: JSON.parse(JSON.stringify(st.coll)) };
   }
   function saveChar() {
     if (!st.name.trim()) return false;
@@ -156,8 +171,8 @@
   }
   function loadChar(id) {
     const x = st.saves.find((y) => y.id === id); if (!x) return;
-    const b = merge({ v: 1, gear: x.gear, extra: x.extra });
-    st.gear = b.gear; st.extra = b.extra; st.name = x.name; if (/^\d{4}$/.test(x.server)) st.server = x.server; st.who = x.who || ''; st.cp = x.cp > 0 ? x.cp : 0; st.target = 0; st.open = ''; st.tab = '';
+    const b = merge({ v: 1, gear: x.gear, extra: x.extra, coll: x.coll });
+    st.gear = b.gear; st.extra = b.extra; st.coll = b.coll; st.name = x.name; if (/^\d{4}$/.test(x.server)) st.server = x.server; st.who = x.who || ''; st.cp = x.cp > 0 ? x.cp : 0; st.target = 0; st.open = ''; st.tab = '';
     if (K.WEAPONS[x.wtype]) st.wtype = x.wtype; st.cls = x.cls || ''; st.cur = id;
     st.sheet = sheetFor(st.cls); st.critBuff = critBuffOf(st.sheet);
     const full = Array.isArray(x.skills) && Array.isArray(x.boards); st.skills = full ? x.skills : null; st.boards = full ? x.boards : null;
@@ -795,6 +810,81 @@
       + (est ? 'Pieces below item level 62, pieces that are not Unique, and bracelets are estimates: their stats are worked out from the levels that were read.' : '');
   }
 
+  /* ---------- Soul Fuse, Arcana, Wings, Titles: Combat Power only, nothing here has a Kinah price ---------- */
+  const effCp = (list) => (list || []).reduce((a, e) => a + K.effectCp(e).cp, 0);
+  function renderFuse(c) {
+    const head = clear($('fuseTbl').tHead), body = clear($('fuseTbl').tBodies[0]);
+    head.append(h('tr', null, h('th', { text: 'Piece' }), h('th', { class: 'r', text: 'Soul Binding' }), h('th', { text: 'Fuse line' }), h('th', { class: 'r', text: 'A line on average' }), h('th', { class: 'r', text: 'Best line' })));
+    let all = 0, n = 0;
+    for (const tr of c.tracks) {
+      const g = st.gear[tr.piece.slot]; if (g.fused == null || tr.piece.ilvl < 54) continue;
+      const row = h('tr', { class: g.fused ? '' : 'in' }, h('td', { class: 'nw' }, h('b', { text: tr.slot.name })), h('td', { class: 'r', text: g.rate != null ? trim(g.rate, 1) + '%' : '—' }));
+      if (g.fused) row.append(h('td', { class: 'dim', text: 'has it' }), h('td'), h('td'));
+      else {
+        const outs = K.metricOuts(K.syncOutcomes(A, c.s, c.p, tr.slot.pool, { tier: tr.piece.ilvl, skill: st.skill / 100, skillCp: st.skillCp }), 'cp');
+        const avg = outs.reduce((a, x) => a + x.prob * x.gain, 0) * K.CP_UNIT, top = outs.reduce((m, x) => (x.gain > m.gain ? x : m), outs[0]);
+        all += avg; n++;
+        row.append(h('td', null, h('b', { class: 'do-roll', text: g.rate >= 100 ? 'ready' : 'missing' }), g.rate < 100 ? h('span', { class: 'sub', text: 'needs 100%' }) : null),
+          h('td', { class: 'r' }, h('b', { text: '+' + fmtN(avg) })), h('td', { class: 'r' }, '+' + fmtN(top.gain * K.CP_UNIT), h('span', { class: 'sub', text: top.label })));
+      }
+      body.append(row);
+    }
+    if (!body.firstChild) body.append(h('tr', null, h('td', { colspan: 5, class: 'dim', text: 'Look up a character to see which pieces have their Fuse line.' })));
+    $('fuseNote').textContent = n ? `${n} piece${n === 1 ? '' : 's'} without a Fuse line: +${fmtN(all)} on average if each takes what lands. One Fuse is 2 Philosopher’s Stones: Revelation and 1,000,000 Kinah, at 100% Soul Binding. The line is taken to roll from the slot’s Sync list, which is a guess, and it does not carry over on a transfer.` : '';
+  }
+  function renderArcana() {
+    const head = clear($('arcTbl').tHead), body = clear($('arcTbl').tBodies[0]), byName = {};
+    for (const k of st.skills || []) byName[k.name] = k;
+    head.append(h('tr', null, h('th', { text: 'Card' }), h('th', { text: 'Level' }), h('th', { text: 'Pantheon' }), h('th', { class: 'r', text: 'To the cap' }), h('th', { text: 'Set' }), h('th', { text: 'Skill lines' })));
+    for (const x of st.coll.arcana) {
+      const key = x.stat ? x.stat.id.toLowerCase() : '', per = K.CPL[key] || 0, pts = x.stat ? x.stat.value + x.stat.extra : 0, left = x.cap - x.level;
+      const lines = h('span', { class: 'chips' });
+      for (const k of x.skills) { const sk = byName[k.name], cp = sk ? K.skillCp(sk.kind, sk.level) - K.skillCp(sk.kind, sk.level - k.level) : 0;
+        lines.append(h('span', { class: 'chip' + (cp >= 500 ? ' sm-strong' : cp < 150 ? ' sm-weak' : ''), title: sk ? `${k.name} is level ${sk.level}` : 'This skill is not on the character', text: `${k.name} +${k.level} · ${cp ? '+' + fmtN(cp) : '0'}` })); }
+      for (let i = x.skills.length; i < x.lineCap; i++) lines.append(h('span', { class: 'chip sm-weak', text: 'empty' }));
+      body.append(h('tr', null, h('td', { class: 'nw' }, h('b', { text: x.name }), h('span', { class: 'sub', text: x.grade })), h('td', { text: `${x.level} of ${x.cap}` }),
+        h('td', null, x.stat ? `${x.stat.name.replace(/ \[.*/, '')} ${trim(pts)}` : '—', h('span', { class: 'sub', text: '+' + fmtN(pts * per) })),
+        h('td', { class: 'r' }, left > 0 ? h('b', { text: '+' + fmtN(left * per) }) : h('span', { class: 'dim', text: 'at cap' }), left > 0 ? h('span', { class: 'sub', text: `${left} level${left === 1 ? '' : 's'}` }) : null),
+        h('td', null, x.set ? x.set.name : '—', x.set ? h('span', { class: 'sub', text: `${x.set.count} worn` }) : null), h('td', null, lines)));
+    }
+    if (!body.firstChild) body.append(h('tr', null, h('td', { colspan: 6, class: 'dim', text: 'Look up a character to read its Arcana.' })));
+    $('arcNote').textContent = st.coll.arcana.length ? `A card level is one more Pantheon point. A skill line’s figure is what those levels add at the skill’s level today. Sets pay at 2 and 4 cards: Primal Vigor +60 then +150 PvE Attack (about +${fmtN(60 * K.CPL.pveAtk)} and +${fmtN(150 * K.CPL.pveAtk)}).` : '';
+  }
+  function renderWings() {
+    const box = clear($('wingBox')), owned = st.coll.wings, worn = st.coll.wing;
+    const rows = COLL.WINGS.map((w) => ({ name: w[0], own: effCp(w[1]), equip: w[2] ? effCp(w[2]) : null, w })).sort((x, y) => y.own - x.own);
+    let have = 0, lack = 0;
+    for (const r of rows) {
+      const on = !!owned[r.name]; if (on) have += r.own; else lack += r.own;
+      box.append(h('button', { class: 'bp tick' + (on ? ' on' : ''), type: 'button', 'aria-pressed': on ? 'true' : 'false', title: `Owned: ${r.w[1].join(', ')}` + (r.w[2] ? `. Worn: ${r.w[2].join(', ')}` : ''),
+        onclick: () => { if (on) delete owned[r.name]; else owned[r.name] = 1; save(); render(); } }, h('b', { text: r.name.replace(/ Wings$/, '') + (r.name === worn ? ' · worn' : '') }), h('span', { text: '+' + fmtN(r.own) })));
+    }
+    const wornRow = rows.find((r) => r.name === worn), best = rows.filter((r) => r.equip != null).sort((x, y) => y.equip - x.equip)[0];
+    $('wingNote').textContent = `Tick the pairs you own. Owned: +${fmtN(have)}. Still to collect: +${fmtN(lack)}. `
+      + (best ? `Best pair to wear: ${best.name} (+${fmtN(best.equip)})` + (wornRow && wornRow.equip != null && best.name !== worn ? `, +${fmtN(best.equip - wornRow.equip)} over ${worn}.` : '.') : '');
+  }
+  const TITLE_KIND = { Attack: 'Offensive', Defense: 'Defensive', Etc: 'Other' };
+  function renderTitles() {
+    const box = clear($('titleBox')), lack = st.coll.lack, T = st.coll.titles, sum = clear($('titleSum'));
+    if (T) for (const t of T.worn) sum.append(h('div', { class: 'fact' }, h('span', { class: 'k', text: `${TITLE_KIND[t.kind] || t.kind} · worn` }), h('b', { text: '+' + fmtN(effCp(t.equip)) }), h('span', { class: 'sub', text: t.name })));
+    let missing = 0, missCp = 0; const top = [];
+    for (const kind of ['Offensive', 'Defensive', 'Other']) {
+      const list = COLL.TITLES.filter((t) => t[2] === kind).map((t) => ({ t, cp: K.effectCp(t[3]).cp })).sort((x, y) => y.cp - x.cp);
+      const nc = T && T.worn.find((w) => TITLE_KIND[w.kind] === kind), off = list.filter((x) => lack[x.t[0]]);
+      missing += off.length; for (const x of off) { missCp += x.cp; top.push(x); }
+      const grid = h('div', { class: 'ticks' });
+      for (const x of list) { const on = !lack[x.t[0]];
+        grid.append(h('button', { class: 'bp tick' + (on ? ' on' : ''), type: 'button', 'aria-pressed': on ? 'true' : 'false', title: x.t[3], onclick: () => { if (on) lack[x.t[0]] = 1; else delete lack[x.t[0]]; save(); render(); } },
+          h('b', { text: x.t[1] }), h('span', { text: '+' + fmtN(x.cp) }))); }
+      const setAll = (v) => h('button', { class: 'btn sm', type: 'button', onclick: (e) => { e.preventDefault(); for (const x of list) { if (v) delete lack[x.t[0]]; else lack[x.t[0]] = 1; } save(); render(); } }, v ? 'All' : 'None');
+      const det = h('details', { class: 'more', open: st.openTitles === kind ? '' : null }, h('summary', null, `${kind}: ${list.length - off.length} of ${list.length} ticked` + (nc ? ` · NC says ${nc.owned} owned` : '') + (off.length ? ` · +${fmtN(off.reduce((a, x) => a + x.cp, 0))} missing` : '')), h('p', { class: 'ticks-ctl' }, setAll(true), setAll(false)), grid);
+      det.addEventListener('toggle', () => { if (det.open) st.openTitles = kind; else if (st.openTitles === kind) st.openTitles = ''; });
+      box.append(det);
+    }
+    top.sort((x, y) => y.cp - x.cp);
+    $('titleNote').textContent = `Every title starts ticked as owned: untick the ones you have not earned. ${missing ? `${missing} unticked, worth +${fmtN(missCp)} for owning them` + (top.length ? `; the biggest: ${top.slice(0, 5).map((x) => `${x.t[1]} +${fmtN(x.cp)}`).join(', ')}.` : '.') : 'Nothing unticked yet.'} The list is an Elyos character’s; stats with no weight (regen, potions, PvP) count 0.`;
+  }
+
   /* ---------- Manastones ---------- */
   const STONE_UNIT = { 'damage boost': 1, 'weapon damage boost': 1, 'critical damage boost': 1, 'front attack damage boost': 1, 'back attack damage boost': 1 };
   function renderStones(c) {
@@ -912,10 +1002,15 @@
         const stn = { stones: cleanStones(g.stones), stoneSlots: g.stoneSlots || 0 };
         if (!ok) { st.gear[sl.key] = { ilvl: 86, enh: 0, amp: 0, cap: 5, name: g.name, stones: stn.stones, stoneSlots: stn.stoneSlots, lines: null, real: g.ilvl > 0 ? { ilvl: g.ilvl, enh: Math.min(15, g.enh || 0), amp: g.amp || 0 } : null, off: `${g.gradeName || g.grade}, item level ${g.ilvl}: not charted. The costs here are read for Unique gear at item level 62 and up.` }; skipped.push(g.name); continue; }
         const pc = K.piece(sl.key, { ilvl: g.ilvl, enh: g.enh, amp: g.amp, cap: g.capAmp });
-        st.gear[sl.key] = { ilvl: pc.ilvl, enh: pc.enh, amp: pc.amp, cap: pc.cap, name: g.name, off: '', crafted: null, stones: stn.stones, stoneSlots: stn.stoneSlots,
+        st.gear[sl.key] = { ilvl: pc.ilvl, enh: pc.enh, amp: pc.amp, cap: pc.cap, name: g.name, off: '', crafted: null, rate: g.rate, fused: (g.lines || []).some((l) => l.added), stones: stn.stones, stoneSlots: stn.stoneSlots,
           lines: cleanLines((g.lines || []).map((l) => ({ name: l.name, value: parseFloat(l.value), pct: /%/.test(String(l.value)) }))) };
       }
       st.extra = cleanExtra(d.gear.filter((g) => K.XPOS[g.pos]).sort((x, y) => y.pos - x.pos).map((g) => ({ pos: g.pos, id: g.id, name: g.name, level: g.enh, cap: g.capEnh, main: g.main, top: g.top || g.main })));
+      { // keep the ticks when the same character is read again
+        const same = st.cur === st.server + ':' + name.toLowerCase(), old = st.coll;
+        st.coll = cleanColl({ arcana: d.arcana, titles: d.titles, wing: d.wing, wings: same ? old.wings : {}, lack: same ? old.lack : {} });
+        if (st.coll.wing) st.coll.wings[st.coll.wing] = 1;
+      }
       st.name = name; st.cls = d.character.className || ''; st.sheet = sheetFor(st.cls); st.critBuff = critBuffOf(st.sheet);
       st.skills = Array.isArray(d.skills) ? d.skills : null; st.boards = Array.isArray(d.boards) && d.boards.some((b) => b.nodes) ? d.boards : null;
       if (d.character.cp > 0) { st.cp = Math.round(d.character.cp); st.target = 0; }
@@ -936,7 +1031,7 @@
   function render() {
     syncRail();
     const c = C = ctx();
-    renderTarget(c); renderGrow(c); renderPlan(c); renderPiece(c); renderSyncPieces(c); renderSync(c); renderUp(c); renderCraft(c); renderStones(c); renderExtra(); renderLadder(c);
+    renderTarget(c); renderGrow(c); renderPlan(c); renderPiece(c); renderSyncPieces(c); renderSync(c); renderUp(c); renderCraft(c); renderStones(c); renderExtra(); renderFuse(c); renderArcana(); renderWings(); renderTitles(); renderLadder(c);
   }
   function bindNum(id, set) {
     $(id).addEventListener('input', (e) => { set(e.target.value === '' ? null : Math.max(0, num(e.target.value))); save(); render(); });

@@ -213,6 +213,12 @@ near('a bar costs one engraving over its chance', sr.rules[3].kinah, 692000 / sr
 check('an Intermediate engraving is worth less on average', K.stoneRules({ kind: 'intermediate', slots: 4, held: 66, cost: 1 }).mean < sr.mean ? 1 : 0, 1, 1);
 check('Attack +10 is a strong stone and MP is a weak one', K.stoneMark({ id: 'WeaponFixingDamage', value: '+10' }).mark === 'strong' && K.stoneMark({ id: 'MPMax', value: '+15' }).mark === 'weak' ? 1 : 0, 1, 1);
 check('a 10% bar is cleared by 9 players in 10 within 22 engravings', K.triesBy(0.1, 0.9), 22, 22);
+const COLL = require('./collect.js');
+K.tune(114336);
+check('26 pairs of wings and 307 titles are on file', COLL.WINGS.length * 1000 + COLL.TITLES.length, 26307, 26307);
+near('the wings not owned by the test Ranger add about the 5,568 the Build Analyzer shows', COLL.WINGS.filter((w) => w[0] !== 'Dark Veil Wings').reduce((a, w) => a + w[1].reduce((t, e) => t + K.effectCp(e).cp, 0), 0), 5568, 500, 0);
+check('every title has an id, a slot and an effect', COLL.TITLES.every((t) => t[0] > 0 && /^(Offensive|Defensive|Other)$/.test(t[2]) && /\+/.test(t[3])) ? 1 : 0, 1, 1);
+K.tune(0);
 check('accessories take Soulstones', K.stoneType('ring1') === 'soul' && K.stoneType('weapon') === 'mana' ? 1 : 0, 1, 1);
 check('a slot that is not one of the four gives nothing', K.extraTrack({ pos: 5 }) === null ? 1 : 0, 1, 1);
 K.tune(0);

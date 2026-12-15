@@ -14,6 +14,7 @@ No build. Each file loads with a `?v=` pin:
 - `style.css`: only what Damage Math's stylesheet lacks (tiles, piece cards, tabs, the ladder, the curve)
 - `kpd.js`: the game's numbers and the model (`A2K`). Pure functions, no DOM. Also runs under node.
 - `app.js`: everything on screen and the saved state (`localStorage` key `aion2-kpd-v1`)
+- `collect.js`: the wings and titles lists (`A2C`), data only
 - `prices.json`: the lowest Amplify Stone (Unique) listing on each server, baked by `fetch_prices.py`
 - `fetch_prices.py`: writes `prices.json` from aion2.exchange; `refresh-data.yml` runs it every 6 hours
 - `/functions/api/aion2-lookup.js` (repo root): the Pages Function that reads a character's gear from NC's lookup for the page
@@ -92,6 +93,14 @@ The lookup passes each piece's stones and slot count. `stoneSetCp` values the se
 The table marks each held stone (`stoneMark`: strong is a line only 15 in 100 Superior rolls match, weak is below the average line) and calls each piece Roll or Settle, with the average engravings and the count nine players in ten finish by (`triesBy`). `fetch_prices.py` now bakes the four stones' lowest listings per server into `prices.json` (`stones`), and the page uses them before the built-in Nezekan figures.
 
 `tune` now sets Critical Hit at `7 + 0.005 x cp / 1000` a point (7.56, 7.5 and 8.4 read at 114k, 180k and 276k): it does not follow Attack.
+
+## Soul Fuse, Arcana, Wings, Titles (Combat Power only)
+
+None has a Kinah price, so none is in the target solver. The lookup function now also returns `arcana` (slots 41 to 45, one call a card), `titles` (the three worn and NC's owned counts), `wing` (the pair worn) and an `added` flag on each stat line (the Fuse line). One lookup is about 38 subrequests.
+
+- **Soul Fuse** (`renderFuse`): pieces of item level 54+ with no `added` line, their Soul Binding Rate, and what a line from the slot's Sync list is worth on average and at best. That the Fuse line rolls from the Sync list is a guess.
+- **Arcana** (`renderArcana`): card level and cap, Pantheon points priced with `CPL`, set count, and each skill line priced with `skillCp` at the skill's level today. A card level is one Pantheon point (read on two cards).
+- **Wings and Titles** (`renderWings`, `renderTitles`): tick lists priced with `effectCp`. `collect.js` (`A2C`) holds the 26 pairs and 307 titles; the title list is one Elyos character's from the Build Analyzer. Ticks live in `st.coll` (`wings`: names owned, `lack`: title ids not earned) and in each saved character. Titles start ticked because NC gives counts, not names.
 
 ## Guesses to settle
 
