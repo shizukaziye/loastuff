@@ -167,6 +167,7 @@ const advCp = K.syncAdvice(A2, s, p, 'weapon', { tier: 86, cost: 1000000, lam: 1
 check('cp: the line offered up is the one worth no Combat Power', advCp.give.name === 'HP' ? 1 : 0, 1, 1);
 const advNext = K.syncAdvice(A2, s, p, 'weapon', { tier: 86, cost: 1000000, lam: 1000000, metric: 'cp', rank: 1, lines: [{ name: 'Damage Boost', value: 6 }, { name: 'HP', value: 200 }, { name: 'Might', value: 20 }] });
 check('cp: rank 1 names the next weakest line', advNext.give.name !== 'HP' && advNext.give.gain >= advCp.give.gain && advNext.give.gain <= Math.max(...['Damage Boost', 'Might'].map((n) => K.syncAdvice(A2, s, p, 'weapon', { tier: 86, cost: 1e6, lam: 1e6, metric: 'cp', rank: 2, lines: [{ name: 'Damage Boost', value: 6 }, { name: 'HP', value: 200 }, { name: 'Might', value: 20 }] }).give.gain)) ? 1 : 0, 1, 1);
+check('cp: a Damage Boost line beats a Precision line on a weapon', wc.find((x) => x.k === 'db').gain > 2 * wc.find((x) => x.k === 'precision').gain ? 1 : 0, 1, 1);
 const fl = K.freshLine(wc, 1000000);
 check('a fresh line kept as it lands costs nothing', fl[0].kinah, 0, 0);
 check('a pickier bar on a fresh line costs more and lands more', fl.every((r, i, a) => !i || (r.kinah >= a[i - 1].kinah && r.eGain >= a[i - 1].eGain - 1e-12)) ? 1 : 0, 1, 1);

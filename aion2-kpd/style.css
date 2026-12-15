@@ -155,3 +155,6 @@ details#syncOdds .ctrl-row { margin-top: 12px; }
   .step-more { margin-left: 8px; }
 }
 #upTbl td .sub { display: block; font-size: .72rem; color: var(--muted); font-weight: 400; }
+.rail-head .quick .btn:disabled { opacity: .45; cursor: default; }
+.ctrl input[type="text"] { width: 124px; }
+.mat input { text-align: right; }

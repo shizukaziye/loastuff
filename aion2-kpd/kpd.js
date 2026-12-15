@@ -141,11 +141,13 @@
   /* Combat Power for a point (or 1%) of each stat a Sync line can carry, on a character at 276,000.
      MEASURED on one Ranger at 276,000 in Aion 2 Maps' Build Analyzer (read 2026-12-15): Attack 30.4, Damage Boost 319,
      Critical Hit 8.4, Might 90, Destruction 93, Wisdom 64, Illusion 31.5, Double Chance 490, Combat Speed 490.
-     GUESSED (CPL_GUESS): Precision as Might; Attack Increase from Destruction (a point is 0.1% Attack); Weapon Damage
+     GUESSED (CPL_GUESS): Precision at 25 (a point is 0.1% Critical Hit and 0.1% Accuracy, so about 1.5 Critical Hit
+     at 8.4 and as much again for Accuracy; it was first set equal to Might, which put a Precision line above a
+     Damage Boost line, and Shizu caught it); Attack Increase from Destruction (a point is 0.1% Attack); Weapon Damage
      Boost, Multi-hit and Perfect as Damage Boost; Critical Damage Boost as half of it; Front, Back and Critical Attack
      as half of Attack; Time, Death and Justice between Illusion and Wisdom. Lines the model has no stat for
      (Accuracy, HP, Defense and the rest) count as 0, which is surely low. */
-  const CPL_276 = { atk: 30.4, db: 319, critHit: 8.4, might: 90, precision: 90, combatSpeed: 490, wdb: 319, multiHit: 319, flatPos: 15, flatCrit: 15,
+  const CPL_276 = { atk: 30.4, db: 319, critHit: 8.4, might: 90, precision: 25, combatSpeed: 490, wdb: 319, multiHit: 319, flatPos: 15, flatCrit: 15,
     dbl: 490, atkInc: 900, critDmg: 160, perfect: 319, time: 49, wisdom: 64, destruction: 93, death: 40, illusion: 31.5, justice: 40 };
   const CPL_GUESS = { precision: true, wdb: true, multiHit: true, flatPos: true, flatCrit: true, atkInc: true, critDmg: true, perfect: true, time: true, death: true, justice: true };
   const CPL = {};
