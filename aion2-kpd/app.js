@@ -112,7 +112,8 @@
     if (d.gear) for (const s of K.SLOTS) {
       const g = d.gear[s.key]; if (!g) continue;
       const pc = K.piece(s.key, g);
-      b.gear[s.key] = { ilvl: pc.ilvl, enh: pc.enh, amp: pc.amp, cap: pc.cap, name: typeof g.name === 'string' ? g.name.slice(0, 60) : '', off: typeof g.off === 'string' ? g.off.slice(0, 120) : '', lines: cleanLines(g.lines), crafted: typeof g.crafted === 'boolean' ? g.crafted : null };
+      b.gear[s.key] = { ilvl: pc.ilvl, enh: pc.enh, amp: pc.amp, cap: pc.cap, name: typeof g.name === 'string' ? g.name.slice(0, 60) : '', off: typeof g.off === 'string' ? g.off.slice(0, 120) : '', lines: cleanLines(g.lines), crafted: typeof g.crafted === 'boolean' ? g.crafted : null,
+        real: g.real && g.real.ilvl > 0 ? { ilvl: Math.round(Number(g.real.ilvl)), enh: Math.max(0, Math.min(15, Math.round(Number(g.real.enh) || 0))), amp: Math.max(0, Math.min(5, Math.round(Number(g.real.amp) || 0))) } : null };
     }
     return b;
   }
@@ -491,7 +492,7 @@
     }
     if (!shown.rules.length) rb.append(h('tr', null, h('td', { colspan: 6, class: 'dim', text: 'No line in this list beats the one you hold.' })));
     $('syncNote').textContent = `Priced at ${fmtK(cost)} Kinah a Sync and judged at ${fmtK(lam)} Kinah ${M.per}. The highlighted row ${shown.best ? 'leaves the most behind at that price' : 'is the cheapest; none pays at that price'}. `
-      + (st.pool === 'bracelet' ? 'Bracelets roll eight deity stats and no skill lines; the two the damage model lacks are folded into one row.' : 'The game may leave out stats the piece already has, which would lift each chance a little.');
+      + (st.pool === 'bracelet' ? 'Bracelets roll eight deity stats (never Time or Space) and no skill lines; Freedom, Life and Destiny, which the damage model lacks, are folded into one row.' : 'The game may leave out stats the piece already has, which would lift each chance a little.');
   }
 
   /* ---------- the target ---------- */
@@ -569,6 +570,28 @@
     $('heroS').textContent = `At ${fmtK(c.lam)} Kinah ${c.M.per}, your price buys ${c.M.total((st.metric === 'cp' ? P.cp / 100 : P.gain * 100) + SP.gain * 100)} for ${fmtK(P.cost + SP.cost)}.`;
   }
 
+  /* ---------- below item level 86 ---------- */
+  function renderUp(c) {
+    const M = c.M, m = st.metric, body = clear($('upTbl').tBodies[0]), val = (r) => (m === 'cp' ? r.cp / K.CP_UNIT : r.gain);
+    clear($('upTbl').tHead).append(h('tr', null, h('th', { text: 'Piece' }), h('th', { text: 'Today' }), h('th', { class: 'r', text: 'At 86, +0' }), h('th', { class: 'r', text: 'At 86, same level' }), h('th', { class: 'r', text: 'Enhance bill' }), h('th', { class: 'r', text: M.short })));
+    let n = 0, gain = 0, cost = 0, est = false;
+    for (const sl of K.SLOTS) {
+      const g = st.gear[sl.key], src = g.off ? g.real : { ilvl: g.ilvl, enh: g.enh, amp: g.amp };
+      if (!src || !(src.ilvl < 86)) continue;
+      const sw = K.swap(A, c.s, c.p, { slot: sl.key, ilvl: src.ilvl, enh: src.enh, amp: src.amp }, 86, c.prices, 0); if (!sw) continue;
+      let same = sw.rows[0]; for (const r of sw.rows) if (r.level <= src.enh + src.amp) same = r;
+      n++; gain += val(same); cost += same.cost; est = est || sw.est;
+      body.append(h('tr', null, h('td', { class: 'nw' }, h('b', { text: sl.name }), g.name ? h('span', { class: 'sub', text: g.name }) : null),
+        h('td', { text: `${src.ilvl}, ${levelText(src.enh, src.amp)}` }), h('td', { class: 'r', text: fmtU(m, val(sw.rows[0])) }),
+        h('td', { class: 'r' }, h('b', { text: fmtU(m, val(same)) }), h('span', { class: 'sub', text: 'at ' + same.label })),
+        h('td', { class: 'r', text: fmtK(same.cost) }), h('td', { class: 'r', text: val(same) > 0 ? fmtK(same.cost / val(same) / 100) : '—' })));
+    }
+    if (n > 1) body.append(h('tr', { class: 'best' }, h('td', { text: 'All of them' }), h('td'), h('td'), h('td', { class: 'r' }, h('b', { text: fmtU(m, gain) })), h('td', { class: 'r', text: fmtK(cost) }), h('td', { class: 'r', text: gain > 0 ? fmtK(cost / gain / 100) : '—' })));
+    if (!n) body.append(h('tr', null, h('td', { colspan: 6, class: 'dim', text: 'Every piece read is item level 86 or higher.' })));
+    $('upNote').textContent = 'A dropped item level 86 piece in the same slot, Enhanced back to the level the worn one holds (an 86 piece can Amplify to 5, so a capped piece gets its levels back and more room). The bill is Enhance and Amplify only: the piece itself is not priced, so add what it costs you. Lines are counted as carried over like for like. '
+      + (est ? 'Pieces below item level 62, pieces that are not Unique, and bracelets are estimates: their stats are worked out from the levels that were read.' : '');
+  }
+
   /* ---------- crafting ---------- */
   function renderCraft(c) {
     const M = c.M, m = st.metric, box = clear($('craftCards'));
@@ -628,7 +651,7 @@
         const g = byPos[sl.pos[0]];
         if (!g) { st.gear[sl.key] = Object.assign({}, st.gear[sl.key], { name: '', lines: null, off: 'Nothing is worn in this slot.' }); continue; }
         const ok = g.grade === 'Unique' && g.capEnh === 15 && K.ILVLS.indexOf(g.ilvl) >= 0;
-        if (!ok) { st.gear[sl.key] = { ilvl: 86, enh: 0, amp: 0, cap: 5, name: g.name, lines: null, off: `${g.gradeName || g.grade}, item level ${g.ilvl}: not charted. The costs here are read for Unique gear at item level 62 and up.` }; skipped.push(g.name); continue; }
+        if (!ok) { st.gear[sl.key] = { ilvl: 86, enh: 0, amp: 0, cap: 5, name: g.name, lines: null, real: g.ilvl > 0 ? { ilvl: g.ilvl, enh: Math.min(15, g.enh || 0), amp: g.amp || 0 } : null, off: `${g.gradeName || g.grade}, item level ${g.ilvl}: not charted. The costs here are read for Unique gear at item level 62 and up.` }; skipped.push(g.name); continue; }
         const pc = K.piece(sl.key, { ilvl: g.ilvl, enh: g.enh, amp: g.amp, cap: g.capAmp });
         st.gear[sl.key] = { ilvl: pc.ilvl, enh: pc.enh, amp: pc.amp, cap: pc.cap, name: g.name, off: '', crafted: null,
           lines: cleanLines((g.lines || []).map((l) => ({ name: l.name, value: parseFloat(l.value), pct: /%/.test(String(l.value)) }))) };
@@ -652,7 +675,7 @@
   function render() {
     syncRail();
     const c = C = ctx();
-    renderTarget(c); renderPlan(c); renderPiece(c); renderSyncPieces(c); renderSync(c); renderCraft(c); renderLadder(c);
+    renderTarget(c); renderPlan(c); renderPiece(c); renderSyncPieces(c); renderSync(c); renderUp(c); renderCraft(c); renderLadder(c);
   }
   function bindNum(id, set) {
     $(id).addEventListener('input', (e) => { set(e.target.value === '' ? null : Math.max(0, num(e.target.value))); save(); render(); });
