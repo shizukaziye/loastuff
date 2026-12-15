@@ -113,6 +113,9 @@ tr.in .bar i { background: var(--accent-fill); }
 .tag { display: inline-block; width: 46px; font-size: .64rem; letter-spacing: .1em; text-transform: uppercase; text-align: center; border-radius: 3px; padding: 1px 0; color: #0d1017; font-weight: 700; flex: none; }
 .ln { display: flex; gap: 8px; align-items: baseline; min-width: 0; }
 .ln.dim { padding-left: 54px; font-size: .78rem; }
+.ln > span:nth-child(2):not(.each), .ln.dim > span:first-child { flex: 1 1 auto; min-width: 0; }
+.ln .each { flex: none; margin-left: auto; padding-left: 10px; white-space: nowrap; font-size: .78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.step .what .each b { color: var(--accent); font-weight: 600; }
 .step .what { display: grid; gap: 4px; }
 .sm-h { margin: 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; font-size: .84rem; }
 .sm-h .cpv { color: var(--accent); font-variant-numeric: tabular-nums; }
@@ -209,6 +212,16 @@ details#syncOdds .ctrl-row { margin-top: 12px; }
 #stTbl .chip.sm-strong { border-color: var(--good); color: var(--good); }
 #stTbl .chip.sm-weak { color: var(--muted); border-style: dashed; }
 #stTbl .do-roll { color: var(--accent); } #stTbl .do-keep { color: var(--good); }
+/* Soul Fuse, Arcana, Wings, Titles */
+#fuseTbl td .sub, #arcTbl td .sub { display: block; font-size: .72rem; color: var(--muted); font-weight: 400; }
+#arcTbl .chip.sm-strong { border-color: var(--good); color: var(--good); } #arcTbl .chip.sm-weak { color: var(--muted); border-style: dashed; }
+#fuseTbl .do-roll { color: var(--accent); }
+.ticks { display: flex; flex-wrap: wrap; gap: 6px; }
+.bp.tick { opacity: .55; } .bp.tick.on { opacity: 1; }
+.ticks-ctl { display: flex; gap: 6px; margin: 8px 0; }
+#titleBox details { margin-top: 10px; } #titleSum .sub { font-size: .72rem; color: var(--muted); }
+.ticks .bp { padding: 3px 8px; min-width: 0; grid-auto-flow: column; align-items: baseline; gap: 6px; }
+.ticks .bp b { font-family: var(--font-body); font-size: .8rem; font-weight: 500; }
 
 /* ---------- gold pieces and Transfer ---------- */
 #goldTbl td .sub { display: block; font-size: .72rem; color: var(--muted); font-weight: 400; }

@@ -748,7 +748,11 @@
     'critical damage boost': 'critDmg', 'multi-hit chance': 'multiHit', 'combat speed': 'combatSpeed', 'double chance': 'dbl', 'perfect chance': 'perfect',
     'cooldown reduction': 'cdr', 'damage tolerance': 'tol', 'pve damage tolerance': 'tol', 'boss damage tolerance': 'bossTol',
     'critical damage tolerance': 'critTol', 'pve defense': 'pveDef', 'boss defense': 'bossDef', 'pve evasion': 'evasion', 'pve accuracy': 'acc',
-    'weapon damage boost': 'wdb', 'attack increase': 'atkInc', 'penetration': 'pen'
+    'weapon damage boost': 'wdb', 'attack increase': 'atkInc', 'penetration': 'pen',
+    // names titles and wings use for stats the boards name differently (same weights)
+    'accuracy bonus': 'acc', 'evasion bonus': 'evasion', 'block': 'block', 'defense (other)': 'def', 'front attack': 'flatPos', 'back attack': 'flatPos',
+    'critical attack': 'flatCrit', 'front attack critical hit': 'flatPosCrit', 'back attack critical hit': 'flatPosCrit', 'natural hp regen': 'hpRegen',
+    'natural mp regen': 'mpRegen', 'move speed': 'moveSpeed'
   };
   const BOARD_GROUPS = { stat: [71, 72, 73, 74], ariel: [75], azphel: [76] };
   const CRYSTALS = { stat: 416, ariel: 180, azphel: 146 }; // what the game hands out today (Aion 2 Maps, 2026-12-15)
