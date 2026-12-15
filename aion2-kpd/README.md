@@ -49,6 +49,7 @@ Amplify adds 1% Damage Boost a level on a weapon or guard and 0.5% on a necklace
 - **The plan.** `plan(tracks, price, metric)` takes every stretch at or below your price on each piece. A step on one piece is priced as if the others stay where they are; the error is small because the gains are small.
 - **Combat Power.** The game gives no formula. `CPW` holds weights fitted to what Aion 2 Maps showed for one Cleric: 20 a point of Attack, 180 for 1% Damage Boost, 0.75 a point of Defense, 0.1 a point of HP, 88 for an armour Amplify level. A rough guide.
 - **Sync.** One Sync swaps one line for a random one from the slot's list; one roll in five is a +1 skill line (bracelets roll none). `syncOutcomes` values each line at the top of its range on the sheet. `syncRules` prices "keep syncing until the line is worth at least this" for each bar, and `bestSync` picks the bar that leaves the most behind at your price. No Kinah fee for a Sync is known; the default cost of 1,000,000 is the price of the piece or stone it eats, and you can change it.
+- **The Sync plan on a card.** `syncAdvice` takes the lines the lookup read on a piece (`LINE_KEYS` maps NC's names to Damage Math's stats; any other name counts as no damage), offers up the stat line worth least, takes the stats on the kept lines off the slot's list, and runs `syncRules` and `bestSync` against that. Its rating is `high` when the best bar costs half your price or less for 1%, `medium` when a bar pays, `low` when the cheapest bar costs up to four times your price, and `none` past that or when nothing beats what you hold. +1 skill lines are never offered up. Both sides count at the top of the range: a piece's Soul Binding Rate looks to be the average of how high each line sits in its range, so 100% is every line at its top.
 
 ## The lookup (`/functions/api/aion2-lookup.js`)
 
@@ -80,4 +81,5 @@ One small request per server to aion2.exchange, a quarter of a second apart. A r
 - One piece's books: costs and gains add up, and the whole road equals one jump in the damage model
 - Stretches rise in price and cover every step once; a higher price never buys less
 - Sync chances sum to 1 for every slot; a pickier bar takes more Syncs and lands a better line
+- The Sync plan: it offers up the weakest stat line, drops kept stats from the list, and rates dead lines above good ones
 - `prices.json` holds most servers at sane prices

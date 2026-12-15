@@ -246,19 +246,22 @@
     necklace: [W('combatSpeed', 'Combat Speed', 2, 3.54, 4.14), W('might', 'Might', 2, 10, 19), W('precision', 'Precision', 2, 10, 19), W('atk', 'Attack', 6, 25, 36), W('critHit', 'Critical Hit', 6, 38, 54, e)],
     earrings: [W('might', 'Might', 2, 8, 16), W('precision', 'Precision', 2, 8, 16), W('atk', 'Attack', 6, 22, 32), W('critHit', 'Critical Hit', 6, 33, 48, e)],
     ring: [W('might', 'Might', 2, 6, 14), W('precision', 'Precision', 2, 6, 14), W('atk', 'Attack', 6, 17, 27), W('critHit', 'Critical Hit', 6, 27, 38)],
-    // eight deity stats at 12.5 each; four of them move damage. Ranges are the item level 86 ones and do not scale.
-    bracelet: [W('time', 'Time [Siel]', 12.5, 7, 15), W('wisdom', 'Wisdom [Lumiel]', 12.5, 7, 15), W('destruction', 'Destruction [Zikel]', 12.5, 7, 15), W('death', 'Death [Triniel]', 12.5, 7, 15)]
+    // eight deity stats at 12.5 each; Damage Math prices six of them. Ranges are the item level 86 ones and do not scale.
+    bracelet: [W('time', 'Time [Siel]', 12.5, 7, 15), W('wisdom', 'Wisdom [Lumiel]', 12.5, 7, 15), W('destruction', 'Destruction [Zikel]', 12.5, 7, 15), W('death', 'Death [Triniel]', 12.5, 7, 15),
+      W('illusion', 'Illusion [Kaisinel]', 12.5, 7, 15), W('justice', 'Justice [Nezekan]', 12.5, 7, 15)]
   };
   const POOL_NAMES = { weapon: 'Weapon', guard: 'Guard', helm: 'Helm', shoulders: 'Pauldrons', chest: 'Breastplate', gloves: 'Gloves', legs: 'Greaves',
     boots: 'Boots', cloak: 'Cloak', necklace: 'Necklace', earrings: 'Earrings', ring: 'Ring', bracelet: 'Bracelet' };
   // line ranges against item level 94: 78 and 102 are read (weapon lines), 86 sits between
   const TIER = { 78: 0.916, 86: 0.958, 94: 1, 102: 1.055 };
+  // below 78 nothing is read: the same slope carried down (0.874 at 70, 0.832 at 62)
+  const tierOf = (ilvl) => TIER[ilvl] || (ilvl < 78 ? 0.916 - 0.042 * (78 - ilvl) / 8 : 1);
   const PCT = { db: 1, combatSpeed: 1, wdb: 1, multiHit: 1, dbl: 1, atkInc: 1, critDmg: 1, perfect: 1 };
 
   /* every outcome of one Sync on a slot: lines at the top of their range (what a piece bound to 100% reads).
      opts: { tier, skill: damage a +1 skill line is worth, as a fraction } */
   function syncOutcomes(A2, s, p, pool, opts) {
-    const o = opts || {}, f = pool === 'bracelet' ? 1 : (TIER[o.tier] || 1), share = pool === 'bracelet' ? 1 : 0.8;
+    const o = opts || {}, f = pool === 'bracelet' ? 1 : tierOf(Number(o.tier) || 94), share = pool === 'bracelet' ? 1 : 0.8;
     const base = A2.dmg(s, p), out = [];
     let used = 0;
     for (const ln of POOLS[pool]) {
@@ -293,11 +296,56 @@
   }
   const cheapestSync = (rules) => rules.reduce((b, r) => (!b || r.rate < b.rate ? r : b), null);
 
+  /* NC's name for a Soul Binding line -> Damage Math's stat. A line with any other name is counted as no damage.
+     Front and Back Attack are both taken as the side you fight from. */
+  const LINE_KEYS = { 'attack': 'atk', 'critical hit': 'critHit', 'damage boost': 'db', 'combat speed': 'combatSpeed', 'weapon damage boost': 'wdb',
+    'might': 'might', 'precision': 'precision', 'multi-hit chance': 'multiHit', 'front attack': 'flatPos', 'back attack': 'flatPos',
+    'critical attack': 'flatCrit', 'double chance': 'dbl', 'attack increase': 'atkInc', 'critical damage boost': 'critDmg', 'perfect chance': 'perfect',
+    'time [siel]': 'time', 'wisdom [lumiel]': 'wisdom', 'destruction [zikel]': 'destruction', 'death [triniel]': 'death',
+    'illusion [kaisinel]': 'illusion', 'justice [nezekan]': 'justice' };
+
+  /* The Sync plan for one piece: which line to give up, where to set the bar, and a rough rating of how much it
+     matters. o: { tier (the piece's item level), skill, cost (Kinah a Sync), lam (Kinah you pay for 1% damage),
+     lines: [{ name, value }] as the lookup read them, or null when the piece was set by hand,
+     held: what the line you give up is worth (a fraction), used only when lines is null }.
+     The line to give up is the stat line worth least. Like the lines a Sync can land, it counts at the top of its
+     range (what it reads at 100% Soul Binding) when the slot's list holds it, so like is weighed against like.
+     +1 skill lines are never offered up: the page cannot price them.
+     No piece read so far holds the same stat twice, so the stats on the lines you keep are taken off the list and
+     the rest share their chance.
+     urgency: 'high' when the best bar costs half your price or less for 1%, 'medium' when a bar pays at your price,
+     'low' when the cheapest bar costs up to four times your price, 'none' past that or when nothing on the list
+     beats what you hold. */
+  function syncAdvice(A2, s, p, pool, o) {
+    let outs = syncOutcomes(A2, s, p, pool, { tier: o.tier, skill: o.skill });
+    const base = A2.dmg(s, p), known = Array.isArray(o.lines);
+    let give = null;
+    const mine = !known ? [] : o.lines.map((ln) => {
+      const key = LINE_KEYS[String(ln.name || '').trim().toLowerCase()] || null, v = Number(ln.value) || 0;
+      const top = key && outs.find((x) => x.k === key);
+      const now = key ? A2.gain1(s, p, key, v, base) : 0;
+      return { name: ln.name, value: ln.value, key, gain: Math.max(0, top ? Math.max(top.gain, now) : now) };
+    });
+    for (const ln of mine) if (!give || ln.gain < give.gain) give = ln;
+    if (give) {
+      const kept = new Set(mine.filter((ln) => ln !== give && ln.key).map((ln) => ln.key));
+      const gone = outs.filter((x) => x.k && kept.has(x.k)).reduce((a, x) => a + x.prob, 0);
+      const stats = outs.filter((x) => !x.skill).reduce((a, x) => a + x.prob, 0);
+      if (gone > 0 && stats - gone > 1e-9) outs = outs.filter((x) => !(x.k && kept.has(x.k))).map((x) => (x.skill ? x : Object.assign({}, x, { prob: x.prob * stats / (stats - gone) })));
+    }
+    if (known && !give) return { known, give: null, held: 0, outs, rules: [], best: null, cheapest: null, pick: null, urgency: 'none' };
+    const held = known ? give.gain : Math.max(0, Number(o.held) || 0);
+    const rules = syncRules(outs, o.cost, held);
+    const best = bestSync(rules, o.lam), cheapest = cheapestSync(rules);
+    const urgency = best ? (best.rate <= o.lam / 2 ? 'high' : 'medium') : cheapest && cheapest.rate <= 4 * o.lam ? 'low' : 'none';
+    return { known, give, held, outs, rules, best, cheapest, pick: best || cheapest, urgency };
+  }
+
   // Raising a Unique piece's Soul Binding Rate to 100%: ten Binds
   const BIND_STEPS = [[30000, 10], [42000, 12], [59000, 16], [83000, 21], [117000, 27], [164000, 36], [230000, 46], [322000, 60], [451000, 78], [632000, 102]];
 
-  const api = { ILVLS, ENH_ODDS, AMP_ODDS, ENH_COST, AMP_COST, GAINS, SLOTS, SLOT, CPW, POOLS, POOL_NAMES, TIER, BIND_STEPS,
-    tries, enhOdds, ampCap, table, nearestIlvl, piece, steps, attemptCost, track, stretches, plan, syncOutcomes, syncRules, bestSync, cheapestSync };
+  const api = { ILVLS, ENH_ODDS, AMP_ODDS, ENH_COST, AMP_COST, GAINS, SLOTS, SLOT, CPW, POOLS, POOL_NAMES, TIER, tierOf, LINE_KEYS, BIND_STEPS,
+    tries, enhOdds, ampCap, table, nearestIlvl, piece, steps, attemptCost, track, stretches, plan, syncOutcomes, syncRules, bestSync, cheapestSync, syncAdvice };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.A2K = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

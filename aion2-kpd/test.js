@@ -125,7 +125,27 @@ check('a held line worth more than any roll leaves no rule', K.syncRules(wo, 100
 near('ten Binds to 100%: Kinah (MetaBot 2.13M)', K.BIND_STEPS.reduce((a, x) => a + x[0], 0), 2130000, 0);
 near('ten Binds to 100%: Soul Codex (MetaBot 408)', K.BIND_STEPS.reduce((a, x) => a + x[1], 0), 408, 0);
 
-// ---------- 7. the baked prices ----------
+// ---------- 7. the Sync plan for one piece ----------
+const adv = (pool, lines, lam = 5000000) => K.syncAdvice(A2, s, p, pool, { tier: 86, skill: 0, cost: 1000000, lam, lines, held: 0 });
+const dead = adv('weapon', [{ name: 'Damage Boost', value: 6 }, { name: 'HP', value: 200 }, { name: 'Combat Speed', value: 11 }]);
+check('the line offered up is the one that adds no damage', dead.give.name === 'HP' && dead.give.gain === 0 ? 1 : 0, 1, 1);
+check('a dead line on a weapon is a high-urgency Sync', dead.urgency === 'high' ? 1 : 0, 1, 1);
+check('stats on the lines you keep leave the list', dead.outs.some((x) => x.k === 'db' || x.k === 'combatSpeed') ? 1 : 0, 0, 0);
+near('and the rest still sum to 1', dead.outs.reduce((a, x) => a + x.prob, 0), 1, 1e-9, 3);
+check('which lifts the chance of each line left', dead.outs.find((x) => x.k === 'wdb').prob, 0.0321, 0.0361, 4);
+const good = adv('weapon', [{ name: 'Damage Boost', value: 6.6 }, { name: 'Weapon Damage Boost', value: 8.7 }, { name: 'Combat Speed', value: 11.7 }]);
+check('three top lines: the weakest is still named', good.give ? 1 : 0, 1, 1);
+check('and rerolling it rates below a dead line', ['low', 'none', 'medium'].indexOf(good.urgency) >= 0 && (!good.pick || good.pick.rate > dead.pick.rate) ? 1 : 0, 1, 1);
+check('only skill lines: nothing to reroll', adv('ring', []).urgency === 'none' && adv('ring', []).give === null ? 1 : 0, 1, 1);
+check('a name the model does not know counts as no damage', adv('necklace', [{ name: 'Accuracy', value: 70 }, { name: 'Attack', value: 30 }]).give.name === 'Accuracy' ? 1 : 0, 1, 1);
+check('a bar just above your price: low', adv('weapon', [{ name: 'HP', value: 200 }], 500000).urgency === 'low' ? 1 : 0, 1, 1);
+check('a bar far above your price: none', adv('weapon', [{ name: 'HP', value: 200 }], 1).urgency === 'none' ? 1 : 0, 1, 1);
+const byHand = K.syncAdvice(A2, s, p, 'weapon', { tier: 86, skill: 0, cost: 1000000, lam: 5000000, lines: null, held: 0 });
+check('set by hand: no line named, the whole list in play', !byHand.known && byHand.give === null && byHand.outs.some((x) => x.k === 'db') ? 1 : 0, 1, 1);
+check('ranges shrink below item level 78', K.tierOf(70) < K.tierOf(78) && K.tierOf(62) < K.tierOf(70) && K.tierOf(94) === 1 ? 1 : 0, 1, 1);
+check('every line name maps to a stat the model prices', Object.values(K.LINE_KEYS).every((k) => A2.STATS[k]) ? 1 : 0, 1, 1);
+
+// ---------- 8. the baked prices ----------
 const market = require('./prices.json');
 const amps = Object.values(market.servers).map((x) => x.amp).filter((x) => x > 0);
 check('prices.json holds most servers', amps.length, 50, 200);

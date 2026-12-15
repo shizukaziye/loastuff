@@ -17,7 +17,7 @@
 
 /* ---------- piece cards ---------- */
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 10px; }
-.card { background: var(--surface-2); border: 1px solid var(--line); border-radius: 6px; padding: 12px; min-width: 0; display: grid; gap: 8px; align-content: start; }
+.card { background: var(--surface-2); border: 1px solid var(--line); border-radius: 6px; padding: 12px; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-content: start; }
 .card.go { border-color: var(--accent-fill); }
 .card-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .card h3 { margin: 0; font-size: .72rem; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); font-family: var(--font-body); font-weight: 600; }
@@ -33,6 +33,15 @@
 .card dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 .card .est { font-size: .72rem; color: var(--muted); margin: 0; }
 .card .open { justify-self: start; }
+.card .sync { border-top: 1px solid var(--line); padding-top: 8px; display: grid; gap: 6px; }
+.card .sync-h { margin: 0; display: flex; justify-content: space-between; align-items: baseline; font-size: .72rem; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.card .urg { letter-spacing: .04em; color: var(--ink-2); cursor: help; }
+.card .urg .pips { font-style: normal; letter-spacing: .12em; }
+.card .u-high .urg { color: var(--accent); }
+.card .u-medium .urg { color: var(--ink); }
+.card .u-none .urg, .card .u-low .urg { color: var(--muted); }
+.card .sync-t { margin: 0; font-size: .8rem; line-height: 1.4; color: var(--ink-2); }
+.card .sync-t b { color: var(--ink); font-weight: 600; }
 details.more { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 10px; }
 details.more > summary { cursor: pointer; font-size: .86rem; color: var(--ink-2); }
 details.more .cards { margin-top: 10px; }
