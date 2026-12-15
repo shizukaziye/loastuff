@@ -72,6 +72,8 @@ python3 aion2-kpd/fetch_prices.py
 
 One small request per server to aion2.exchange, a quarter of a second apart. A run that reads fewer than half the servers keeps the old file and exits 1. For a server the file lacks, the page uses 113,000 Kinah (Nezekan on the day this was written).
 
+- **Below item level 86.** The "Gear below item level 86" section runs `swap` to 86 for every piece under it, including pieces the cards do not chart (the lookup keeps their real item level and Enhance in `gear[slot].real`). `baseAt` and `heldAt` work at any item level: below 62 they carry the read tables down a straight line, and a bracelet follows the earrings (`est`). These swaps are not in the target solver yet, because the 86 piece has no price.
+
 ## Guesses to settle
 
 - Whether an upgrade recipe keeps the piece's Enhance, Amplify and Sync lines. The page has a box for Enhance and Amplify (default: a new piece at +0) and always counts held lines as carried over like for like.
