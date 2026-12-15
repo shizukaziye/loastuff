@@ -1,846 +1,1424 @@
 {
  "item": "Amplify Stone (Unique)",
- "read": "2026-12-15T09:42:51Z",
+ "read": "2026-12-15T12:57:26Z",
  "servers": {
   "1101": {
-   "amp": 126990,
-   "at": "2026-12-15T08:41:30.800000Z",
+   "amp": 126733,
+   "at": "2026-12-15T12:41:31.435000Z",
    "faction": "Elyos",
-   "listings": 66,
+   "listings": 72,
    "name": "Siel",
-   "region": "NAE"
+   "region": "NAE",
+   "stones": {
+    "mana:intermediate": 44890,
+    "mana:superior": 722991,
+    "soul:superior": 579990
+   }
   },
   "1102": {
-   "amp": 113333,
-   "at": "2026-12-15T08:41:32.752000Z",
+   "amp": 110000,
+   "at": "2026-12-15T12:41:33.113000Z",
    "faction": "Elyos",
-   "listings": 91,
+   "listings": 96,
    "name": "Nezekan",
-   "region": "NAE"
+   "region": "NAE",
+   "stones": {
+    "mana:intermediate": 38000,
+    "mana:superior": 689999,
+    "soul:intermediate": 15000,
+    "soul:superior": 740000
+   }
   },
   "1103": {
-   "amp": 104999,
-   "at": "2026-12-15T08:41:34.646000Z",
+   "amp": 106665,
+   "at": "2026-12-15T12:41:34.844000Z",
    "faction": "Elyos",
-   "listings": 15,
+   "listings": 17,
    "name": "Vaizel",
-   "region": "NAE"
+   "region": "NAE",
+   "stones": {
+    "mana:intermediate": 39888,
+    "mana:superior": 820000,
+    "soul:intermediate": 33333,
+    "soul:superior": 790000
+   }
   },
   "1104": {
-   "amp": 119998,
-   "at": "2026-12-15T08:41:36.136000Z",
+   "amp": 115000,
+   "at": "2026-12-15T12:41:36.815000Z",
    "faction": "Elyos",
-   "listings": 23,
+   "listings": 25,
    "name": "Kaisinel",
-   "region": "NAE"
+   "region": "NAE",
+   "stones": {
+    "mana:intermediate": 69999,
+    "mana:superior": 1150000,
+    "soul:intermediate": 28888,
+    "soul:superior": 750000
+   }
   },
   "1105": {
-   "amp": 108887,
-   "at": "2026-12-15T08:41:37.797000Z",
+   "amp": 110000,
+   "at": "2026-12-15T12:41:38.431000Z",
    "faction": "Elyos",
-   "listings": 19,
+   "listings": 10,
    "name": "Yustiel",
-   "region": "NAE"
+   "region": "NAE",
+   "stones": {
+    "mana:intermediate": 88888,
+    "mana:superior": 699998,
+    "soul:intermediate": 34000,
+    "soul:superior": 550000
+   }
   },
   "1106": {
-   "amp": 118888,
-   "at": "2026-12-15T08:41:39.561000Z",
+   "amp": 147999,
+   "at": "2026-12-15T12:41:39.985000Z",
    "faction": "Elyos",
-   "listings": 14,
+   "listings": 28,
    "name": "Ariel",
-   "region": "NAE"
+   "region": "NAE",
+   "stones": {
+    "mana:intermediate": 65000,
+    "mana:superior": 799990,
+    "soul:superior": 700000
+   }
   },
   "1108": {
    "amp": 135500,
-   "at": "2026-12-15T08:41:43.028000Z",
+   "at": "2026-12-15T12:41:43.744000Z",
    "faction": "Elyos",
    "listings": 5,
    "name": "Meslamtaeda",
-   "region": "NAE"
+   "region": "NAE",
+   "stones": {
+    "mana:intermediate": 48888,
+    "mana:superior": 888888,
+    "soul:superior": 700000
+   }
   },
   "1109": {
-   "amp": 138997,
-   "at": "2026-12-15T08:41:44.481000Z",
+   "amp": 138995,
+   "at": "2026-12-15T12:41:45.286000Z",
    "faction": "Elyos",
-   "listings": 12,
+   "listings": 13,
    "name": "Hithanya",
-   "region": "NAE"
+   "region": "NAE",
+   "stones": {
+    "mana:intermediate": 58888,
+    "soul:intermediate": 55555,
+    "soul:superior": 750000
+   }
   },
   "1201": {
-   "amp": 95988,
-   "at": "2026-12-15T08:41:46.412000Z",
+   "amp": 94997,
+   "at": "2026-12-15T12:41:47.253000Z",
    "faction": "Elyos",
-   "listings": 89,
+   "listings": 96,
    "name": "Siel",
-   "region": "NAW"
+   "region": "NAW",
+   "stones": {
+    "mana:intermediate": 39500,
+    "mana:superior": 639998,
+    "soul:intermediate": 20000,
+    "soul:superior": 620000
+   }
   },
   "1202": {
    "amp": 108666,
-   "at": "2026-12-15T08:41:48.084000Z",
+   "at": "2026-12-15T12:41:49.193000Z",
    "faction": "Elyos",
-   "listings": 35,
+   "listings": 38,
    "name": "Nezekan",
-   "region": "NAW"
+   "region": "NAW",
+   "stones": {
+    "mana:superior": 800000,
+    "soul:intermediate": 38950
+   }
   },
   "1203": {
    "amp": 104999,
-   "at": "2026-12-15T08:41:49.857000Z",
+   "at": "2026-12-15T12:41:50.840000Z",
    "faction": "Elyos",
-   "listings": 36,
+   "listings": 38,
    "name": "Vaizel",
-   "region": "NAW"
+   "region": "NAW",
+   "stones": {
+    "mana:superior": 888888,
+    "soul:intermediate": 37000,
+    "soul:superior": 724999
+   }
   },
   "1204": {
    "amp": 199999,
-   "at": "2026-12-15T08:41:51.650000Z",
+   "at": "2026-12-15T12:41:52.468000Z",
    "faction": "Elyos",
-   "listings": 3,
+   "listings": 5,
    "name": "Kaisinel",
-   "region": "NAW"
+   "region": "NAW",
+   "stones": {
+    "mana:intermediate": 53000,
+    "mana:superior": 750000,
+    "soul:intermediate": 21000,
+    "soul:superior": 687800
+   }
   },
   "1205": {
-   "amp": 139888,
-   "at": "2026-12-15T08:41:53.361000Z",
+   "amp": 139799,
+   "at": "2026-12-15T12:41:54.133000Z",
    "faction": "Elyos",
-   "listings": 4,
+   "listings": 5,
    "name": "Yustiel",
-   "region": "NAW"
+   "region": "NAW",
+   "stones": {
+    "mana:superior": 900000,
+    "soul:superior": 640000
+   }
   },
   "1301": {
-   "amp": 132998,
-   "at": "2026-12-15T08:41:55.190000Z",
+   "amp": 150000,
+   "at": "2026-12-15T12:41:55.677000Z",
    "faction": "Elyos",
-   "listings": 47,
+   "listings": 63,
    "name": "Siel",
-   "region": "EU"
+   "region": "EU",
+   "stones": {
+    "mana:intermediate": 44999,
+    "mana:superior": 660000,
+    "soul:intermediate": 21999,
+    "soul:superior": 479977
+   }
   },
   "1302": {
-   "amp": 135881,
-   "at": "2026-12-15T08:41:56.844000Z",
+   "amp": 120000,
+   "at": "2026-12-15T12:41:57.397000Z",
    "faction": "Elyos",
-   "listings": 72,
+   "listings": 64,
    "name": "Nezekan",
-   "region": "EU"
+   "region": "EU",
+   "stones": {
+    "mana:intermediate": 50000,
+    "mana:superior": 719999,
+    "soul:intermediate": 39000,
+    "soul:superior": 400000
+   }
   },
   "1303": {
-   "amp": 139990,
-   "at": "2026-12-15T08:41:58.630000Z",
+   "amp": 137500,
+   "at": "2026-12-15T12:41:59.467000Z",
    "faction": "Elyos",
-   "listings": 77,
+   "listings": 74,
    "name": "Vaizel",
-   "region": "EU"
+   "region": "EU",
+   "stones": {
+    "mana:intermediate": 49998,
+    "mana:superior": 788888,
+    "soul:intermediate": 24999,
+    "soul:superior": 499999
+   }
   },
   "1304": {
-   "amp": 140000,
-   "at": "2026-12-15T08:41:27.997000Z",
+   "amp": 144997,
+   "at": "2026-12-15T12:41:27.815000Z",
    "faction": "Elyos",
-   "listings": 88,
+   "listings": 91,
    "name": "Kaisinel",
-   "region": "EU"
+   "region": "EU",
+   "stones": {
+    "mana:intermediate": 40999,
+    "mana:superior": 699000,
+    "soul:intermediate": 16999,
+    "soul:superior": 522197
+   }
   },
   "1305": {
    "amp": 141000,
-   "at": "2026-12-15T08:42:00.147000Z",
+   "at": "2026-12-15T12:42:01.001000Z",
    "faction": "Elyos",
-   "listings": 33,
+   "listings": 27,
    "name": "Yustiel",
-   "region": "EU"
+   "region": "EU",
+   "stones": {
+    "mana:intermediate": 52990,
+    "mana:superior": 724998,
+    "soul:intermediate": 26990,
+    "soul:superior": 518000
+   }
   },
   "1306": {
-   "amp": 133333,
-   "at": "2026-12-15T08:42:01.858000Z",
+   "amp": 130000,
+   "at": "2026-12-15T12:42:02.589000Z",
    "faction": "Elyos",
-   "listings": 13,
+   "listings": 15,
    "name": "Ariel",
-   "region": "EU"
+   "region": "EU",
+   "stones": {
+    "mana:intermediate": 50000,
+    "mana:superior": 779998,
+    "soul:intermediate": 28888,
+    "soul:superior": 619999
+   }
   },
   "1307": {
-   "amp": 146900,
-   "at": "2026-12-15T08:42:03.553000Z",
+   "amp": 146894,
+   "at": "2026-12-15T12:42:04.388000Z",
    "faction": "Elyos",
-   "listings": 18,
+   "listings": 20,
    "name": "Fregion",
-   "region": "EU"
+   "region": "EU",
+   "stones": {
+    "mana:superior": 690000,
+    "soul:intermediate": 26000,
+    "soul:superior": 480000
+   }
   },
   "1308": {
-   "amp": 106666,
-   "at": "2026-12-15T08:42:05.481000Z",
+   "amp": 115555,
+   "at": "2026-12-15T12:42:06.171000Z",
    "faction": "Elyos",
-   "listings": 44,
+   "listings": 31,
    "name": "Meslamtaeda",
-   "region": "EU"
+   "region": "EU",
+   "stones": {
+    "mana:intermediate": 27999,
+    "mana:superior": 679999,
+    "soul:superior": 549999
+   }
   },
   "1309": {
    "amp": 148888,
-   "at": "2026-12-15T08:42:07.257000Z",
+   "at": "2026-12-15T12:42:08.048000Z",
    "faction": "Elyos",
-   "listings": 4,
+   "listings": 7,
    "name": "Hithanya",
-   "region": "EU"
+   "region": "EU",
+   "stones": {
+    "mana:intermediate": 69000,
+    "mana:superior": 800000,
+    "soul:superior": 690000
+   }
   },
   "1310": {
-   "amp": 138000,
-   "at": "2026-12-15T08:42:09.015000Z",
+   "amp": 137999,
+   "at": "2026-12-15T12:42:09.848000Z",
    "faction": "Elyos",
-   "listings": 15,
+   "listings": 20,
    "name": "Nania",
-   "region": "EU"
+   "region": "EU",
+   "stones": {
+    "mana:intermediate": 64998,
+    "mana:superior": 678000,
+    "soul:intermediate": 25553,
+    "soul:superior": 524996
+   }
   },
   "1311": {
    "amp": 184000,
-   "at": "2026-12-15T08:42:11.157000Z",
+   "at": "2026-12-15T12:42:11.632000Z",
    "faction": "Elyos",
    "listings": 3,
    "name": "Tahavatha",
-   "region": "EU"
+   "region": "EU",
+   "stones": {
+    "mana:superior": 711111,
+    "soul:superior": 611111
+   }
   },
   "1312": {
-   "amp": 135500,
-   "at": "2026-12-15T08:42:12.972000Z",
+   "amp": 155555,
+   "at": "2026-12-15T12:42:13.122000Z",
    "faction": "Elyos",
    "listings": 2,
    "name": "Luteros",
-   "region": "EU"
+   "region": "EU",
+   "stones": {
+    "mana:intermediate": 48885,
+    "mana:superior": 789997,
+    "soul:intermediate": 26888,
+    "soul:superior": 644995
+   }
   },
   "1313": {
    "amp": 149999,
-   "at": "2026-12-15T08:42:14.623000Z",
+   "at": "2026-12-15T12:42:15.116000Z",
    "faction": "Elyos",
-   "listings": 38,
+   "listings": 39,
    "name": "Phernos",
-   "region": "EU"
+   "region": "EU",
+   "stones": {
+    "mana:intermediate": 44995,
+    "mana:superior": 779990,
+    "soul:intermediate": 31999,
+    "soul:superior": 475000
+   }
   },
   "1314": {
-   "amp": 199890,
-   "at": "2026-12-15T08:42:16.257000Z",
+   "amp": 190000,
+   "at": "2026-12-15T12:42:16.993000Z",
    "faction": "Elyos",
-   "listings": 6,
+   "listings": 8,
    "name": "Daminu",
-   "region": "EU"
+   "region": "EU",
+   "stones": {
+    "mana:intermediate": 49998,
+    "mana:superior": 780000,
+    "soul:intermediate": 34998,
+    "soul:superior": 799995
+   }
   },
   "1315": {
    "amp": 168000,
-   "at": "2026-12-15T08:42:17.742000Z",
+   "at": "2026-12-15T12:42:18.829000Z",
    "faction": "Elyos",
-   "listings": 7,
+   "listings": 5,
    "name": "Kasaka",
-   "region": "EU"
+   "region": "EU",
+   "stones": {
+    "mana:intermediate": 49988,
+    "soul:intermediate": 29996,
+    "soul:superior": 469999
+   }
   },
   "1316": {
-   "amp": 107988,
-   "at": "2026-12-15T08:42:19.433000Z",
+   "amp": 99995,
+   "at": "2026-12-15T12:42:20.458000Z",
    "faction": "Elyos",
-   "listings": 139,
+   "listings": 135,
    "name": "Bakarma",
-   "region": "EU"
+   "region": "EU",
+   "stones": {
+    "mana:intermediate": 39995,
+    "mana:superior": 500000,
+    "soul:intermediate": 14525,
+    "soul:superior": 420000
+   }
   },
   "1317": {
-   "amp": 175000,
-   "at": "2026-12-15T08:42:21.062000Z",
+   "amp": 174999,
+   "at": "2026-12-15T12:42:22.136000Z",
    "faction": "Elyos",
-   "listings": 7,
+   "listings": 8,
    "name": "Tsenka",
-   "region": "EU"
+   "region": "EU",
+   "stones": {
+    "mana:intermediate": 40000,
+    "mana:superior": 700000,
+    "soul:intermediate": 20000,
+    "soul:superior": 333333
+   }
   },
   "1318": {
-   "amp": 137475,
-   "at": "2026-12-15T08:42:23.058000Z",
+   "amp": 137470,
+   "at": "2026-12-15T12:42:24.129000Z",
    "faction": "Elyos",
-   "listings": 22,
+   "listings": 23,
    "name": "Kochi",
-   "region": "EU"
+   "region": "EU",
+   "stones": {
+    "mana:intermediate": 65000,
+    "mana:superior": 799989,
+    "soul:superior": 555550
+   }
   },
   "1319": {
    "amp": 180000,
-   "at": "2026-12-15T08:42:24.876000Z",
+   "at": "2026-12-15T12:42:25.780000Z",
    "faction": "Elyos",
-   "listings": 10,
+   "listings": 11,
    "name": "Ishtar",
    "region": "EU"
   },
   "1320": {
-   "amp": 147999,
-   "at": "2026-12-15T08:42:26.689000Z",
+   "amp": 143999,
+   "at": "2026-12-15T12:42:27.411000Z",
    "faction": "Elyos",
-   "listings": 22,
+   "listings": 26,
    "name": "Tiamat",
-   "region": "EU"
+   "region": "EU",
+   "stones": {
+    "mana:intermediate": 75000,
+    "mana:superior": 679000,
+    "soul:intermediate": 30000,
+    "soul:superior": 449997
+   }
   },
   "1321": {
-   "amp": 145000,
-   "at": "2026-12-15T08:42:28.338000Z",
+   "amp": 150000,
+   "at": "2026-12-15T12:42:29.031000Z",
    "faction": "Elyos",
-   "listings": 4,
+   "listings": 2,
    "name": "Gauss",
-   "region": "EU"
+   "region": "EU",
+   "stones": {
+    "mana:intermediate": 35500,
+    "mana:superior": 650000,
+    "soul:intermediate": 32888,
+    "soul:superior": 699998
+   }
   },
   "1322": {
    "amp": 195000,
-   "at": "2026-12-15T08:42:30.421000Z",
+   "at": "2026-12-15T12:42:31.049000Z",
    "faction": "Elyos",
    "listings": 12,
    "name": "Lamuatan",
-   "region": "EU"
+   "region": "EU",
+   "stones": {
+    "mana:superior": 779999,
+    "soul:intermediate": 89000,
+    "soul:superior": 600000
+   }
   },
   "1323": {
-   "amp": 199980,
-   "at": "2026-12-15T08:42:32.069000Z",
+   "amp": 199977,
+   "at": "2026-12-15T12:42:32.698000Z",
    "faction": "Elyos",
-   "listings": 1,
+   "listings": 2,
    "name": "Nathara",
-   "region": "EU"
+   "region": "EU",
+   "stones": {
+    "mana:intermediate": 59999,
+    "mana:superior": 868992,
+    "soul:superior": 549000
+   }
   },
   "1401": {
-   "amp": 149497,
-   "at": "2026-12-15T08:42:33.780000Z",
+   "amp": 149496,
+   "at": "2026-12-15T12:42:34.398000Z",
    "faction": "Elyos",
-   "listings": 58,
+   "listings": 52,
    "name": "Siel",
-   "region": "LA"
+   "region": "LA",
+   "stones": {
+    "mana:intermediate": 29999,
+    "mana:superior": 799998,
+    "soul:superior": 499999
+   }
   },
   "1402": {
    "amp": 172998,
-   "at": "2026-12-15T08:42:35.561000Z",
+   "at": "2026-12-15T12:42:36.192000Z",
    "faction": "Elyos",
    "listings": 14,
    "name": "Nezekan",
-   "region": "LA"
+   "region": "LA",
+   "stones": {
+    "mana:superior": 1200000,
+    "soul:superior": 779999
+   }
   },
   "1403": {
-   "amp": 167755,
-   "at": "2026-12-15T08:42:37.081000Z",
+   "amp": 167500,
+   "at": "2026-12-15T12:42:37.853000Z",
    "faction": "Elyos",
-   "listings": 2,
+   "listings": 3,
    "name": "Vaizel",
-   "region": "LA"
+   "region": "LA",
+   "stones": {
+    "mana:intermediate": 49983,
+    "mana:superior": 1500000,
+    "soul:intermediate": 160000,
+    "soul:superior": 849999
+   }
   },
   "1404": {
-   "amp": 179965,
-   "at": "2026-12-15T08:42:38.727000Z",
+   "amp": 179964,
+   "at": "2026-12-15T12:42:39.624000Z",
    "faction": "Elyos",
-   "listings": 14,
+   "listings": 13,
    "name": "Kaisinel",
-   "region": "LA"
+   "region": "LA",
+   "stones": {
+    "mana:superior": 759999,
+    "soul:superior": 749997
+   }
   },
   "1405": {
    "amp": 300000,
-   "at": "2026-12-15T08:42:40.589000Z",
+   "at": "2026-12-15T12:42:41.570000Z",
    "faction": "Elyos",
    "listings": 2,
    "name": "Yustiel",
    "region": "LA"
   },
   "1406": {
-   "amp": 144993,
-   "at": "2026-12-15T08:42:42.432000Z",
+   "amp": 140000,
+   "at": "2026-12-15T12:42:43.378000Z",
    "faction": "Elyos",
-   "listings": 39,
+   "listings": 37,
    "name": "Ariel",
-   "region": "LA"
+   "region": "LA",
+   "stones": {
+    "mana:intermediate": 67998,
+    "mana:superior": 750000,
+    "soul:intermediate": 70000,
+    "soul:superior": 1000000
+   }
   },
   "1501": {
-   "amp": 111109,
-   "at": "2026-12-15T08:42:44.239000Z",
+   "amp": 111100,
+   "at": "2026-12-15T12:42:45.192000Z",
    "faction": "Elyos",
-   "listings": 169,
+   "listings": 168,
    "name": "Siel",
-   "region": "AS"
+   "region": "AS",
+   "stones": {
+    "mana:intermediate": 39999,
+    "mana:superior": 769999,
+    "soul:intermediate": 38995,
+    "soul:superior": 614990
+   }
   },
   "1502": {
-   "amp": 128979,
-   "at": "2026-12-15T08:42:45.942000Z",
+   "amp": 125555,
+   "at": "2026-12-15T12:42:46.757000Z",
    "faction": "Elyos",
-   "listings": 90,
+   "listings": 83,
    "name": "Nezekan",
-   "region": "AS"
+   "region": "AS",
+   "stones": {
+    "mana:intermediate": 51110,
+    "mana:superior": 766666,
+    "soul:intermediate": 26888,
+    "soul:superior": 666663
+   }
   },
   "1503": {
-   "amp": 109999,
-   "at": "2026-12-15T08:42:47.532000Z",
+   "amp": 120000,
+   "at": "2026-12-15T12:42:48.307000Z",
    "faction": "Elyos",
-   "listings": 59,
+   "listings": 16,
    "name": "Vaizel",
-   "region": "AS"
+   "region": "AS",
+   "stones": {
+    "mana:intermediate": 51097,
+    "mana:superior": 750000,
+    "soul:intermediate": 31109,
+    "soul:superior": 550000
+   }
   },
   "1504": {
-   "amp": 120000,
-   "at": "2026-12-15T08:42:49.190000Z",
+   "amp": 129700,
+   "at": "2026-12-15T12:42:50.228000Z",
    "faction": "Elyos",
-   "listings": 108,
+   "listings": 51,
    "name": "Kaisinel",
-   "region": "AS"
+   "region": "AS",
+   "stones": {
+    "mana:intermediate": 51888,
+    "mana:superior": 1000000,
+    "soul:intermediate": 28996,
+    "soul:superior": 710000
+   }
   },
   "1505": {
-   "amp": 125000,
-   "at": "2026-12-15T08:42:51.176000Z",
+   "amp": 127000,
+   "at": "2026-12-15T12:42:51.753000Z",
    "faction": "Elyos",
-   "listings": 127,
+   "listings": 83,
    "name": "Yustiel",
-   "region": "AS"
+   "region": "AS",
+   "stones": {
+    "mana:intermediate": 40000,
+    "mana:superior": 695000,
+    "soul:intermediate": 38888,
+    "soul:superior": 600000
+   }
   },
   "1506": {
-   "amp": 130000,
-   "at": "2026-12-15T08:42:52.796000Z",
+   "amp": 139999,
+   "at": "2026-12-15T12:42:53.456000Z",
    "faction": "Elyos",
-   "listings": 66,
+   "listings": 47,
    "name": "Ariel",
-   "region": "AS"
+   "region": "AS",
+   "stones": {
+    "mana:intermediate": 57995,
+    "mana:superior": 699999,
+    "soul:intermediate": 44970,
+    "soul:superior": 628999
+   }
   },
   "1507": {
    "amp": 122222,
-   "at": "2026-12-15T08:42:54.349000Z",
+   "at": "2026-12-15T12:42:55.030000Z",
    "faction": "Elyos",
-   "listings": 231,
+   "listings": 198,
    "name": "Fregion",
-   "region": "AS"
+   "region": "AS",
+   "stones": {
+    "mana:superior": 795000,
+    "soul:intermediate": 44998,
+    "soul:superior": 590000
+   }
   },
   "1508": {
-   "amp": 150000,
-   "at": "2026-12-15T08:42:56.052000Z",
+   "amp": 139966,
+   "at": "2026-12-15T12:42:56.530000Z",
    "faction": "Elyos",
-   "listings": 118,
+   "listings": 129,
    "name": "Meslamtaeda",
-   "region": "AS"
+   "region": "AS",
+   "stones": {
+    "mana:intermediate": 45000,
+    "mana:superior": 780000,
+    "soul:intermediate": 39000,
+    "soul:superior": 620000
+   }
   },
   "1509": {
-   "amp": 123999,
-   "at": "2026-12-15T08:42:57.611000Z",
+   "amp": 130000,
+   "at": "2026-12-15T12:42:58.652000Z",
    "faction": "Elyos",
-   "listings": 20,
+   "listings": 26,
    "name": "Hithanya",
-   "region": "AS"
+   "region": "AS",
+   "stones": {
+    "mana:intermediate": 160000,
+    "mana:superior": 769800,
+    "soul:intermediate": 38000,
+    "soul:superior": 675000
+   }
   },
   "1510": {
-   "amp": 149000,
-   "at": "2026-12-15T08:42:59.308000Z",
+   "amp": 139999,
+   "at": "2026-12-15T12:43:00.654000Z",
    "faction": "Elyos",
-   "listings": 9,
+   "listings": 21,
    "name": "Nania",
-   "region": "AS"
+   "region": "AS",
+   "stones": {
+    "mana:intermediate": 57999,
+    "mana:superior": 904990,
+    "soul:intermediate": 34900,
+    "soul:superior": 820000
+   }
   },
   "2101": {
-   "amp": 99978,
-   "at": "2026-12-15T08:43:00.950000Z",
+   "amp": 99999,
+   "at": "2026-12-15T12:43:02.331000Z",
    "faction": "Asmodian",
-   "listings": 48,
+   "listings": 66,
    "name": "Israphel",
-   "region": "NAE"
+   "region": "NAE",
+   "stones": {
+    "mana:intermediate": 33332,
+    "mana:superior": 767996,
+    "soul:intermediate": 23999,
+    "soul:superior": 500000
+   }
   },
   "2102": {
-   "amp": 100000,
-   "at": "2026-12-15T08:43:02.642000Z",
+   "amp": 95000,
+   "at": "2026-12-15T12:43:04.087000Z",
    "faction": "Asmodian",
-   "listings": 52,
+   "listings": 54,
    "name": "Zikel",
-   "region": "NAE"
+   "region": "NAE",
+   "stones": {
+    "mana:intermediate": 44997,
+    "mana:superior": 700000,
+    "soul:intermediate": 33000,
+    "soul:superior": 620000
+   }
   },
   "2103": {
-   "amp": 92150,
-   "at": "2026-12-15T08:43:04.823000Z",
+   "amp": 85555,
+   "at": "2026-12-15T12:43:05.591000Z",
    "faction": "Asmodian",
-   "listings": 35,
+   "listings": 34,
    "name": "Triniel",
-   "region": "NAE"
+   "region": "NAE",
+   "stones": {
+    "mana:intermediate": 30000,
+    "mana:superior": 771111,
+    "soul:intermediate": 37999,
+    "soul:superior": 618998
+   }
   },
   "2104": {
-   "amp": 98999,
-   "at": "2026-12-15T08:43:06.609000Z",
+   "amp": 98900,
+   "at": "2026-12-15T12:43:07.530000Z",
    "faction": "Asmodian",
-   "listings": 35,
+   "listings": 45,
    "name": "Lumiel",
-   "region": "NAE"
+   "region": "NAE",
+   "stones": {
+    "mana:superior": 999997,
+    "soul:intermediate": 40000,
+    "soul:superior": 629999
+   }
   },
   "2105": {
    "amp": 85000,
-   "at": "2026-12-15T08:43:08.339000Z",
+   "at": "2026-12-15T12:43:09.505000Z",
    "faction": "Asmodian",
-   "listings": 23,
+   "listings": 22,
    "name": "Marchutan",
-   "region": "NAE"
+   "region": "NAE",
+   "stones": {
+    "mana:intermediate": 89988,
+    "mana:superior": 799999,
+    "soul:superior": 888000
+   }
   },
   "2106": {
-   "amp": 99999,
-   "at": "2026-12-15T08:43:09.927000Z",
+   "amp": 102000,
+   "at": "2026-12-15T12:43:11.256000Z",
    "faction": "Asmodian",
-   "listings": 33,
+   "listings": 29,
    "name": "Azphel",
-   "region": "NAE"
+   "region": "NAE",
+   "stones": {
+    "mana:intermediate": 58000,
+    "mana:superior": 768885,
+    "soul:intermediate": 50000,
+    "soul:superior": 450000
+   }
   },
   "2107": {
-   "amp": 100000,
-   "at": "2026-12-15T08:43:12.028000Z",
+   "amp": 104982,
+   "at": "2026-12-15T12:43:13.042000Z",
    "faction": "Asmodian",
-   "listings": 6,
+   "listings": 7,
    "name": "Ereshkigal",
-   "region": "NAE"
+   "region": "NAE",
+   "stones": {
+    "mana:intermediate": 20000,
+    "mana:superior": 719999,
+    "soul:intermediate": 45555,
+    "soul:superior": 599998
+   }
   },
   "2108": {
-   "amp": 105000,
-   "at": "2026-12-15T08:43:13.712000Z",
+   "amp": 104999,
+   "at": "2026-12-15T12:43:14.541000Z",
    "faction": "Asmodian",
-   "listings": 19,
+   "listings": 14,
    "name": "Beritra",
-   "region": "NAE"
+   "region": "NAE",
+   "stones": {
+    "mana:superior": 750000,
+    "soul:superior": 720000
+   }
   },
   "2109": {
-   "amp": 113999,
-   "at": "2026-12-15T08:43:15.662000Z",
+   "amp": 91996,
+   "at": "2026-12-15T12:43:16.336000Z",
    "faction": "Asmodian",
-   "listings": 19,
+   "listings": 16,
    "name": "Nemon",
-   "region": "NAE"
+   "region": "NAE",
+   "stones": {
+    "mana:intermediate": 95000,
+    "mana:superior": 850000,
+    "soul:superior": 800000
+   }
   },
   "2201": {
-   "amp": 133333,
-   "at": "2026-12-15T08:43:17.007000Z",
+   "amp": 129000,
+   "at": "2026-12-15T12:43:17.992000Z",
    "faction": "Asmodian",
-   "listings": 34,
+   "listings": 38,
    "name": "Israphel",
-   "region": "NAW"
+   "region": "NAW",
+   "stones": {
+    "mana:intermediate": 47995,
+    "mana:superior": 699000,
+    "soul:intermediate": 29980,
+    "soul:superior": 515000
+   }
   },
   "2202": {
    "amp": 133333,
-   "at": "2026-12-15T08:43:18.999000Z",
+   "at": "2026-12-15T12:43:19.949000Z",
    "faction": "Asmodian",
-   "listings": 8,
+   "listings": 10,
    "name": "Zikel",
-   "region": "NAW"
+   "region": "NAW",
+   "stones": {
+    "mana:intermediate": 58887,
+    "mana:superior": 799999,
+    "soul:intermediate": 37654,
+    "soul:superior": 600000
+   }
   },
   "2203": {
    "amp": 138887,
-   "at": "2026-12-15T08:43:20.690000Z",
+   "at": "2026-12-15T12:43:21.639000Z",
    "faction": "Asmodian",
    "listings": 15,
    "name": "Triniel",
-   "region": "NAW"
+   "region": "NAW",
+   "stones": {
+    "soul:superior": 699999
+   }
   },
   "2204": {
-   "amp": 129997,
-   "at": "2026-12-15T08:43:22.400000Z",
+   "amp": 129999,
+   "at": "2026-12-15T12:43:23.638000Z",
    "faction": "Asmodian",
-   "listings": 10,
+   "listings": 7,
    "name": "Lumiel",
-   "region": "NAW"
+   "region": "NAW",
+   "stones": {
+    "mana:superior": 850000,
+    "soul:intermediate": 35000,
+    "soul:superior": 699999
+   }
   },
   "2205": {
    "amp": 137000,
-   "at": "2026-12-15T08:43:24.207000Z",
+   "at": "2026-12-15T12:43:25.510000Z",
    "faction": "Asmodian",
-   "listings": 32,
+   "listings": 30,
    "name": "Marchutan",
-   "region": "NAW"
+   "region": "NAW",
+   "stones": {
+    "mana:intermediate": 54444,
+    "mana:superior": 799970,
+    "soul:superior": 633333
+   }
   },
   "2301": {
-   "amp": 142990,
-   "at": "2026-12-15T08:43:25.936000Z",
+   "amp": 120000,
+   "at": "2026-12-15T12:43:27.292000Z",
    "faction": "Asmodian",
-   "listings": 88,
+   "listings": 116,
    "name": "Israphel",
-   "region": "EU"
+   "region": "EU",
+   "stones": {
+    "mana:intermediate": 49000,
+    "mana:superior": 730000,
+    "soul:intermediate": 26998,
+    "soul:superior": 615999
+   }
   },
   "2302": {
-   "amp": 144899,
-   "at": "2026-12-15T08:43:28.121000Z",
+   "amp": 132980,
+   "at": "2026-12-15T12:43:29.073000Z",
    "faction": "Asmodian",
-   "listings": 63,
+   "listings": 22,
    "name": "Zikel",
-   "region": "EU"
+   "region": "EU",
+   "stones": {
+    "mana:intermediate": 37769,
+    "mana:superior": 549999,
+    "soul:intermediate": 25552,
+    "soul:superior": 659999
+   }
   },
   "2303": {
-   "amp": 138996,
-   "at": "2026-12-15T08:43:29.901000Z",
-   "faction": "Asmodian",
-   "listings": 130,
-   "name": "Triniel",
-   "region": "EU"
-  },
-  "2304": {
-   "amp": 148798,
-   "at": "2026-12-15T08:43:31.986000Z",
-   "faction": "Asmodian",
-   "listings": 58,
-   "name": "Lumiel",
-   "region": "EU"
-  },
-  "2305": {
-   "amp": 154998,
-   "at": "2026-12-15T08:43:33.411000Z",
-   "faction": "Asmodian",
-   "listings": 91,
-   "name": "Marchutan",
-   "region": "EU"
-  },
-  "2306": {
-   "amp": 130000,
-   "at": "2026-12-15T08:43:35.352000Z",
-   "faction": "Asmodian",
-   "listings": 33,
-   "name": "Azphel",
-   "region": "EU"
-  },
-  "2307": {
-   "amp": 145677,
-   "at": "2026-12-15T08:43:37.020000Z",
-   "faction": "Asmodian",
-   "listings": 55,
-   "name": "Ereshkigal",
-   "region": "EU"
-  },
-  "2308": {
-   "amp": 144880,
-   "at": "2026-12-15T08:43:38.860000Z",
-   "faction": "Asmodian",
-   "listings": 24,
-   "name": "Beritra",
-   "region": "EU"
-  },
-  "2309": {
-   "amp": 145995,
-   "at": "2026-12-15T08:43:40.654000Z",
-   "faction": "Asmodian",
-   "listings": 34,
-   "name": "Nemon",
-   "region": "EU"
-  },
-  "2310": {
-   "amp": 150000,
-   "at": "2026-12-15T08:43:42.115000Z",
-   "faction": "Asmodian",
-   "listings": 10,
-   "name": "Hadala",
-   "region": "EU"
-  },
-  "2311": {
-   "amp": 120000,
-   "at": "2026-12-15T08:43:43.911000Z",
-   "faction": "Asmodian",
-   "listings": 104,
-   "name": "Ludra",
-   "region": "EU"
-  },
-  "2312": {
-   "amp": 144444,
-   "at": "2026-12-15T08:43:45.766000Z",
-   "faction": "Asmodian",
-   "listings": 38,
-   "name": "Ulgorn",
-   "region": "EU"
-  },
-  "2313": {
-   "amp": 139000,
-   "at": "2026-12-15T08:43:47.567000Z",
-   "faction": "Asmodian",
-   "listings": 44,
-   "name": "Munin",
-   "region": "EU"
-  },
-  "2314": {
-   "amp": 169998,
-   "at": "2026-12-15T08:43:49.115000Z",
-   "faction": "Asmodian",
-   "listings": 31,
-   "name": "Odar",
-   "region": "EU"
-  },
-  "2315": {
-   "amp": 166666,
-   "at": "2026-12-15T08:43:50.841000Z",
-   "faction": "Asmodian",
-   "listings": 21,
-   "name": "Zemurru",
-   "region": "EU"
-  },
-  "2316": {
-   "amp": 159875,
-   "at": "2026-12-15T08:43:52.777000Z",
-   "faction": "Asmodian",
-   "listings": 18,
-   "name": "Kromede",
-   "region": "EU"
-  },
-  "2317": {
-   "amp": 145000,
-   "at": "2026-12-15T08:43:54.532000Z",
-   "faction": "Asmodian",
-   "listings": 33,
-   "name": "Quai",
-   "region": "EU"
-  },
-  "2318": {
-   "amp": 149890,
-   "at": "2026-12-15T08:43:56.489000Z",
-   "faction": "Asmodian",
-   "listings": 64,
-   "name": "Baba",
-   "region": "EU"
-  },
-  "2319": {
-   "amp": 141000,
-   "at": "2026-12-15T08:43:58.187000Z",
-   "faction": "Asmodian",
-   "listings": 33,
-   "name": "Fafnir",
-   "region": "EU"
-  },
-  "2320": {
-   "amp": 141990,
-   "at": "2026-12-15T08:43:59.711000Z",
-   "faction": "Asmodian",
-   "listings": 9,
-   "name": "Indnath",
-   "region": "EU"
-  },
-  "2321": {
-   "amp": 139995,
-   "at": "2026-12-15T08:44:01.639000Z",
-   "faction": "Asmodian",
-   "listings": 19,
-   "name": "Agnita",
-   "region": "EU"
-  },
-  "2322": {
-   "amp": 166990,
-   "at": "2026-12-15T08:44:03.431000Z",
-   "faction": "Asmodian",
-   "listings": 43,
-   "name": "Atiel",
-   "region": "EU"
-  },
-  "2323": {
-   "amp": 140000,
-   "at": "2026-12-15T08:44:05.091000Z",
-   "faction": "Asmodian",
-   "listings": 20,
-   "name": "Tassin",
-   "region": "EU"
-  },
-  "2401": {
-   "amp": 192500,
-   "at": "2026-12-15T08:44:06.627000Z",
-   "faction": "Asmodian",
-   "listings": 35,
-   "name": "Israphel",
-   "region": "LA"
-  },
-  "2402": {
-   "amp": 199000,
-   "at": "2026-12-15T08:44:08.475000Z",
-   "faction": "Asmodian",
-   "listings": 35,
-   "name": "Zikel",
-   "region": "LA"
-  },
-  "2403": {
-   "amp": 169999,
-   "at": "2026-12-15T08:44:10.344000Z",
-   "faction": "Asmodian",
-   "listings": 28,
-   "name": "Triniel",
-   "region": "LA"
-  },
-  "2404": {
-   "amp": 202000,
-   "at": "2026-12-15T08:44:12.080000Z",
-   "faction": "Asmodian",
-   "listings": 59,
-   "name": "Lumiel",
-   "region": "LA"
-  },
-  "2405": {
-   "amp": 199000,
-   "at": "2026-12-15T08:44:13.645000Z",
-   "faction": "Asmodian",
-   "listings": 51,
-   "name": "Marchutan",
-   "region": "LA"
-  },
-  "2406": {
-   "amp": 222222,
-   "at": "2026-12-15T08:44:15.264000Z",
-   "faction": "Asmodian",
-   "listings": 3,
-   "name": "Azphel",
-   "region": "LA"
-  },
-  "2501": {
-   "amp": 147995,
-   "at": "2026-12-15T08:44:17.142000Z",
-   "faction": "Asmodian",
-   "listings": 52,
-   "name": "Israphel",
-   "region": "AS"
-  },
-  "2502": {
-   "amp": 125000,
-   "at": "2026-12-15T08:44:19.039000Z",
-   "faction": "Asmodian",
-   "listings": 99,
-   "name": "Zikel",
-   "region": "AS"
-  },
-  "2503": {
-   "amp": 138888,
-   "at": "2026-12-15T08:44:20.531000Z",
+   "amp": 135000,
+   "at": "2026-12-15T12:43:30.785000Z",
    "faction": "Asmodian",
    "listings": 120,
    "name": "Triniel",
-   "region": "AS"
+   "region": "EU",
+   "stones": {
+    "mana:intermediate": 38990,
+    "mana:superior": 599999,
+    "soul:intermediate": 21999,
+    "soul:superior": 589949
+   }
+  },
+  "2304": {
+   "amp": 143000,
+   "at": "2026-12-15T12:43:32.566000Z",
+   "faction": "Asmodian",
+   "listings": 76,
+   "name": "Lumiel",
+   "region": "EU",
+   "stones": {
+    "mana:intermediate": 50000,
+    "mana:superior": 572311,
+    "soul:intermediate": 29500,
+    "soul:superior": 500999
+   }
+  },
+  "2305": {
+   "amp": 135998,
+   "at": "2026-12-15T12:43:34.542000Z",
+   "faction": "Asmodian",
+   "listings": 104,
+   "name": "Marchutan",
+   "region": "EU",
+   "stones": {
+    "mana:intermediate": 90000,
+    "mana:superior": 689999,
+    "soul:intermediate": 28000,
+    "soul:superior": 486000
+   }
+  },
+  "2306": {
+   "amp": 133991,
+   "at": "2026-12-15T12:43:36.172000Z",
+   "faction": "Asmodian",
+   "listings": 35,
+   "name": "Azphel",
+   "region": "EU",
+   "stones": {
+    "mana:intermediate": 49980,
+    "mana:superior": 674965,
+    "soul:superior": 550000
+   }
+  },
+  "2307": {
+   "amp": 145000,
+   "at": "2026-12-15T12:43:38.023000Z",
+   "faction": "Asmodian",
+   "listings": 77,
+   "name": "Ereshkigal",
+   "region": "EU",
+   "stones": {
+    "mana:intermediate": 39999,
+    "mana:superior": 609998,
+    "soul:intermediate": 21998,
+    "soul:superior": 598888
+   }
+  },
+  "2308": {
+   "amp": 144880,
+   "at": "2026-12-15T12:43:39.675000Z",
+   "faction": "Asmodian",
+   "listings": 24,
+   "name": "Beritra",
+   "region": "EU",
+   "stones": {
+    "mana:intermediate": 44995,
+    "mana:superior": 575000,
+    "soul:intermediate": 29997,
+    "soul:superior": 568888
+   }
+  },
+  "2309": {
+   "amp": 140000,
+   "at": "2026-12-15T12:43:41.658000Z",
+   "faction": "Asmodian",
+   "listings": 37,
+   "name": "Nemon",
+   "region": "EU",
+   "stones": {
+    "mana:intermediate": 46000,
+    "mana:superior": 719999,
+    "soul:superior": 599999
+   }
+  },
+  "2310": {
+   "amp": 138900,
+   "at": "2026-12-15T12:43:43.421000Z",
+   "faction": "Asmodian",
+   "listings": 9,
+   "name": "Hadala",
+   "region": "EU",
+   "stones": {
+    "mana:intermediate": 54995,
+    "mana:superior": 600000,
+    "soul:intermediate": 44444,
+    "soul:superior": 487000
+   }
+  },
+  "2311": {
+   "amp": 116988,
+   "at": "2026-12-15T12:43:45.183000Z",
+   "faction": "Asmodian",
+   "listings": 102,
+   "name": "Ludra",
+   "region": "EU",
+   "stones": {
+    "mana:intermediate": 29999,
+    "mana:superior": 624665,
+    "soul:intermediate": 29992,
+    "soul:superior": 599998
+   }
+  },
+  "2312": {
+   "amp": 120000,
+   "at": "2026-12-15T12:43:46.919000Z",
+   "faction": "Asmodian",
+   "listings": 44,
+   "name": "Ulgorn",
+   "region": "EU",
+   "stones": {
+    "mana:intermediate": 149985,
+    "mana:superior": 688887,
+    "soul:intermediate": 39990,
+    "soul:superior": 570000
+   }
+  },
+  "2313": {
+   "amp": 139000,
+   "at": "2026-12-15T12:43:48.468000Z",
+   "faction": "Asmodian",
+   "listings": 39,
+   "name": "Munin",
+   "region": "EU",
+   "stones": {
+    "mana:intermediate": 39998,
+    "mana:superior": 745000,
+    "soul:intermediate": 39996,
+    "soul:superior": 550000
+   }
+  },
+  "2314": {
+   "amp": 169995,
+   "at": "2026-12-15T12:43:50.318000Z",
+   "faction": "Asmodian",
+   "listings": 34,
+   "name": "Odar",
+   "region": "EU",
+   "stones": {
+    "mana:intermediate": 43999,
+    "mana:superior": 720000,
+    "soul:intermediate": 39999,
+    "soul:superior": 498888
+   }
+  },
+  "2315": {
+   "amp": 166654,
+   "at": "2026-12-15T12:43:52.065000Z",
+   "faction": "Asmodian",
+   "listings": 31,
+   "name": "Zemurru",
+   "region": "EU",
+   "stones": {
+    "mana:intermediate": 53999,
+    "mana:superior": 690000,
+    "soul:intermediate": 49999,
+    "soul:superior": 600000
+   }
+  },
+  "2316": {
+   "amp": 129000,
+   "at": "2026-12-15T12:43:53.962000Z",
+   "faction": "Asmodian",
+   "listings": 54,
+   "name": "Kromede",
+   "region": "EU",
+   "stones": {
+    "mana:intermediate": 39999,
+    "mana:superior": 670000,
+    "soul:intermediate": 21999,
+    "soul:superior": 549989
+   }
+  },
+  "2317": {
+   "amp": 130986,
+   "at": "2026-12-15T12:43:55.753000Z",
+   "faction": "Asmodian",
+   "listings": 31,
+   "name": "Quai",
+   "region": "EU",
+   "stones": {
+    "mana:intermediate": 47900,
+    "mana:superior": 848999,
+    "soul:intermediate": 33450,
+    "soul:superior": 500000
+   }
+  },
+  "2318": {
+   "amp": 140000,
+   "at": "2026-12-15T12:43:57.512000Z",
+   "faction": "Asmodian",
+   "listings": 70,
+   "name": "Baba",
+   "region": "EU",
+   "stones": {
+    "mana:intermediate": 48998,
+    "mana:superior": 644999,
+    "soul:intermediate": 31500,
+    "soul:superior": 665000
+   }
+  },
+  "2319": {
+   "amp": 140000,
+   "at": "2026-12-15T12:43:59.372000Z",
+   "faction": "Asmodian",
+   "listings": 37,
+   "name": "Fafnir",
+   "region": "EU",
+   "stones": {
+    "mana:intermediate": 25555,
+    "mana:superior": 599990,
+    "soul:intermediate": 45555,
+    "soul:superior": 600000
+   }
+  },
+  "2320": {
+   "amp": 168999,
+   "at": "2026-12-15T12:44:01.088000Z",
+   "faction": "Asmodian",
+   "listings": 3,
+   "name": "Indnath",
+   "region": "EU",
+   "stones": {
+    "mana:intermediate": 32000,
+    "mana:superior": 922994,
+    "soul:intermediate": 96000,
+    "soul:superior": 299999
+   }
+  },
+  "2321": {
+   "amp": 134999,
+   "at": "2026-12-15T12:44:02.677000Z",
+   "faction": "Asmodian",
+   "listings": 23,
+   "name": "Agnita",
+   "region": "EU",
+   "stones": {
+    "mana:intermediate": 58000,
+    "mana:superior": 689999,
+    "soul:intermediate": 38000,
+    "soul:superior": 650000
+   }
+  },
+  "2322": {
+   "amp": 166000,
+   "at": "2026-12-15T12:44:04.236000Z",
+   "faction": "Asmodian",
+   "listings": 46,
+   "name": "Atiel",
+   "region": "EU",
+   "stones": {
+    "mana:intermediate": 558000,
+    "mana:superior": 749900,
+    "soul:intermediate": 37000,
+    "soul:superior": 550000
+   }
+  },
+  "2323": {
+   "amp": 140000,
+   "at": "2026-12-15T12:44:05.822000Z",
+   "faction": "Asmodian",
+   "listings": 20,
+   "name": "Tassin",
+   "region": "EU",
+   "stones": {
+    "mana:intermediate": 49998,
+    "mana:superior": 820000,
+    "soul:intermediate": 29999,
+    "soul:superior": 599998
+   }
+  },
+  "2401": {
+   "amp": 192497,
+   "at": "2026-12-15T12:44:07.566000Z",
+   "faction": "Asmodian",
+   "listings": 35,
+   "name": "Israphel",
+   "region": "LA",
+   "stones": {
+    "mana:intermediate": 69997,
+    "mana:superior": 799997,
+    "soul:intermediate": 88886,
+    "soul:superior": 699998
+   }
+  },
+  "2402": {
+   "amp": 199000,
+   "at": "2026-12-15T12:44:09.302000Z",
+   "faction": "Asmodian",
+   "listings": 32,
+   "name": "Zikel",
+   "region": "LA",
+   "stones": {
+    "mana:intermediate": 380000,
+    "mana:superior": 849988,
+    "soul:superior": 649999
+   }
+  },
+  "2403": {
+   "amp": 169980,
+   "at": "2026-12-15T12:44:11.060000Z",
+   "faction": "Asmodian",
+   "listings": 27,
+   "name": "Triniel",
+   "region": "LA",
+   "stones": {
+    "mana:intermediate": 50000,
+    "mana:superior": 1000000,
+    "soul:intermediate": 40000,
+    "soul:superior": 650000
+   }
+  },
+  "2404": {
+   "amp": 202000,
+   "at": "2026-12-15T12:44:12.425000Z",
+   "faction": "Asmodian",
+   "listings": 55,
+   "name": "Lumiel",
+   "region": "LA",
+   "stones": {
+    "mana:intermediate": 69899,
+    "mana:superior": 988000,
+    "soul:intermediate": 90000,
+    "soul:superior": 699995
+   }
+  },
+  "2405": {
+   "amp": 199000,
+   "at": "2026-12-15T12:44:14.277000Z",
+   "faction": "Asmodian",
+   "listings": 50,
+   "name": "Marchutan",
+   "region": "LA",
+   "stones": {
+    "mana:intermediate": 69991,
+    "mana:superior": 739999,
+    "soul:intermediate": 72991,
+    "soul:superior": 999999
+   }
+  },
+  "2406": {
+   "amp": 222222,
+   "at": "2026-12-15T12:44:15.932000Z",
+   "faction": "Asmodian",
+   "listings": 3,
+   "name": "Azphel",
+   "region": "LA",
+   "stones": {
+    "mana:intermediate": 150000,
+    "mana:superior": 600000,
+    "soul:intermediate": 65000,
+    "soul:superior": 700000
+   }
+  },
+  "2501": {
+   "amp": 144000,
+   "at": "2026-12-15T12:44:17.851000Z",
+   "faction": "Asmodian",
+   "listings": 50,
+   "name": "Israphel",
+   "region": "AS",
+   "stones": {
+    "mana:intermediate": 44554,
+    "mana:superior": 744444,
+    "soul:intermediate": 27500,
+    "soul:superior": 719979
+   }
+  },
+  "2502": {
+   "amp": 138885,
+   "at": "2026-12-15T12:44:19.541000Z",
+   "faction": "Asmodian",
+   "listings": 92,
+   "name": "Zikel",
+   "region": "AS",
+   "stones": {
+    "mana:intermediate": 88888,
+    "mana:superior": 750000,
+    "soul:intermediate": 25000,
+    "soul:superior": 700000
+   }
+  },
+  "2503": {
+   "amp": 119999,
+   "at": "2026-12-15T12:44:21.046000Z",
+   "faction": "Asmodian",
+   "listings": 115,
+   "name": "Triniel",
+   "region": "AS",
+   "stones": {
+    "mana:intermediate": 65000,
+    "mana:superior": 999887,
+    "soul:intermediate": 36398,
+    "soul:superior": 620999
+   }
   },
   "2504": {
-   "amp": 152888,
-   "at": "2026-12-15T08:44:21.822000Z",
+   "amp": 149877,
+   "at": "2026-12-15T12:44:22.452000Z",
    "faction": "Asmodian",
-   "listings": 15,
+   "listings": 39,
    "name": "Lumiel",
-   "region": "AS"
+   "region": "AS",
+   "stones": {
+    "mana:intermediate": 47800,
+    "mana:superior": 810000,
+    "soul:superior": 750000
+   }
   },
   "2505": {
-   "amp": 150000,
-   "at": "2026-12-15T08:44:23.763000Z",
+   "amp": 156666,
+   "at": "2026-12-15T12:44:24.608000Z",
    "faction": "Asmodian",
-   "listings": 26,
+   "listings": 23,
    "name": "Marchutan",
-   "region": "AS"
+   "region": "AS",
+   "stones": {
+    "mana:superior": 799988,
+    "soul:intermediate": 26000,
+    "soul:superior": 600000
+   }
   },
   "2506": {
    "amp": 151797,
-   "at": "2026-12-15T08:44:25.344000Z",
+   "at": "2026-12-15T12:44:26.260000Z",
    "faction": "Asmodian",
-   "listings": 55,
+   "listings": 42,
    "name": "Azphel",
-   "region": "AS"
+   "region": "AS",
+   "stones": {
+    "mana:intermediate": 44999,
+    "mana:superior": 750000,
+    "soul:intermediate": 29999,
+    "soul:superior": 449970
+   }
   },
   "2507": {
-   "amp": 155000,
-   "at": "2026-12-15T08:44:27.019000Z",
+   "amp": 160000,
+   "at": "2026-12-15T12:44:28.152000Z",
    "faction": "Asmodian",
    "listings": 28,
    "name": "Ereshkigal",
-   "region": "AS"
+   "region": "AS",
+   "stones": {
+    "mana:intermediate": 49800,
+    "mana:superior": 699200,
+    "soul:intermediate": 32767,
+    "soul:superior": 601400
+   }
   },
   "2508": {
-   "amp": 142222,
-   "at": "2026-12-15T08:44:28.782000Z",
+   "amp": 150000,
+   "at": "2026-12-15T12:44:29.833000Z",
    "faction": "Asmodian",
-   "listings": 30,
+   "listings": 26,
    "name": "Beritra",
-   "region": "AS"
+   "region": "AS",
+   "stones": {
+    "mana:intermediate": 48000,
+    "mana:superior": 750000,
+    "soul:intermediate": 30000,
+    "soul:superior": 741111
+   }
   },
   "2509": {
    "amp": 155000,
-   "at": "2026-12-15T08:44:30.729000Z",
+   "at": "2026-12-15T12:44:31.619000Z",
    "faction": "Asmodian",
-   "listings": 76,
+   "listings": 65,
    "name": "Nemon",
-   "region": "AS"
+   "region": "AS",
+   "stones": {
+    "mana:intermediate": 45000,
+    "mana:superior": 799999,
+    "soul:superior": 699985
+   }
   },
   "2510": {
-   "amp": 157000,
-   "at": "2026-12-15T08:44:32.487000Z",
+   "amp": 157581,
+   "at": "2026-12-15T12:44:33.283000Z",
    "faction": "Asmodian",
-   "listings": 46,
+   "listings": 60,
    "name": "Hadala",
-   "region": "AS"
+   "region": "AS",
+   "stones": {
+    "mana:intermediate": 40000,
+    "mana:superior": 699999,
+    "soul:intermediate": 28888,
+    "soul:superior": 510000
+   }
   }
  },
  "source": "https://aion2.exchange"

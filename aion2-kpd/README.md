@@ -89,6 +89,8 @@ Slots 23/24, 22 and 17 in NC's lookup. `extraTrack` (kpd.js) gives every Enhance
 
 The lookup passes each piece's stones and slot count. `stoneSetCp` values the set held; `stoneDist` is every set one engraving can leave; `stoneRules` prices "engrave until the set is worth at least this" for a spread of bars. An engraving rerolls every slot and replaces the set, 500 Kinah a slot plus the stone. The page (`stoneAll`) picks the best bar and stone grade at your price and hands every bar to the target solver as one group per piece (`kind: 'stone'`). Superior odds are Aion 2 Maps' read of the client. Intermediate tier odds (70/25/5), the `other` lump and Evasion are fitted to the Build Analyzer's figures on one 114k Ranger, so treat them as guesses. `STONE_PRICE` is Nezekan on 2026-12-15, typed over on the page (`st.stonePrice`); not refreshed by `fetch_prices.py`. Abyssal and Lesser stones are not modelled.
 
+The table marks each held stone (`stoneMark`: strong is a line only 15 in 100 Superior rolls match, weak is below the average line) and calls each piece Roll or Settle, with the average engravings and the count nine players in ten finish by (`triesBy`). `fetch_prices.py` now bakes the four stones' lowest listings per server into `prices.json` (`stones`), and the page uses them before the built-in Nezekan figures.
+
 `tune` now sets Critical Hit at `7 + 0.005 x cp / 1000` a point (7.56, 7.5 and 8.4 read at 114k, 180k and 276k): it does not follow Attack.
 
 ## Guesses to settle
