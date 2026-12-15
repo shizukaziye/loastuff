@@ -66,6 +66,7 @@ async function character(serverId, name) {
         main: (d.mainStats || []).map((m) => ({ id: m.id, name: m.name, value: m.value, extra: m.extra, amp: !!m.exceed })),
         lines: (d.subStats || []).map((m) => ({ id: m.id, name: m.name, value: m.value })),
         skills: (d.subSkills || []).map((m) => ({ id: m.id, name: m.name, level: m.level })),
+        stoneSlots: d.magicStoneSlotCount || 0,
         stones: (d.magicStoneStat || []).map((m) => ({ id: m.id, name: m.name, value: m.value, grade: m.grade }))
       });
     } catch (err) { return Object.assign(base, { error: 'detail' }); }

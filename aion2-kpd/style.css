@@ -116,14 +116,14 @@ tr.in .bar i { background: var(--accent-fill); }
 .step .what { display: grid; gap: 4px; }
 .sm-h { margin: 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; font-size: .84rem; }
 .sm-h .cpv { color: var(--accent); font-variant-numeric: tabular-nums; }
-.k-hone .tag { background: var(--series-1); } .k-sync .tag { background: var(--series-3); } .k-craft .tag { background: var(--accent-fill); }
+.k-hone .tag { background: var(--series-1); } .k-sync .tag { background: var(--series-3); } .k-craft .tag { background: var(--accent-fill); } .k-stone .tag { background: var(--series-4, #c59bff); }
 .step .pc { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .step .what { min-width: 0; color: var(--ink-2); }
 .step .what b { color: var(--ink); font-weight: 600; }
 .step .cpv { text-align: right; font-variant-numeric: tabular-nums; color: var(--accent); }
 .step .cost { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; font-variant-numeric: tabular-nums; }
 .step .cost i { justify-self: end; height: 8px; border-radius: 2px; background: var(--line-strong); min-width: 2px; }
-.k-hone .cost i { background: var(--series-1); } .k-sync .cost i { background: var(--series-3); } .k-craft .cost i { background: var(--accent-fill); }
+.k-hone .cost i { background: var(--series-1); } .k-sync .cost i { background: var(--series-3); } .k-craft .cost i { background: var(--accent-fill); } .k-stone .cost i { background: var(--series-4, #c59bff); }
 .step-more { margin: -2px 0 6px 20px; padding: 8px 12px; border-left: 2px solid var(--line-strong); display: grid; gap: 8px; justify-items: start; }
 .step-more table { font-size: .8rem; width: auto; min-width: min(100%, 460px); }
 .step-more td { padding: 3px 10px 3px 0; border: 0; }
@@ -160,7 +160,7 @@ details#syncOdds .ctrl-row { margin-top: 12px; }
 .mat input { text-align: right; }
 
 /* Runes, Amulet, Belt */
-#xTbl td .sub { display: block; font-size: .72rem; color: var(--muted); font-weight: 400; }
+#xTbl td .sub, #stTbl td .sub { display: block; font-size: .72rem; color: var(--muted); font-weight: 400; }
 #xTbl td.risk .sub { color: var(--serious, var(--warn)); }
 /* ---------- Stigma and Daevanion ---------- */
 .bps-k { align-self: center; font-size: .7rem; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-right: 4px; }
