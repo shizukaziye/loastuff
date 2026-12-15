@@ -78,7 +78,8 @@
     const gear = {};
     for (const s of K.SLOTS) gear[s.key] = { ilvl: 86, enh: 10, amp: 0, cap: 5, name: '', off: '', lines: null, crafted: null };
     return { v: 1, mv: 2, sheet: DEFAULT, metric: 'cp', cp: 0, target: 0, wtype: 'bow', keep: false, skillCp: 0, mats: {}, open: '', lam: { dmg: METRIC.dmg.start, cp: METRIC.cp.start }, server: '1102', name: '',
-      prices: { amp: null, enh: 30, sync: 1000000 }, critBuff: critBuffOf(DEFAULT), skill: 0, held: 0, tier: 94, tab: 'weapon', pool: 'weapon', gear, who: '' };
+      prices: { amp: null, enh: 30, sync: 1000000 }, critBuff: critBuffOf(DEFAULT), skill: 0, held: 0, tier: 94, tab: 'weapon', pool: 'weapon', gear, who: '',
+      skills: null, boards: null, grow: { stigma: false, board: false, ariel: false }, pts: K.STIGMA_POINTS, crystals: K.CRYSTALS.stat, arielCrystals: K.CRYSTALS.ariel };
   }
   /* a piece's Soul Binding lines as the lookup read them: [{ name, value, pct }], or null when set by hand */
   function cleanLines(a) {
@@ -109,6 +110,10 @@
     if (K.TIER[d.tier]) b.tier = Number(d.tier);
     if (K.SLOT[d.tab]) b.tab = d.tab;
     if (K.POOLS[d.pool]) b.pool = d.pool;
+    // the lookup's own lists, kept as read
+    if (Array.isArray(d.skills) && Array.isArray(d.boards)) { b.skills = d.skills; b.boards = d.boards; }
+    if (d.grow) for (const k in b.grow) b.grow[k] = !!d.grow[k];
+    for (const k of ['pts', 'crystals', 'arielCrystals']) if (d[k] >= 0 && d[k] !== null) b[k] = Math.round(Number(d[k]));
     if (d.gear) for (const s of K.SLOTS) {
       const g = d.gear[s.key]; if (!g) continue;
       const pc = K.piece(s.key, g);
@@ -139,6 +144,7 @@
     // the target planner always counts Combat Power
     c.syncCp = st.metric === 'cp' ? c.sync : syncAll(c, 'cp'); c.craftCp = st.metric === 'cp' ? c.craft : craftAll(c, 'cp');
     c.sol = solve(c);
+    c.grow = growCalc(); c.extras = growExtras(c.grow);
     // Syncs that pay at your price, on pieces whose lines were read
     c.syncPlan = { cost: 0, gain: 0, n: 0 };
     for (const k in c.sync) for (const a of c.sync[k]) if (a.known && a.best) { c.syncPlan.cost += a.best.kinah; c.syncPlan.gain += a.best.eGain; c.syncPlan.n++; }
@@ -527,11 +533,18 @@
     const now = st.cp, first = Math.floor(now / 10000) * 10000 + 10000, target = st.target > now ? st.target : first;
     if (document.activeElement !== $('f-cp')) $('f-cp').value = now || '';
     if (document.activeElement !== $('f-target')) $('f-target').value = target;
-    const sol = c.sol, res = sol.at(target - now);
+    // Stigma and boards cost no Kinah: what is switched on comes off the Combat Power the gear has to find
+    const free = c.extras.filter((x) => st.grow[x.key] && x.cp >= 1), freeCp = free.reduce((a, x) => a + x.cp, 0);
+    const sol = c.sol, res = sol.at(target - now - freeCp);
+    const gb = clear($('tgGrow'));
+    if (c.extras.length) gb.append(h('span', { class: 'bps-k', text: 'No Kinah' }));
+    for (const x of c.extras) gb.append(h('button', { class: 'bp' + (st.grow[x.key] ? ' on' : '') + (x.cp >= 1 ? '' : ' off'), type: 'button', 'aria-pressed': st.grow[x.key] ? 'true' : 'false', disabled: x.cp >= 1 ? null : '',
+      title: 'Count this as done, so the gear has less to find', onclick: () => { st.grow[x.key] = !st.grow[x.key]; save(); render(); } },
+      h('b', { text: x.name }), h('span', { text: x.cp >= 1 ? `+${fmtN(x.cp)} · ${x.cost}` : 'nothing left' })));
     // every 10,000 from here
     const cb = clear($('tgChips'));
     for (let t = first, n = 0; n < 6; t += 10000, n++) {
-      const r = sol.at(t - now);
+      const r = sol.at(t - now - freeCp);
       cb.append(h('button', { class: 'bp' + (t === target ? ' on' : '') + (r.ok ? '' : ' off'), type: 'button', onclick: () => { st.target = t; st.open = ''; save(); render(); } },
         h('b', { text: fmtN(t / 1000) + 'k' }), h('span', { text: r.ok ? fmtK(r.cost) : 'out of reach' })));
       if (!r.ok) break;
@@ -541,7 +554,10 @@
       sum.append(h('p', { class: 'v', text: 'Out of reach' }), h('p', { class: 's', text: `Everything charted adds ${fmtN(sol.reach >= 60000 ? 60000 : sol.reach)}${sol.reach >= 60000 ? ' or more' : ''}: up to ${fmtN(now + Math.min(60000, sol.reach))}.` }));
     } else {
       const picks = res.picks.map((x) => x.option).sort((a, b) => a.cost / a.cp - b.cost / b.cp), max = picks.reduce((m, o) => Math.max(m, o.cost), 1);
-      sum.append(h('p', { class: 'v' }, h('b', { text: fmtK(res.cost) }), ' Kinah'), h('p', { class: 's', text: `+${fmtN(res.cp)} Combat Power in ${picks.length} step${picks.length === 1 ? '' : 's'}, on average` }));
+      sum.append(h('p', { class: 'v' }, h('b', { text: fmtK(res.cost) }), ' Kinah'), h('p', { class: 's', text: `+${fmtN(res.cp)} Combat Power in ${picks.length} step${picks.length === 1 ? '' : 's'}, on average` + (freeCp ? `, after +${fmtN(freeCp)} from ${free.map((x) => x.name).join(', ')}` : '') }));
+      for (const x of free) list.append(h('div', { class: 'step k-grow', role: 'button', tabindex: 0, onclick: () => $('grow').scrollIntoView({ behavior: 'smooth' }) },
+        h('span', { class: 'pc', text: x.name }), h('span', { class: 'what' }, h('span', { class: 'ln' }, h('span', { class: 'tag', text: 'Free' }), h('span', null, x.what.map((w, i) => [i ? ', ' : '', w])))),
+        h('span', { class: 'cpv', text: '+' + fmtN(x.cp) }), h('span', { class: 'cost' }, h('i', { style: 'width:2%', 'aria-hidden': 'true' }), h('span', { text: x.cost }))));
       const by = new Map();
       for (const o of picks) { const k = o.track.piece.slot; if (!by.has(k)) by.set(k, { slot: o.slot, key: k, items: [], cost: 0, cp: 0 }); const g = by.get(k); g.items.push(o); g.cost += o.cost; g.cp += o.cp; }
       const rows = [...by.values()].sort((x, y) => x.cost / x.cp - y.cost / y.cp), top = rows.reduce((mx, g) => Math.max(mx, g.cost), 1);
@@ -557,7 +573,7 @@
           h('span', { class: 'cost' }, h('i', { style: `width:${Math.max(2, 100 * g.cost / top).toFixed(0)}%`, 'aria-hidden': 'true' }), h('span', { text: fmtK(g.cost) }))));
         if (open) for (const o of g.items) list.append(h('div', { class: 'step-more' }, h('p', { class: 'sm-h' }, line(o), h('span', { class: 'cpv', text: ` +${fmtN(o.cp)} for ${fmtK(o.cost)}` })), stepMore(o)));
       }
-      if (!picks.length) list.append(h('p', { class: 'dim', text: 'You are there already.' }));
+      if (!picks.length && !free.length) list.append(h('p', { class: 'dim', text: 'You are there already.' }));
     }
     const P = c.plan, SP = c.syncPlan, effCp = st.metric === 'cp' ? P.cp + SP.gain * K.CP_UNIT : P.cp;
     $('tgNote').textContent = (now ? '' : 'Type your Combat Power, or look your character up, to plan against real breakpoints. ')
@@ -567,6 +583,113 @@
     const hv = clear($('heroV'));
     if (res.ok) hv.append(h('b', { text: fmtK(res.cost) }), ' Kinah for ', h('b', { text: '+' + fmtN(res.cp) })); else hv.append('Out of reach of what is charted');
     $('heroS').textContent = `At ${fmtK(c.lam)} Kinah ${c.M.per}, your price buys ${c.M.total((st.metric === 'cp' ? P.cp / 100 : P.gain * 100) + SP.gain * 100)} for ${fmtK(P.cost + SP.cost)}.`;
+  }
+
+  /* ---------- Stigma and Daevanion ---------- */
+  /* The sums take a second, so they are kept until the lookup, the Combat Power or a budget changes. */
+  let growMemo = { key: '', boards: null, val: null };
+  function growCalc() {
+    if (!st.boards || !st.skills) return null;
+    const key = [st.cp, st.pts, st.crystals, st.arielCrystals].join('|');
+    if (growMemo.boards === st.boards && growMemo.key === key) return growMemo.val;
+    K.tune(st.cp);
+    const val = { stigma: K.stigmaPlan(st.skills, st.pts), stat: K.boardPlan(st.boards, st.skills, 'stat', st.crystals),
+      ariel: K.boardPlan(st.boards, st.skills, 'ariel', st.arielCrystals), azphel: K.boardPlan(st.boards, st.skills, 'azphel', 0) };
+    growMemo = { key, boards: st.boards, val };
+    return val;
+  }
+  /* what the three switches at the top add to the plan: [{ key, name, cp, cost (text), what (nodes) }] */
+  function growExtras(g) {
+    if (!g) return [];
+    const out = [], sg = g.stigma;
+    out.push({ key: 'stigma', name: 'Stigma', cp: sg.best.gain, cost: `${fmtN(sg.best.pts)} points`,
+      what: sg.rows.filter((r) => r.to > r.level).map((r) => [h('b', { text: r.name || 'Empty slot' }), ` ${r.level} → ${r.to}`]) });
+    for (const [key, name] of [['stat', 'Stat boards'], ['ariel', 'Ariel']]) {
+      const p = g[key]; if (!p || !p.best) continue;
+      const more = p.best.spent - p.spent;
+      out.push({ key: key === 'stat' ? 'board' : 'ariel', name, cp: p.best.gain, cost: (more > 0 ? `${fmtN(more)} crystals` : 'no crystals') + (p.best.drop.length ? ' + reset' : ''),
+        what: [[`open ${p.best.take.length} node${p.best.take.length === 1 ? '' : 's'}`, p.best.drop.length ? `, close ${p.best.drop.length}` : '']] });
+    }
+    return out;
+  }
+  const GRADE = { Common: 'g1', Rare: 'g2', Legend: 'g3', Unique: 'g4' };
+  /* nodes as counted chips: "Attack Bonus +3 ×2" */
+  function nodeChips(nodes, max) {
+    const by = new Map();
+    for (const n of nodes) by.set(n.label, (by.get(n.label) || 0) + 1);
+    const all = [...by.entries()].sort((a, b) => b[1] - a[1]), box = h('span', { class: 'chips' });
+    for (const [label, n] of all.slice(0, max)) box.append(h('span', { class: 'chip', text: n > 1 ? `${label} ×${n}` : label }));
+    if (all.length > max) box.append(h('span', { class: 'chip more', text: `+${all.length - max} more` }));
+    return box;
+  }
+  function boardMaps(p) {
+    const M = p.M, plan = p.best, wrap = h('div', { class: 'maps' });
+    for (const id of M.ids) {
+      const ns = M.nodes.filter((n) => n.board === id); if (!ns.length) continue;
+      const r0 = Math.min(...ns.map((n) => n.r)), c0 = Math.min(...ns.map((n) => n.c)), cols = Math.max(...ns.map((n) => n.c)) - c0 + 1;
+      const grid = h('div', { class: 'map', style: `grid-template-columns:repeat(${cols},var(--cell))`, role: 'img', 'aria-label': ns[0].boardName + ' board' });
+      let open = 0, spent = 0, tot = 0;
+      for (const n of ns) {
+        const keep = plan ? plan.state.open[n.i] : n.was, cp = n.skill ? K.nodeGain(M, p.now, n, true) : n.stat;
+        if (!n.start) { tot += n.cost; if (n.was) { open++; spent += n.cost; } }
+        const cls = 'cell ' + (n.start ? 'start' : (GRADE[n.grade] || 'g1') + (n.was ? ' on' : '') + (n.was && !keep ? ' drop' : '') + (!n.was && keep ? ' take' : '') + (n.skill ? ' sk' : ''));
+        grid.append(h('i', { class: cls, style: `grid-row:${n.r - r0 + 1};grid-column:${n.c - c0 + 1}`,
+          title: n.start ? 'Start' : `${n.label} · ${n.cost} crystal${n.cost > 1 ? 's' : ''} · ${n.was ? 'open' : '+' + fmtN(cp) + ' Combat Power'}${n.was && !keep ? ' · close it' : ''}${!n.was && keep ? ' · open it' : ''}${n.guess ? ' · a guess' : ''}` }));
+      }
+      wrap.append(h('figure', { class: 'mapbox' }, h('figcaption', null, h('b', { text: ns[0].boardName }), h('span', { text: ` ${spent} / ${tot}` })), grid));
+    }
+    return wrap;
+  }
+  function boardBlock(title, p, capId, capKey) {
+    const box = h('div', { class: 'grow-block' });
+    const cap = h('label', { class: 'ctrl sm' }, 'Crystals you can hold', h('span', { class: 'inp' }, h('input', { type: 'number', id: capId, min: 0, step: 1, value: st[capKey], inputmode: 'numeric',
+      onchange: (e) => { st[capKey] = Math.max(0, Math.round(num(e.target.value))); save(); render(); } })));
+    box.append(h('div', { class: 'grow-h' }, h('h3', { text: title }), cap));
+    const facts = h('div', { class: 'facts' });
+    const fact = (k, v, s, on) => facts.append(h('div', { class: 'fact' + (on ? ' on' : '') }, h('span', { class: 'k', text: k }), h('b', { text: v }), h('span', { class: 's', text: s })));
+    fact('Open now', '+' + fmtN(p.cp), `${p.spent} of ${p.total} crystals`);
+    fact('Same crystals, best route', p.same.gain >= 1 ? '+' + fmtN(p.same.gain) : 'no gain', p.same.gain >= 1 ? `close ${p.same.drop.length}, open ${p.same.take.length}` : 'nothing better found', p.same.gain >= 1);
+    fact(`At ${fmtN(p.best.budget)} crystals`, '+' + fmtN(p.best.gain), `${fmtN(p.best.spent - p.spent)} more crystals`, p.best.gain >= 1);
+    fact('Every node', '+' + fmtN(p.full.gain), `${fmtN(p.full.crystals)} more crystals`);
+    box.append(facts, boardMaps(p));
+    box.append(h('p', { class: 'legend' }, h('i', { class: 'cell g1 on' }), 'stat', h('i', { class: 'cell g2 on sk' }), 'Passive +1', h('i', { class: 'cell g3 on sk' }), 'Active +1', h('i', { class: 'cell g4 on' }), 'core',
+      h('i', { class: 'cell g1' }), 'not open', h('i', { class: 'cell g1 take' }), 'open it', h('i', { class: 'cell g1 on drop' }), 'close it'));
+    const tb = h('tbody'), row = (k, v) => tb.append(h('tr', null, h('th', { text: k }), h('td', null, v)));
+    if (p.best.take.length) row('Open', nodeChips(p.best.take, 8));
+    if (p.best.drop.length) row('Close', nodeChips(p.best.drop, 8));
+    if (p.buys.length) row('Best next', h('span', { class: 'chips' }, p.buys.slice(0, 5).map((x) => h('span', { class: 'chip', title: x.path.length > 1 ? `${x.path.length} nodes on the way` : '', text: `${x.node.label} · ${x.cost}c · +${fmtN(x.gain)}` }))));
+    box.append(h('table', { class: 'grow-t' }, tb));
+    return box;
+  }
+  function renderGrow(c) {
+    const g = c.grow, tiles = clear($('growTiles')), body = clear($('growBody'));
+    if (!g) { $('growNote').textContent = 'Look your character up at the top to read its Stigma and Daevanion boards.'; return; }
+    const tile = (k, v, s) => tiles.append(h('div', { class: 'tile' }, h('p', { class: 'k', text: k }), h('p', { class: 'v', text: v }), h('p', { class: 's', text: s })));
+    const sg = g.stigma;
+    tile('Stigma', '+' + fmtN(sg.cp), `+${fmtN(sg.best.gain)} at ${fmtN(st.pts)} points · +${fmtN(sg.full.gain)} all at 20`);
+    if (g.stat) tile('Stat boards', '+' + fmtN(g.stat.cp), `+${fmtN(g.stat.best.gain)} at ${fmtN(g.stat.best.budget)} crystals · +${fmtN(g.stat.full.gain)} full`);
+    if (g.ariel) tile('Ariel', '+' + fmtN(g.ariel.cp), `+${fmtN(g.ariel.best.gain)} at ${fmtN(g.ariel.best.budget)} crystals · +${fmtN(g.ariel.full.gain)} full`);
+    if (g.azphel) tile('Azphel', '+' + fmtN(g.azphel.cp), 'PvP stats add no Combat Power');
+    // Stigma: one row a slot
+    const sb = h('div', { class: 'grow-block' });
+    sb.append(h('div', { class: 'grow-h' }, h('h3', { text: 'Stigma' }), h('label', { class: 'ctrl sm' }, 'Points you can hold', h('span', { class: 'inp' }, h('input', { type: 'number', id: 'f-pts', min: 0, step: 1, value: st.pts, inputmode: 'numeric',
+      onchange: (e) => { st.pts = Math.max(0, Math.round(num(e.target.value))); save(); render(); } })))));
+    for (const r of sg.rows) {
+      const bar = h('span', { class: 'lvbar', role: 'img', 'aria-label': `level ${r.level} of 20` });
+      for (let n = 1; n <= K.STIGMA_CAP; n++) bar.append(h('i', { class: (n <= r.level ? 'on' : n <= r.to ? 'to' : '') + (n % 5 === 0 ? ' perk' : '') }));
+      sb.append(h('div', { class: 'grow-row' + (r.gain ? '' : ' done') }, h('span', { class: 'pc', text: r.name || 'Empty slot' }), bar,
+        h('span', { class: 'lv', text: r.level < K.STIGMA_CAP ? `${r.level} → ${K.STIGMA_CAP}` : String(r.level) }),
+        h('span', { class: 'cpv', text: r.gain ? '+' + fmtN(r.gain) : 'max', title: 'Combat Power from here to level 20' }),
+        h('span', { class: 'cost', text: r.pts ? `${r.pts} points` : '' })));
+    }
+    const shards = Math.min(K.SHARDS_FOR_KINAH, sg.full.pts);
+    sb.append(h('p', { class: 'legend' }, h('i', { class: 'pip on' }), 'held', h('i', { class: 'pip to' }), `next ${sg.best.pts} points`, h('i', { class: 'pip perk' }), 'perk level',
+      h('span', { class: 'dim', text: ` · ${fmtN(sg.spent)} points spent · ${shards} shards sell for Kinah: ${fmtK(shards * K.SHARD_KINAH)}` })));
+    body.append(sb);
+    if (g.stat) body.append(boardBlock('Daevanion: Nezekan, Zikel, Vaizel, Triniel', g.stat, 'f-crystals', 'crystals'));
+    if (g.ariel) body.append(boardBlock('Daevanion: Ariel', g.ariel, 'f-arielCrystals', 'arielCrystals'));
+    $('growNote').textContent = 'Read from NC’s lookup. Combat Power per skill level and per node is what Aion 2 Maps’ Build Analyzer showed on one Cleric at 180,000, scaled to your Combat Power. '
+      + 'Guesses: Stigma levels under 9, the three Damage Tolerance stats. The best route is a search, not a proof, and it chases Combat Power only: it will close a damage node for a skill level. A reset costs 500 Kinah a node.';
   }
 
   /* ---------- crafting ---------- */
@@ -634,6 +757,7 @@
           lines: cleanLines((g.lines || []).map((l) => ({ name: l.name, value: parseFloat(l.value), pct: /%/.test(String(l.value)) }))) };
       }
       st.name = name;
+      st.skills = Array.isArray(d.skills) ? d.skills : null; st.boards = Array.isArray(d.boards) && d.boards.some((b) => b.nodes) ? d.boards : null;
       if (d.character.cp > 0) { st.cp = Math.round(d.character.cp); st.target = 0; }
       const wt = { Cleric: 'mace', Ranger: 'bow', Gladiator: 'greatsword', Templar: 'longsword', Assassin: 'dagger', Sorcerer: 'spellbook', Spiritmaster: 'orb', Chanter: 'staff' }[d.character.className];
       if (wt) st.wtype = wt;
@@ -652,7 +776,7 @@
   function render() {
     syncRail();
     const c = C = ctx();
-    renderTarget(c); renderPlan(c); renderPiece(c); renderSyncPieces(c); renderSync(c); renderCraft(c); renderLadder(c);
+    renderTarget(c); renderGrow(c); renderPlan(c); renderPiece(c); renderSyncPieces(c); renderSync(c); renderCraft(c); renderLadder(c);
   }
   function bindNum(id, set) {
     $(id).addEventListener('input', (e) => { set(e.target.value === '' ? null : Math.max(0, num(e.target.value))); save(); render(); });

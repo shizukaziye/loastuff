@@ -1,7 +1,9 @@
 /* /api/aion2-lookup: the Pages Function behind the KPD Chart's "Read your gear" (aion2-kpd/).
 
    GET /api/aion2-lookup?server=1102&name=Limerent
-     -> { ok, character: { name, className, cp, serverId, serverName }, gear: [ one entry per worn piece ] }
+     -> { ok, character: { name, className, cp, serverId, serverName }, gear: [ one entry per worn piece ],
+          skills: [ { id, name, kind: active | passive | stigma, level, equip } ],
+          boards: [ { id, name, open, total, nodes: [ { id, r, c, g: grade, t: type, o: open, e: [effects] } ] } ] }
 
    It asks NCSOFT's public character lookup (the same calls aion2.plaync.com's own page makes) and hands the page
    what it needs: each piece's item level, Enhance and Amplify levels, their caps, and its Soul Binding lines.
@@ -11,7 +13,8 @@
 
    Pages builds everything under functions/ and deploys it with the site: a push to main is the deploy.
 
-   One lookup is 1 search + 2 character calls + 1 call per worn piece (about 20): under the 50-subrequest limit. */
+   One lookup is 1 search + 2 character calls + 1 call per worn piece (about 20) + 1 per Daevanion board (6): under the
+   50-subrequest limit. */
 
 const NC = 'https://aion2.plaync.com/api/character';
 const SEARCH = 'https://api-search.plaync.com/aion2global/search/v2/character';
@@ -58,8 +61,20 @@ async function character(serverId, name) {
       });
     } catch (err) { return Object.assign(base, { error: 'detail' }); }
   }));
+  // Stigma arrives in the skill list under category "Dp"
+  const skills = ((eq.skill || {}).skillList || []).filter((k) => k.acquired || k.skillLevel > 0)
+    .map((k) => ({ id: k.id, name: k.name, kind: k.category === 'Dp' ? 'stigma' : k.category === 'Passive' ? 'passive' : 'active', level: k.skillLevel || 0, equip: k.equip ? 1 : 0 }));
+  // the six Daevanion boards, node by node (empty cells dropped). One call a board.
+  const boards = await Promise.all((((info.daevanion || {}).boardList) || []).map(async (b) => {
+    const base = { id: b.id, name: b.name, open: b.openNodeCount || 0, total: b.totalNodeCount || 0 };
+    try {
+      const d = await get(`${NC}/daevanion/detail?lang=en-US&characterId=${cid}&boardId=${b.id}${q}`);
+      return Object.assign(base, { nodes: (d.nodeList || []).filter((n) => n.type !== 'None')
+        .map((n) => ({ id: n.nodeId, r: n.row, c: n.col, g: n.grade, t: n.type, o: n.open ? 1 : 0, e: (n.effectList || []).map((x) => x.desc) })) });
+    } catch (err) { return Object.assign(base, { error: 'detail' }); }
+  }));
   const p = info.profile || {};
-  return { ok: true, read: new Date().toISOString(),
+  return { ok: true, read: new Date().toISOString(), skills, boards,
     character: { name: p.characterName || strip(hit.name), className: p.className || '', cp: p.combatPower || 0, level: p.characterLevel || 0, serverId: Number(serverId), serverName: p.serverName || hit.serverName || '' },
     gear };
 }
@@ -71,7 +86,7 @@ export async function onRequestGet({ request, waitUntil }) {
   if (!/^[\p{L}\p{N}]{1,24}$/u.test(name)) return json(400, { ok: false, error: 'That is not a character name.' });
 
   const store = typeof caches !== 'undefined' && caches.default;
-  const key = new Request(`https://aion2-lookup.cache/character/${server}/${encodeURIComponent(name.toLowerCase())}`);
+  const key = new Request(`https://aion2-lookup.cache/character-v2/${server}/${encodeURIComponent(name.toLowerCase())}`);
   if (store) {
     const hit = await store.match(key);
     if (hit) return new Response(hit.body, { status: 200, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': `public, max-age=${TTL}` } });
