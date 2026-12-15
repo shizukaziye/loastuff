@@ -14,7 +14,7 @@
    Pages builds everything under functions/ and deploys it with the site: a push to main is the deploy.
 
    One lookup is 1 search + 2 character calls + 1 call per worn piece (about 20) + 1 per Daevanion board (6) + 1 more
-   for each of the Belt, Amulet and two Runes: under the 50-subrequest limit. */
+   for each of the Belt, Amulet and two Runes + 1 per Arcana card (5): under the 50-subrequest limit. */
 
 const NC = 'https://aion2.plaync.com/api/character';
 const SEARCH = 'https://api-search.plaync.com/aion2global/search/v2/character';
@@ -64,7 +64,7 @@ async function character(serverId, name) {
         gradeName: d.gradeName || e.grade, ilvl: d.level, capEnh: d.maxEnchantLevel || 0, capAmp: d.maxExceedEnchantLevel || 0,
         rate: d.soulBindRate == null ? null : Number(d.soulBindRate),
         main: (d.mainStats || []).map((m) => ({ id: m.id, name: m.name, value: m.value, extra: m.extra, amp: !!m.exceed })),
-        lines: (d.subStats || []).map((m) => ({ id: m.id, name: m.name, value: m.value })),
+        lines: (d.subStats || []).map((m) => ({ id: m.id, name: m.name, value: m.value, added: m.added ? 1 : 0 })),
         skills: (d.subSkills || []).map((m) => ({ id: m.id, name: m.name, level: m.level })),
         stoneSlots: d.magicStoneSlotCount || 0,
         stones: (d.magicStoneStat || []).map((m) => ({ id: m.id, name: m.name, value: m.value, grade: m.grade }))
@@ -72,6 +72,22 @@ async function character(serverId, name) {
     } catch (err) { return Object.assign(base, { error: 'detail' }); }
   }));
   // Stigma arrives in the skill list under category "Dp"
+  // the five Arcana cards (slots 41 to 45): level, Pantheon stat, set and skill lines. One call a card.
+  const arcana = (await Promise.all(((eq.equipment || {}).equipmentList || []).filter((e) => e.slotPos >= 41 && e.slotPos <= 45).map(async (e) => {
+    try {
+      const d = await get(`${NC}/equipment/item?id=${e.id}&enchantLevel=${e.enchantLevel || 0}&characterId=${cid}&slotPos=${e.slotPos}&lang=en-US${q}`);
+      const m = (d.mainStats || [])[0] || {};
+      return { pos: e.slotPos, id: e.id, name: e.name, grade: d.gradeName || e.grade, ilvl: d.level, level: e.enchantLevel || 0, cap: d.maxEnchantLevel || 0,
+        stat: { id: m.id, name: m.name, value: m.value, extra: m.extra }, lineCap: d.subSkillCountMax || 0,
+        skills: (d.subSkills || []).map((k) => ({ id: k.id, name: k.name, level: k.level })),
+        set: d.set ? { name: d.set.name, count: d.set.equippedCount || 0 } : null };
+    } catch (err) { return null; }
+  }))).filter(Boolean).sort((a, b) => a.pos - b.pos);
+  // titles (the three worn, and how many are owned of each kind) and the pair of wings worn
+  const tl = info.title || {};
+  const titles = { owned: tl.ownedCount || 0, total: tl.totalCount || 0, worn: (tl.titleList || []).map((t) => ({ id: t.id, name: t.name, kind: t.equipCategory, owned: t.ownedCount, total: t.totalCount,
+    equip: (t.equipStatList || []).map((x) => x.desc), own: (t.statList || []).map((x) => x.desc) })) };
+  const wing = ((eq.petwing || {}).wing || {}).name || '';
   const skills = ((eq.skill || {}).skillList || []).filter((k) => k.acquired || k.skillLevel > 0)
     .map((k) => ({ id: k.id, name: k.name, kind: k.category === 'Dp' ? 'stigma' : k.category === 'Passive' ? 'passive' : 'active', level: k.skillLevel || 0, equip: k.equip ? 1 : 0 }));
   // the six Daevanion boards, node by node (empty cells dropped). One call a board.
@@ -84,7 +100,7 @@ async function character(serverId, name) {
     } catch (err) { return Object.assign(base, { error: 'detail' }); }
   }));
   const p = info.profile || {};
-  return { ok: true, read: new Date().toISOString(), skills, boards,
+  return { ok: true, read: new Date().toISOString(), skills, boards, arcana, titles, wing,
     character: { name: p.characterName || strip(hit.name), className: p.className || '', cp: p.combatPower || 0, level: p.characterLevel || 0, serverId: Number(serverId), serverName: p.serverName || hit.serverName || '' },
     gear };
 }

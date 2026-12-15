@@ -209,3 +209,13 @@ details#syncOdds .ctrl-row { margin-top: 12px; }
 #stTbl .chip.sm-strong { border-color: var(--good); color: var(--good); }
 #stTbl .chip.sm-weak { color: var(--muted); border-style: dashed; }
 #stTbl .do-roll { color: var(--accent); } #stTbl .do-keep { color: var(--good); }
+/* Soul Fuse, Arcana, Wings, Titles */
+#fuseTbl td .sub, #arcTbl td .sub { display: block; font-size: .72rem; color: var(--muted); font-weight: 400; }
+#arcTbl .chip.sm-strong { border-color: var(--good); color: var(--good); } #arcTbl .chip.sm-weak { color: var(--muted); border-style: dashed; }
+#fuseTbl .do-roll { color: var(--accent); }
+.ticks { display: flex; flex-wrap: wrap; gap: 6px; }
+.bp.tick { opacity: .55; } .bp.tick.on { opacity: 1; }
+.ticks-ctl { display: flex; gap: 6px; margin: 8px 0; }
+#titleBox details { margin-top: 10px; } #titleSum .sub { font-size: .72rem; color: var(--muted); }
+.ticks .bp { padding: 3px 8px; min-width: 0; grid-auto-flow: column; align-items: baseline; gap: 6px; }
+.ticks .bp b { font-family: var(--font-body); font-size: .8rem; font-weight: 500; }
