@@ -217,6 +217,45 @@ check('a bow takes scales and logs', K.rungBill('weapon', 'bow', 0).some((x) => 
 near('a typed price replaces the listed one', K.rungBill('ring', '', 1, { mind: 1 }).find((x) => x.key === 'mind').cost, 2, 0);
 check('every slot with a recipe has base stats and a base piece', Object.keys(K.CRAFT).every((k) => K.BASE[k] && (k === 'weapon' || K.MATS['base_' + k])) ? 1 : 0, 1, 1);
 
+// ---------- Stigma, skill levels and Daevanion ----------
+// the Build Analyzer's own steps on one Cleric (read 2026-12-15)
+near('an Active from 13 to 20', K.skillCp('active', 20) - K.skillCp('active', 13), 2700, 0);
+near('an Active from 7 to 13', K.skillCp('active', 13) - K.skillCp('active', 7), 1000, 0);
+near('an Active from 20 to 25', K.skillCp('active', 25) - K.skillCp('active', 20), 1000, 0);
+near('a Passive from 15 to 23', K.skillCp('passive', 23) - K.skillCp('passive', 15), 1900, 0);
+near('a Passive from 3 to 15', K.skillCp('passive', 15) - K.skillCp('passive', 3), 1300, 0);
+near('a Stigma from 15 to 20', K.skillCp('stigma', 20) - K.skillCp('stigma', 15), 6000, 0);
+near('a Stigma from 9 to 15', K.skillCp('stigma', 15) - K.skillCp('stigma', 9), 4700, 0);
+near('Stigma points for one to 20', K.stigmaCost(0, 20), 75, 0);
+{
+  const sk = [20, 20, 20, 16, 15].map((level, i) => ({ name: 'S' + i, kind: 'stigma', level }));
+  const sp = K.stigmaPlan(sk, 350);
+  near('Stigma points spent', sp.spent, 303, 0);
+  near('all five to 20: points', sp.full.pts, 72, 0);
+  near('all five to 20: Combat Power', sp.full.gain, 11200, 0);
+  near('350 points buy', sp.best.gain, 6000, 0);
+  check('and stay inside the budget', sp.best.pts, 0, 47);
+  near('an empty slot counts as a Stigma at 0', K.stigmaPlan(sk.slice(0, 4), 0).full.pts, 32 + 75, 0);
+}
+{
+  // a board in one line: start, MP, Attack, Critical Hit Resist, Attack. One MP node is open; the Attack next to the
+  // start is not.  [Atk] [start] [MP open] [CHR] [Atk]
+  K.tune(0);
+  const nd = (c, e, o) => ({ id: c, r: 1, c, g: 'Common', t: 'Stat', o, e: [e] });
+  const boards = [{ id: 71, name: 'T', nodes: [nd(1, 'Attack Bonus +3', 0), { id: 2, r: 1, c: 2, g: 'None', t: 'Start', o: 0, e: [] }, nd(3, 'MP +50', 1), nd(4, 'Critical Hit Resist +5', 0), nd(5, 'Attack Bonus +3', 0)] }];
+  const p = K.boardPlan(boards, [], 'stat', 1);
+  near('board: crystals spent', p.spent, 1, 0);
+  near('board: crystals to fill', p.total, 4, 0);
+  near('board: one crystal moved to Attack', p.same.gain, K.effectCp('Attack Bonus +3').cp - K.effectCp('MP +50').cp, 0.01, 2);
+  near('board: it closes the MP node', p.same.drop.length, 1, 0);
+  near('board: the best single buy is the Attack by the start', p.buys[0].cost, 1, 0);
+  near('board: every node', p.full.gain, 2 * K.effectCp('Attack Bonus +3').cp + K.effectCp('Critical Hit Resist +5').cp, 0.01, 2);
+  // a skill node is worth the level it adds
+  const sb = [{ id: 71, name: 'T', nodes: [{ id: 1, r: 1, c: 1, g: 'None', t: 'Start', o: 0, e: [] }, { id: 2, r: 1, c: 2, g: 'Legend', t: 'SkillLevel', o: 0, e: ['Bolt +1'] }] }];
+  near('board: a node that takes an Active to 20', K.boardPlan(sb, [{ name: 'Bolt', kind: 'active', level: 19 }], 'stat', 3).full.gain, 1000, 0);
+  near('board: PvP stats add nothing', K.effectCp('PvP Attack +3').cp, 0, 0);
+}
+
 // ---------- 8. the baked prices ----------
 const market = require('./prices.json');
 const amps = Object.values(market.servers).map((x) => x.amp).filter((x) => x > 0);
