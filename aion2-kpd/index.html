@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Aion 2 KPD Chart — Loseii</title>
-<meta name="description" content="Kinah per 1% damage for every Aion 2 gear step: each Enhance and Amplify level and each Soul Binding Sync, priced on one scale for your own character, with the level each piece should stop on. Global client, PvE.">
+<meta name="description" content="The cheapest road to a Combat Power target in Aion 2: every Enhance and Amplify level, Soul Binding Sync and crafted Dragon Lord piece priced on one scale for your own character. Switch the page to damage for Kinah per 1%. Global client, PvE.">
 <meta property="og:title" content="Aion 2 KPD Chart">
-<meta property="og:description" content="What every Enhance, Amplify and Sync step costs per 1% damage, on one scale, and where each piece should stop.">
+<meta property="og:description" content="The cheapest Enhance, Amplify, Sync and crafting steps to your next Combat Power breakpoint, or per 1% damage.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://www.loseii.com/aion2-kpd/">
 <link rel="canonical" href="https://www.loseii.com/aion2-kpd/">
@@ -17,16 +17,20 @@
 <link rel="stylesheet" href="/shared/tokens.css?v=1">
 <link rel="preload" href="/aion2-damage-math/fonts/marcellus-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/aion2-damage-math/style.css?v=1">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 
 <header class="mast">
   <div class="mast-in">
     <div>
-      <p class="eyebrow">Enhance · Amplify · Sync · Global client · PvE</p>
+      <p class="eyebrow">Enhance · Amplify · Sync · Crafting · Global client · PvE</p>
       <h1>Aion 2 KPD Chart</h1>
-      <p class="lede">Kinah per 1% damage. Every Enhance and Amplify level and every Sync is priced on that one scale for your own character. Set the price you would pay and the page says where each piece should stop.</p>
+      <p class="lede">Set a Combat Power target and the page finds the cheapest Enhance, Amplify, Sync and crafting steps that reach it. Every step is priced on one scale for your own character.</p>
+      <div class="seg" id="metricSeg" role="group" aria-label="What the whole page counts">
+        <button type="button" data-m="cp" aria-pressed="true">Combat Power</button>
+        <button type="button" data-m="dmg" aria-pressed="false">Damage</button>
+      </div>
     </div>
     <div class="hero">
       <p class="hero-k" id="heroK">At your price</p>
@@ -35,9 +39,10 @@
     </div>
   </div>
   <nav class="toc" aria-label="Sections">
-    <a href="#plan">Where to stop</a>
-    <a href="#piece">Level by level</a>
-    <a href="#sync">Sync</a>
+    <a href="#target">Target</a>
+    <a href="#plan">Honing</a>
+    <a href="#syncs">Sync</a>
+    <a href="#craft">Crafting</a>
     <a href="#ladder">Every step</a>
     <a href="#how">How it works</a>
     <a href="#sources">Sources</a>
@@ -74,17 +79,10 @@
       <summary>Your price</summary>
       <div class="grp-body">
         <div class="fld">
-          <label for="f-metric">Rank steps by</label>
-          <select id="f-metric">
-            <option value="dmg">Damage</option>
-            <option value="cp">Combat Power (rough)</option>
-          </select>
-        </div>
-        <div class="fld">
           <label for="f-lam" id="lamLabel">Kinah you would pay for 1% damage</label>
           <span class="inp wide"><input type="number" id="f-lam" min="0" step="100000" inputmode="numeric"></span>
           <input type="range" id="f-lamRange" min="0" max="1000" step="1" aria-labelledby="lamLabel">
-          <p class="hint" id="lamHint">Every step cheaper than this is in the plan.</p>
+          <p class="hint" id="lamHint">What you call gold efficient. Every step cheaper than this is in the plan under Honing; the target at the top ignores it.</p>
         </div>
       </div>
     </details>
@@ -121,16 +119,42 @@
           <span class="inp"><input type="number" id="f-skill" min="0" step="0.1" inputmode="decimal"><span class="u">%</span></span>
           <p class="hint">Damage. One Sync in five lands a skill line. Nobody has published what one adds, so it starts at 0.</p>
         </div>
+        <div class="fld">
+          <label for="f-skillCp">A +1 skill line is worth</label>
+          <span class="inp"><input type="number" id="f-skillCp" min="0" step="50" inputmode="numeric"></span>
+          <p class="hint">Combat Power. Also unpublished, so it starts at 0.</p>
+        </div>
       </div>
     </details>
   </aside>
 
   <div class="content">
 
+    <section id="target">
+      <div class="sec-head">
+        <h2>Hit a Combat Power target</h2>
+      </div>
+      <div class="panel">
+        <div class="tg-head">
+          <label class="ctrl">Combat Power today
+            <span class="inp"><input type="number" id="f-cp" min="0" step="100" inputmode="numeric" placeholder="e.g. 180000"></span>
+          </label>
+          <span class="tg-arrow" aria-hidden="true">&rarr;</span>
+          <label class="ctrl">Target
+            <span class="inp"><input type="number" id="f-target" min="0" step="10000" inputmode="numeric"></span>
+          </label>
+          <div class="tg-sum" id="tgSum" aria-live="polite"></div>
+        </div>
+        <div class="bps" id="tgChips" aria-label="Every 10,000 Combat Power from here"></div>
+        <div class="steps" id="tgSteps"></div>
+        <p class="note" id="tgNote"></p>
+      </div>
+    </section>
+
     <section id="plan">
       <div class="sec-head">
-        <h2>Where each piece should stop</h2>
-        <p>Set each piece to where it stands today. The gold figure is the level worth paying for at your price. A level is only named when you would stop there: some dear levels are worth taking only as the way to a cheap one. Under it, each card gives the piece's Sync plan: the line to reroll, the lines worth stopping at, and a rough rating of how much that Sync matters.</p>
+        <h2>Honing: where each piece should stop</h2>
+        <p>Set each piece to where it stands today. The gold figure is the Enhance or Amplify level worth paying for at your price. A level is only named when you would stop there: some dear levels are worth taking only as the way to a cheap one.</p>
       </div>
       <div class="panel">
         <div class="tiles" id="tiles"></div>
@@ -147,11 +171,11 @@
     <section id="piece">
       <div class="sec-head">
         <h2>Level by level</h2>
-        <p>One piece, every level from where it stands. Each row gives the step on its own and the whole road from today, so you can weigh the next step against the total. Costs are averages over many tries; the worst case is what a run of bad luck costs before pity makes the try certain.</p>
+        <p>One piece, every level from where it stands. Each row gives the step on its own and the whole road from today. Costs are averages over many tries; the worst case is what a run of bad luck costs before pity makes the try certain.</p>
       </div>
       <div class="panel">
         <div class="tabs" id="pieceTabs" role="tablist" aria-label="Piece"></div>
-        <div class="chart-wrap"><svg id="curve" viewBox="0 0 720 260" role="img" aria-label="Damage gained against Kinah spent, level by level"></svg></div>
+        <div class="chart-wrap"><svg id="curve" viewBox="0 0 720 260" role="img" aria-label="Gain against Kinah spent, level by level"></svg></div>
         <div class="tbl-wrap">
           <table id="pieceTbl">
             <thead></thead>
@@ -162,53 +186,85 @@
       </div>
     </section>
 
-    <section id="sync">
+    <section id="syncs">
       <div class="sec-head">
-        <h2>What a Sync is worth</h2>
-        <p>A Sync swaps one Soul Binding line for a random one from the slot's list. So its price per 1% depends on how picky you are: take the first line that adds damage and it is cheap; hold out for the best line and it is dear. The table finds the bar that pays best at your price.</p>
+        <h2>Sync: the lines worth rerolling</h2>
+        <p>A Sync swaps one Soul Binding line for a random one from the slot's list. Each row is one line on one piece: the line to give up, the weakest line worth settling for at your price, and every line better than that.</p>
+      </div>
+      <div class="panel">
+        <div class="tbl-wrap">
+          <table id="syncPieces">
+            <thead></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p class="note" id="syncPiecesNote"></p>
+        <details class="more" id="syncOdds">
+          <summary>Sync odds by slot</summary>
+          <div class="ctrl-row">
+            <label class="ctrl">Item level
+              <select id="f-tier">
+                <option value="78">78</option>
+                <option value="86">86</option>
+                <option value="94">94</option>
+                <option value="102">102</option>
+              </select>
+            </label>
+            <label class="ctrl" id="heldCtl">The line you give up is worth
+              <span class="inp"><input type="number" id="f-held" min="0" step="0.1" inputmode="decimal"><span class="u">%</span></span>
+            </label>
+          </div>
+          <div class="tbl-wrap">
+            <table id="syncTbl">
+              <thead></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <p class="note">Lines count at the top of their range, which is what they read once the piece is bound to 100%. "Syncs" and "Kinah" are averages. Pick a row to see the slot's whole list.</p>
+          <h3 id="syncH">Weapon</h3>
+          <div class="tbl-wrap">
+            <table id="syncRules">
+              <thead></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <p class="note" id="syncNote"></p>
+          <h3 id="syncLinesH">Every line one Sync can land</h3>
+          <div class="tbl-wrap">
+            <table id="syncLines">
+              <thead></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <section id="craft">
+      <div class="sec-head">
+        <h2>Crafting: the Dragon Lord ladder</h2>
+        <p>Each slot's crafted line climbs six rungs, item level 62 to 102, and a crafted piece rolls five Soul Binding lines where a dropped one rolls four. Each card prices the whole road for one slot: materials at Nezekan's market, Enhance and Amplify on the new piece, and the Sync for the extra line.</p>
       </div>
       <div class="panel">
         <div class="ctrl-row">
-          <label class="ctrl">Item level
-            <select id="f-tier">
-              <option value="78">78</option>
-              <option value="86">86</option>
-              <option value="94">94</option>
-              <option value="102">102</option>
-            </select>
+          <label class="ctrl">Weapon
+            <select id="f-wtype"></select>
           </label>
-          <label class="ctrl">The line you give up is worth
-            <span class="inp"><input type="number" id="f-held" min="0" step="0.1" inputmode="decimal"><span class="u">%</span></span>
-          </label>
+          <label class="chk"><input type="checkbox" id="f-keep"> An upgrade recipe keeps Enhance and Amplify levels</label>
         </div>
-        <div class="tbl-wrap">
-          <table id="syncTbl">
-            <thead><tr><th>Slot</th><th>Keep syncing until you land</th><th class="r">Syncs</th><th class="r">Kinah</th><th class="r">Damage</th><th class="r">Kinah per 1%</th><th>At your price</th></tr></thead>
-            <tbody></tbody>
-          </table>
-        </div>
-        <p class="note">Lines count at the top of their range, which is what they read once the piece is bound to 100%. "Syncs" and "Kinah" are averages. Pick a row to see the slot's whole list.</p>
-        <h3 id="syncH">Weapon</h3>
-        <div class="tbl-wrap">
-          <table id="syncRules">
-            <thead><tr><th>Stop at</th><th class="r">Chance a Sync</th><th class="r">Syncs</th><th class="r">Kinah</th><th class="r">Damage</th><th class="r">Kinah per 1%</th></tr></thead>
-            <tbody></tbody>
-          </table>
-        </div>
-        <p class="note" id="syncNote"></p>
-        <h3 id="syncLinesH">Every line one Sync can land</h3>
-        <div class="tbl-wrap">
-          <table id="syncLines">
-            <thead><tr><th>Line</th><th class="r">Range</th><th class="r">Chance a Sync</th><th class="r">Damage at top roll</th></tr></thead>
-            <tbody></tbody>
-          </table>
-        </div>
+        <div class="cards" id="craftCards"></div>
+        <details class="more">
+          <summary>Material prices</summary>
+          <p class="note">Lowest listing on Nezekan (NA East), read from aion2.exchange on 15 December 2026. Type over any of them; clear a field to go back to the listed price.</p>
+          <div class="mats" id="matGrid"></div>
+        </details>
+        <p class="note" id="craftNote"></p>
       </div>
     </section>
 
     <section id="ladder">
       <div class="sec-head">
-        <h2>Every step on one scale</h2>
+        <h2>Every Enhance and Amplify step on one scale</h2>
         <p>All the open steps on all your pieces, cheapest first. Read down the running total to see what any budget buys. The line marks your price.</p>
       </div>
       <div class="panel">
@@ -230,9 +286,12 @@
         <p><strong>The cost of a step</strong> is the Kinah and stones one try takes, times the tries it takes on average. A failed try keeps the level and the piece, and each fail raises the next try's chance (by 5 points on Enhance, and by 5, 4, 3, 2 and 1 on Amplify 1 to 5), so no step can fail forever. +15 at 20% takes 3.4 tries on average and 17 at worst. Amplify 5 takes 4.4 on average and 81 at worst.</p>
         <p><strong>The damage of a step</strong> is what its Attack and Damage Boost add on the sheet you picked, worked out by <a href="/aion2-damage-math/">Damage Math</a>'s model against that sheet's boss. A weapon or guard gains Attack from each Enhance level and Attack plus 1% Damage Boost from each Amplify level. A necklace, earring or ring gains about half that Attack, and 0.5% Damage Boost from Amplify. A bracelet's Amplify adds no Damage Boost. Armour adds none at all.</p>
         <p><strong>Marginal and total.</strong> The next step's price is not the whole story. +13, +14 and +15 are dear for the little Attack they add, but Amplify 1 and 2 sit behind them and are cheap for what they add. So the page prices a run like +13 to Amplify 2 as one stretch: stop before it or go through it, never inside it. Level by level shows both figures for every row.</p>
-        <p><strong>Your price</strong> is the Kinah you would pay for 1% damage. Everything cheaper is in the plan, and the last thing in is the dearest thing you pay for. To plan from a budget, read the running total under Every step.</p>
-        <p><strong>The Sync plan on a card.</strong> When the lookup has read your gear, the page prices every Soul Binding line on the piece and offers up the stat line worth least. It then finds the lines worth stopping at for your price, as the Sync table does, and rates the Sync: <em>high</em> when it costs half your price or less for 1% damage, <em>medium</em> when it pays at your price, <em>low</em> when the cheapest bar costs up to four times your price, and <em>none</em> past that or when nothing on the slot's list beats what you hold. Lines count at the top of their range on both sides. +1 skill lines are left alone, because the page cannot price them. A line the model does not know, such as Accuracy or Move Speed, counts as no damage, so weigh it yourself before you reroll it. For a piece set by hand, the page uses the Sync table's "line you give up" figure instead.</p>
-        <p><strong>Combat Power</strong> is a rough guide. NCSOFT publishes no formula, and three sites that read the client say the client holds none. The weights here (20 a point of Attack, 180 for 1% Damage Boost, 0.75 a point of Defense, 0.1 a point of HP) are fitted to what Aion 2 Maps showed step by step for one Cleric at 172,000.</p>
+        <p><strong>The switch at the top</strong> sets what the whole page counts: Combat Power, or damage on the sheet you picked. Every price, plan, Sync and crafting figure follows it. The target section always counts Combat Power.</p>
+        <p><strong>The target.</strong> Each piece can stop on one Enhance or Amplify level, or be replaced by a crafted piece at one level; each Soul Binding line can settle on one bar. The page finds the mix that adds the Combat Power you need for the least Kinah. Costs are averages over many tries, and a Sync's Combat Power is what it lands on average, so a real run can end a little above or below.</p>
+        <p><strong>Your price</strong> is the Kinah you would pay for 100 Combat Power (or 1% damage). Everything cheaper is in the plan under Honing, and the last thing in is the dearest thing you pay for.</p>
+        <p><strong>Crafting.</strong> Recipes are the client's, as MetaBot reads them. The rungs at item level 62, 78 and 94 each eat an Artisan's Splendent piece for the slot and have a 25% great success that hands over the next rung; the rungs at 70, 86 and 102 are upgrade recipes. The page takes a craft never to fail, prices a new piece from +0 unless you tick the box, and counts the lines you hold today as carried over like for like, so only the fifth line a crafted piece adds is charged a Sync.</p>
+        <p><strong>The Sync rows.</strong> When the lookup has read your gear, the page prices every Soul Binding stat line on each piece, weakest first, and finds the lines worth stopping at for your price. Lines count at the top of their range on both sides. +1 skill lines are left alone, because the page cannot price them. A line the model does not know, such as Accuracy or Move Speed, counts as nothing, so weigh it yourself before you reroll it.</p>
+        <p><strong>Combat Power</strong> is a rough guide. NCSOFT publishes no formula, and three sites that read the client say the client holds none. The same stat is worth more on a stronger character: Aion 2 Maps' Build Analyzer shows 10 Attack at 132 Combat Power on a character at 43,000 and 304 on one at 276,000, so the page scales every weight to the Combat Power you type (about 23 a point of Attack and 210 for 1% Damage Boost at 180,000). <strong>Sync lines:</strong> Attack, Damage Boost, Critical Hit, Might, Destruction, Wisdom, Illusion, Double Chance and Combat Speed are measured on one Ranger at 276,000. Precision, Attack Increase, Weapon Damage Boost, Multi-hit, Perfect, Critical Damage Boost, the side and Critical Attack lines, Time, Death and Justice are guesses set beside the nearest measured stat. Lines the model has no stat for count as nothing. The plan uses today's weights for every step, so a long road is worth a little more than it says.</p>
       </div>
       <h3>What is read and what is assumed</h3>
       <div class="tbl-wrap">
@@ -245,6 +304,10 @@
             <tr><td>Enhance Stone worth</td><td>Assumed. They do not trade. 2,500 of them and four bound fragments make one Amplify Stone, and a Conversion recipe turns sealed wings (one kind sells for 225,000 to 350,000) into 10,000. Both put a stone between 22 and 45 Kinah.</td></tr>
             <tr><td>Sync odds</td><td>Line weights read from the client by Aion2Data. A stat's chance is 0.8 times its weight, because one roll in five is a skill line. Ranges are Damage Math's; those marked "estimate" are not read. Of 28 pieces read from the lookup with two or more stat lines, none held the same stat twice, so a card's Sync plan takes the stats you keep off the list. Below item level 78 the ranges are scaled down on the same slope, which is a guess.</td></tr>
             <tr><td>Sync cost</td><td>Assumed. No source gives a Kinah fee. The Sync eats one Unique piece or one Sync Stone, so it costs what the cheapest tradable Unique piece costs: 0.9M to 1.5M by most reports.</td></tr>
+            <tr><td>Base stats by item level</td><td>Read from MetaBot's item pages for the crafted Dragon Lord line at item level 62 to 102 (15 December 2026); dropped pieces read at 86 hold the same. A weapon is priced on a longsword's Attack.</td></tr>
+            <tr><td>Crafting recipes and line counts</td><td>The client's recipes as MetaBot lists them. Crafted pieces show five random stat rolls, dropped pieces four (three on the Enraged Kromede weapon). Whether an upgrade recipe keeps a piece's Enhance level and lines is not published: the box under Crafting sets it.</td></tr>
+            <tr><td>Material prices</td><td>Lowest listing on Nezekan, from aion2.exchange, 15 December 2026. Not refreshed yet: type your own under Crafting.</td></tr>
+            <tr><td>Combat Power per stat</td><td>Nine characters read in Aion 2 Maps' Build Analyzer, 15 December 2026, scaled to your Combat Power. Eleven Sync stats are guesses; the Sync odds table marks them.</td></tr>
             <tr><td>Damage per stat</td><td>Damage Math's model and its own list of what is tested and what is guessed.</td></tr>
           </tbody>
         </table>
@@ -263,7 +326,8 @@
         <li><a href="https://metabot.gg/en/aion-2/enhancement">MetaBot, Enhancement</a> and its <a href="https://metabot.gg/en/aion-2/guides/gear-enhancement-guide">gear enhancement guide</a>: chances, pity, Kinah and stones a try, and Amplify caps, from the Global client.</li>
         <li><a href="https://aion2.plaync.com/en-us/characters/index">NCSOFT, character lookup</a>: every worn piece's stats at each Enhance and Amplify level.</li>
         <li><a href="https://gamewith.ai/aion2/en/enhancement-simulator">GameWith, enhancement simulator</a>: the Korean official cost table, used for item levels 70, 78 and 94.</li>
-        <li><a href="https://aion2.exchange/">aion2.exchange</a>: the Amplify Stone (Unique) price on each server.</li>
+        <li><a href="https://aion2.exchange/">aion2.exchange</a>: the Amplify Stone (Unique) price on each server, and Nezekan's crafting material prices.</li>
+        <li><a href="https://metabot.gg/en/aion-2/crafting">MetaBot, Crafting</a> and its <a href="https://metabot.gg/en/aion-2/guides/crafting-guide">crafting guide</a>: the Dragon Lord recipes, the 25% great success, and each piece's base stats and random stat rolls.</li>
         <li><a href="https://aion2data.com/get-stronger">Aion2Data</a>: Soul Binding line weights, the Sync and Bind rules, and the finding that the client holds no Combat Power formula.</li>
         <li><a href="https://aion2maps.com/planner/">Aion 2 Maps, Build Analyzer</a>: the planner this page answers, and the step-by-step Combat Power figures the rough weights are fitted to.</li>
         <li><a href="/aion2-damage-math/">Aion 2 Damage Math</a>: the damage model and the built-in sheets.</li>
@@ -280,8 +344,8 @@
 
 <script src="/aion2-damage-math/model.js?v=2" defer></script>
 <script src="/aion2-damage-math/presets.js?v=2" defer></script>
-<script src="kpd.js?v=2" defer></script>
-<script src="app.js?v=2" defer></script>
+<script src="kpd.js?v=3" defer></script>
+<script src="app.js?v=3" defer></script>
 <script src="https://www.loseii.com/nav.js" defer></script>
 <script src="https://www.loseii.com/social-bar.js" defer></script>
 </body>

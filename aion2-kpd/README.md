@@ -2,7 +2,9 @@
 
 https://www.loseii.com/aion2-kpd/
 
-Kinah per 1% damage, for PvE on the Global client. Every Enhance level, Amplify level and Sync is priced on one scale for one character. You set the Kinah you would pay for 1% damage; the page says where each piece should stop, what the next step costs and what the whole road costs. It can rank by Combat Power too.
+The cheapest road to a Combat Power target, for PvE on the Global client. Every Enhance level, Amplify level, Sync and crafted Dragon Lord rung is priced on one scale for one character. A switch at the top sets what the whole page counts: Combat Power (the default) or damage, as Kinah per 100 Combat Power or per 1%.
+
+Page order (Shizu, 2026-12-15): the target and a compact breakdown by piece; honing per piece; Sync per line with the line to settle for and every better one; crafting per slot.
 
 ## Files
 
@@ -47,9 +49,12 @@ Amplify adds 1% Damage Boost a level on a weapon or guard and 0.5% on a necklace
 - **Damage.** `track` hands each level's added Attack and Damage Boost to Damage Math's `A2.gain` on the chosen sheet. Gains are counted from the piece as it stands today, as a share of today's damage, so the steps on one piece add up to the whole road.
 - **Stretches.** A step that costs more per 1% than the step after it is only worth taking on the way to that later step, so `stretches` prices the two as one. What comes out has rising prices, and one cut-off price then picks a stopping level. On an item level 86 weapon, +13, +14 and +15 join Amplify 1 and 2: nobody should stop between +12 and Amplify 2.
 - **The plan.** `plan(tracks, price, metric)` takes every stretch at or below your price on each piece. A step on one piece is priced as if the others stay where they are; the error is small because the gains are small.
-- **Combat Power.** The game gives no formula. `CPW` holds weights fitted to what Aion 2 Maps showed for one Cleric: 20 a point of Attack, 180 for 1% Damage Boost, 0.75 a point of Defense, 0.1 a point of HP, 88 for an armour Amplify level. A rough guide.
+- **Combat Power.** The game gives no formula, and a stat is worth more on a stronger character. `tune(cp)` sets `CPW` (levels) and `CPL` (Sync lines) for a character at `cp`: Attack is `10 + 0.074 x cp / 1000` a point and 1% Damage Boost `1.16 x cp / 1000`, a line through nine characters read in Aion 2 Maps' Build Analyzer (43k to 276k); the other stats keep their ratio to Attack on one Ranger at 276k (`CPL_276`). With no Combat Power typed it keeps the old fit to a 172k Cleric (20 and 180). `CPL_GUESS` marks the eleven Sync stats nobody measured. The page calls `tune(st.cp)` at the top of every render: `CPW` and `CPL` are module state, so a test that needs fixed weights calls `tune` first.
+- **The scale.** Sync sums read a line's `gain` as a fraction (0.01 = one unit). `metricOuts(outs, 'cp')` swaps in Combat Power / 10,000 (`CP_UNIT`), so `syncRules`, `bestSync` and `syncAdvice` (`o.metric`) work unchanged on either scale.
+- **The target.** `cheapest(groups, maxNeed, unit)` is a multiple-choice knapsack: one option from each group, least Kinah for at least the Combat Power asked. The page's groups (`solve` in `app.js`): for each piece, every level of the worn piece and every level of every crafted rung above it; for each stat line read by the lookup, every Sync bar. Exact for its inputs to within 10 Combat Power. It uses today's weights for every step and treats a Sync's average as certain.
+- **Crafting.** `CRAFT` holds the six Dragon Lord rungs per slot (item level 62 to 102) and `MATS` the material names and Nezekan prices of 2026-12-15 (not refreshed by `fetch_prices.py` yet; the page lets you type over them). `craftRoad` bills the rungs from where the slot stands; a Splendent rung reached right after its base craft counts at 75% (the 25% great success). `swap` prices a piece at another item level against the worn one, from `BASE` (base stats by item level) and the per-level tables. A crafted piece has five lines to a dropped piece's four, so a swap from dropped to crafted adds one line, priced by `freshLine` (it arrives rolled; Sync only if it pays).
 - **Sync.** One Sync swaps one line for a random one from the slot's list; one roll in five is a +1 skill line (bracelets roll none). `syncOutcomes` values each line at the top of its range on the sheet. `syncRules` prices "keep syncing until the line is worth at least this" for each bar, and `bestSync` picks the bar that leaves the most behind at your price. No Kinah fee for a Sync is known; the default cost of 1,000,000 is the price of the piece or stone it eats, and you can change it.
-- **The Sync plan on a card.** `syncAdvice` takes the lines the lookup read on a piece (`LINE_KEYS` maps NC's names to Damage Math's stats; any other name counts as no damage), offers up the stat line worth least, takes the stats on the kept lines off the slot's list, and runs `syncRules` and `bestSync` against that. Its rating is `high` when the best bar costs half your price or less for 1%, `medium` when a bar pays, `low` when the cheapest bar costs up to four times your price, and `none` past that or when nothing beats what you hold. +1 skill lines are never offered up. Both sides count at the top of the range: a piece's Soul Binding Rate looks to be the average of how high each line sits in its range, so 100% is every line at its top.
+- **The Sync plan for a line.** `o.rank` picks the line (0 the weakest). `syncAdvice` takes the lines the lookup read on a piece (`LINE_KEYS` maps NC's names to Damage Math's stats; any other name counts as no damage), offers up the stat line worth least, takes the stats on the kept lines off the slot's list, and runs `syncRules` and `bestSync` against that. Its rating is `high` when the best bar costs half your price or less for 1%, `medium` when a bar pays, `low` when the cheapest bar costs up to four times your price, and `none` past that or when nothing beats what you hold. +1 skill lines are never offered up. Both sides count at the top of the range: a piece's Soul Binding Rate looks to be the average of how high each line sits in its range, so 100% is every line at its top.
 
 ## The lookup (`/functions/api/aion2-lookup.js`)
 
@@ -67,6 +72,13 @@ python3 aion2-kpd/fetch_prices.py
 
 One small request per server to aion2.exchange, a quarter of a second apart. A run that reads fewer than half the servers keeps the old file and exits 1. For a server the file lacks, the page uses 113,000 Kinah (Nezekan on the day this was written).
 
+## Guesses to settle
+
+- Whether an upgrade recipe keeps the piece's Enhance, Amplify and Sync lines. The page has a box for Enhance and Amplify (default: a new piece at +0) and always counts held lines as carried over like for like.
+- Crafts never fail (the client has success tables by proficiency that are not read).
+- A weapon's base Attack is a longsword's. Dropped and crafted pieces at one item level hold the same base stats where both were read (86).
+- Combat Power for lines with no stat in the model (Accuracy, HP, Defense, Regen) is 0.
+
 ## Not charted
 
 - Raising a piece's Soul Binding Rate to 100% (ten Binds: 2.13M Kinah and 408 Soul Codex). How the rate maps to a line's value is not published.
@@ -82,4 +94,7 @@ One small request per server to aion2.exchange, a quarter of a second apart. A r
 - Stretches rise in price and cover every step once; a higher price never buys less
 - Sync chances sum to 1 for every slot; a pickier bar takes more Syncs and lands a better line
 - The Sync plan: it offers up the weakest stat line, drops kept stats from the list, and rates dead lines above good ones
+- Combat Power weights against the Build Analyzer's figures at 43k, 181k and 276k; Sync on the Combat Power scale
+- The target solver: reached, books add up, never dearer than buying the ladder cheapest-first, one option per group
+- Swaps and the crafted ladder: a like-for-like swap changes nothing, one bill by hand, the 25% great success
 - `prices.json` holds most servers at sane prices

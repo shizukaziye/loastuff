@@ -145,6 +145,70 @@ check('set by hand: no line named, the whole list in play', !byHand.known && byH
 check('ranges shrink below item level 78', K.tierOf(70) < K.tierOf(78) && K.tierOf(62) < K.tierOf(70) && K.tierOf(94) === 1 ? 1 : 0, 1, 1);
 check('every line name maps to a stat the model prices', Object.values(K.LINE_KEYS).every((k) => A2.STATS[k]) ? 1 : 0, 1, 1);
 
+// ---------- 9. Combat Power: weights, Sync, and the cheapest road ----------
+K.tune(0);
+check('with no Combat Power typed, the 172k fit stands', K.CPW.atk === 20 && K.CPW.db === 180 ? 1 : 0, 1, 1);
+K.tune(276000);
+near('at 276k, a point of Attack (Build Analyzer 30.4)', K.CPW.atk, 30.4, 0.3, 1);
+near('at 276k, 1% Damage Boost (Build Analyzer 319)', K.CPW.db, 319, 5, 0);
+near('at 276k, a point of Might (Build Analyzer 90)', K.CPL.might, 90, 1, 0);
+K.tune(43000);
+near('at 43k, a point of Attack (Build Analyzer 13.2)', K.CPW.atk, 13.2, 0.3, 1);
+near('at 43k, 1% Damage Boost (Build Analyzer 48)', K.CPW.db, 48, 4, 0);
+K.tune(181000);
+near('at 181k, a point of Attack (Build Analyzer 23.2)', K.CPW.atk, 23.2, 0.5, 1);
+const wc = K.metricOuts(K.syncOutcomes(A2, s, p, 'weapon', { tier: 94 }), 'cp');
+near('cp: Sync chances still sum to 1', wc.reduce((a, x) => a + x.prob, 0), 1, 1e-9, 3);
+check('cp: outcomes are sorted by Combat Power', wc.every((x, i, a) => !i || x.gain <= a[i - 1].gain) ? 1 : 0, 1, 1);
+near('cp: an Attack line reads its Combat Power', wc.find((x) => x.k === 'atk').gain * K.CP_UNIT, 48 * K.CPW.atk, 1e-6, 1);
+check('cp: guessed weights are marked', wc.find((x) => x.k === 'wdb').est && !wc.find((x) => x.k === 'db').est ? 1 : 0, 1, 1);
+const advCp = K.syncAdvice(A2, s, p, 'weapon', { tier: 86, cost: 1000000, lam: 1000000, metric: 'cp', lines: [{ name: 'Damage Boost', value: 6 }, { name: 'HP', value: 200 }, { name: 'Might', value: 20 }] });
+check('cp: the line offered up is the one worth no Combat Power', advCp.give.name === 'HP' ? 1 : 0, 1, 1);
+const advNext = K.syncAdvice(A2, s, p, 'weapon', { tier: 86, cost: 1000000, lam: 1000000, metric: 'cp', rank: 1, lines: [{ name: 'Damage Boost', value: 6 }, { name: 'HP', value: 200 }, { name: 'Might', value: 20 }] });
+check('cp: rank 1 names the next weakest line', advNext.give.name !== 'HP' && advNext.give.gain >= advCp.give.gain && advNext.give.gain <= Math.max(...['Damage Boost', 'Might'].map((n) => K.syncAdvice(A2, s, p, 'weapon', { tier: 86, cost: 1e6, lam: 1e6, metric: 'cp', rank: 2, lines: [{ name: 'Damage Boost', value: 6 }, { name: 'HP', value: 200 }, { name: 'Might', value: 20 }] }).give.gain)) ? 1 : 0, 1, 1);
+const fl = K.freshLine(wc, 1000000);
+check('a fresh line kept as it lands costs nothing', fl[0].kinah, 0, 0);
+check('a pickier bar on a fresh line costs more and lands more', fl.every((r, i, a) => !i || (r.kinah >= a[i - 1].kinah && r.eGain >= a[i - 1].eGain - 1e-12)) ? 1 : 0, 1, 1);
+
+const groups = tracks.map((t) => ({ options: t.rows.map((r) => ({ cost: r.sumCost, cp: r.sumCp })) }));
+const sol = K.cheapest(groups, 1e9, 10);
+near('the solver can reach every level of every piece', sol.reach, tracks.reduce((a, t) => a + t.rows[t.rows.length - 1].sumCp, 0), 1e-6);
+let prevCost = 0, solOk = true;
+for (const need of [100, 500, 1000, 2000, 4000, 6000]) {
+  const r = sol.at(need);
+  if (!r.ok || r.cp < need || r.cost < prevCost - 1e-6) solOk = false;
+  if (Math.abs(r.picks.reduce((a, x) => a + x.option.cost, 0) - r.cost) > 1) solOk = false;
+  // never dearer than buying the ladder cheapest-first until the target is passed
+  let gc = 0, gcp = 0; for (const x of K.plan(tracks, 1e12, 'cp').ladder) { if (gcp >= need) break; gc += x.cost; gcp += x.gain * 100; }
+  if (r.cost > gc + 1) solOk = false;
+  prevCost = r.cost;
+}
+check('targets: reached, books add up, a higher target never costs less, never dearer than the ladder', solOk ? 1 : 0, 1, 1);
+check('a target past everything charted is out of reach', sol.at(sol.reach + 100).ok ? 1 : 0, 0, 0);
+check('one option per group', sol.at(3000).picks.every((x, i, a) => a.findIndex((y) => y.group === x.group) === i) ? 1 : 0, 1, 1);
+
+// ---------- 10. gear swaps and the crafted ladder ----------
+K.tune(0);
+const worn = K.piece('weapon', { ilvl: 86, enh: 15, amp: 2 });
+const same = K.swap(A2, s, p, worn, 86, prices, 0);
+near('the same item level at the same level changes nothing: Combat Power', same.rows.find((r) => r.level === 17).cp, 0, 1e-9, 2);
+near('and nothing in damage', same.rows.find((r) => r.level === 17).gain * 1e6, 0, 1e-6, 3);
+near('and costs the whole road from +0 again', same.rows.find((r) => r.level === 17).cost, K.track(A2, s, p, K.piece('weapon', { ilvl: 86, enh: 0 }), prices).rows[16].sumCost, 1);
+const up = K.swap(A2, s, p, worn, 102, prices, 0);
+near('86 to 102 at +0 gives up the worn levels: Attack', up.rows[0].d.atk, 472.5 - 398 - (146 + 24), 1e-9, 1);
+near('86 to 102 at the same level: Attack', up.rows.find((r) => r.level === 17).d.atk, 472.5 - 398 + (174 + 28) - (146 + 24), 1e-9, 1);
+near('a kept level costs nothing on arrival', K.swap(A2, s, p, worn, 102, prices, 17).rows[0].cost, 0, 0);
+near('necklace 86 base Attack (MetaBot 133)', K.baseOf('necklace', 86).atk, 133, 0);
+check('bracelets have no crafted line', K.CRAFT.bracelet === undefined && K.baseOf('bracelet', 86) === null ? 1 : 0, 1, 1);
+const road = K.craftRoad('weapon', 'longsword', -1, 5);
+near('a longsword road has six rungs', road.steps.length, 6, 0);
+near('True Dragon Lord Longsword bill at listed prices', road.steps[0].cost, 18000000 + 4 * 488553 + 22 * 49555 + 10 * 3588888 + 9 * 800000 + 5 * 818000, 1);
+near('a Splendent rung right after its base craft is paid three times in four', road.steps[1].expected, 0.75 * road.steps[1].cost, 1e-6);
+near('an upgrade from a held base rung is paid in full', K.craftRoad('weapon', 'longsword', 2, 3).cost, road.steps[3].cost, 1e-6);
+check('a bow takes scales and logs', K.rungBill('weapon', 'bow', 0).some((x) => x.key === 'scale0') && K.rungBill('weapon', 'bow', 0).some((x) => x.key === 'log') ? 1 : 0, 1, 1);
+near('a typed price replaces the listed one', K.rungBill('ring', '', 1, { mind: 1 }).find((x) => x.key === 'mind').cost, 2, 0);
+check('every slot with a recipe has base stats and a base piece', Object.keys(K.CRAFT).every((k) => K.BASE[k] && (k === 'weapon' || K.MATS['base_' + k])) ? 1 : 0, 1, 1);
+
 // ---------- 8. the baked prices ----------
 const market = require('./prices.json');
 const amps = Object.values(market.servers).map((x) => x.amp).filter((x) => x > 0);
