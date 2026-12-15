@@ -206,3 +206,6 @@ details#syncOdds .ctrl-row { margin-top: 12px; }
   .grow-row .lvbar { grid-column: 1 / -1; order: 5; }
   .grow-row .cost { display: none; }
 }
+#stTbl .chip.sm-strong { border-color: var(--good); color: var(--good); }
+#stTbl .chip.sm-weak { color: var(--muted); border-style: dashed; }
+#stTbl .do-roll { color: var(--accent); } #stTbl .do-keep { color: var(--good); }

@@ -866,12 +866,23 @@
     return { mean, beats, rules };
   }
 
+  /* How one held stone stands against what a Superior line rolls: 'strong' is a line only 15 in 100 rolls match,
+     'weak' is below the average line, 'fine' is between. One engraving rerolls every slot, so a mark says what is
+     carrying the set, not what can be kept. */
+  function stoneMark(stone) {
+    const cp = stoneSetCp([stone]), d = stoneDist('superior', 1);
+    let mean = 0, atLeast = 0; for (const [v, p] of d) { mean += v * p; if (v >= cp - 0.5) atLeast += p; }
+    return { cp, mark: cp > 0 && atLeast <= 0.15 ? 'strong' : cp < mean ? 'weak' : 'fine' };
+  }
+  /* engravings by which `share` of players have cleared a bar that one engraving clears with chance p */
+  const triesBy = (p, share) => (p >= 1 ? 1 : Math.ceil(Math.log(1 - share) / Math.log(1 - p)));
+
   /* lowest listings on Nezekan, 2026-12-15 (aion2.exchange); weapons and armour take Manastones, accessories Soulstones */
   const STONE_PRICE = { mana: { superior: ['Superior Manastone', 690000], intermediate: ['Intermediate Manastone', 38000] }, soul: { superior: ['Superior Soulstone', 700000], intermediate: ['Intermediate Soulstone', 15000] } };
   const STONE_FEE = 500; // Kinah a slot for one engraving
   const stoneType = (slotKey) => (SLOT[slotKey] && (SLOT[slotKey].fam === 'jewel' || SLOT[slotKey].fam === 'bracelet') ? 'soul' : 'mana');
 
-  const api = { STONE_PRICE, STONE_FEE, stoneType, STONES, stoneSetCp, stoneDist, stoneRules, XPOS, extraTrack, ILVLS, ENH_ODDS, AMP_ODDS, ENH_COST, AMP_COST, GAINS, SLOTS, SLOT, CPW, CPL, CPL_GUESS, tune, CP_UNIT, lineCp, metricOuts, freshLine, bestFresh,
+  const api = { stoneMark, triesBy, STONE_PRICE, STONE_FEE, stoneType, STONES, stoneSetCp, stoneDist, stoneRules, XPOS, extraTrack, ILVLS, ENH_ODDS, AMP_ODDS, ENH_COST, AMP_COST, GAINS, SLOTS, SLOT, CPW, CPL, CPL_GUESS, tune, CP_UNIT, lineCp, metricOuts, freshLine, bestFresh,
     BASE, baseOf, baseAt, heldAt, LINES_CRAFTED, LINES_DROPPED, CRAFT, RUNGS, WEAPONS, MATS, rungOf, rungBill, craftRoad, swap, cheapest, POOLS, POOL_NAMES, TIER, tierOf, LINE_KEYS, BIND_STEPS,
     tries, enhOdds, ampCap, table, nearestIlvl, piece, steps, attemptCost, track, stretches, plan, syncOutcomes, syncRules, bestSync, cheapestSync, syncAdvice,
     STIGMA_CAP, STIGMA_SLOTS, STIGMA_POINTS, SHARD_KINAH, SHARDS_FOR_KINAH, stigmaPts, stigmaCost, skillStep, skillCp, stigmaPlan,

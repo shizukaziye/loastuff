@@ -234,7 +234,8 @@
   /* the cheapest road to any Combat Power: one level per piece (worn or crafted), one bar per line */
   /* Manastones: for every piece whose stones the lookup read, the bars worth stopping on with each stone grade.
      Always in Combat Power; `best` is the bar that leaves the most behind at your price when the page counts it. */
-  const stonePrice = (type, kind) => { const v = st.stonePrice[stoneKey(type, kind)]; return v != null ? v : K.STONE_PRICE[type][kind][1]; };
+  const marketStone = (type, kind) => { const sv = serverInfo(st.server), v = sv && sv.stones && sv.stones[stoneKey(type, kind)]; return v > 0 ? v : K.STONE_PRICE[type][kind][1]; };
+  const stonePrice = (type, kind) => { const v = st.stonePrice[stoneKey(type, kind)]; return v != null ? v : marketStone(type, kind); };
   function stoneAll(lam, metric) {
     const out = {}, perCp = metric === 'cp' ? lam / 100 : st.lam.cp / 100;
     for (const sl of K.SLOTS) {
@@ -784,26 +785,34 @@
   }
 
   /* ---------- Manastones ---------- */
+  const STONE_UNIT = { 'damage boost': 1, 'weapon damage boost': 1, 'critical damage boost': 1, 'front attack damage boost': 1, 'back attack damage boost': 1 };
   function renderStones(c) {
     const head = clear($('stTbl').tHead), body = clear($('stTbl').tBodies[0]);
-    head.append(h('tr', null, h('th', { text: 'Piece' }), h('th', { class: 'r', text: 'Set now' }), h('th', { text: 'Engrave with' }), h('th', { class: 'r', text: 'Stop at' }), h('th', { class: 'r', text: 'Engravings' }), h('th', { class: 'r', text: 'Kinah' }), h('th', { class: 'r', text: 'Combat Power' }), h('th', { class: 'r', text: 'Kinah per 100' })));
+    head.append(h('tr', null, h('th', { text: 'Piece' }), h('th', { text: 'Stones held' }), h('th', { text: 'Do' }), h('th', { text: 'Roll with' }), h('th', { class: 'r', text: 'Engravings' }), h('th', { class: 'r', text: 'Settle at' }), h('th', { class: 'r', text: 'Kinah' }), h('th', { class: 'r', text: 'Combat Power' })));
     const rows = Object.values(c.stones).sort((x, y) => (y.best ? y.best.net : -1) - (x.best ? x.best.net : -1));
-    let cost = 0, gain = 0;
+    let cost = 0, gain = 0, n = 0;
     for (const a of rows) {
-      const b = a.best, tr = h('tr', { class: b ? 'in' : '' }, h('td', { class: 'nw' }, h('b', { text: a.sl.name }), h('span', { class: 'sub', text: `${a.slots} slots` })), h('td', { class: 'r', text: '+' + fmtN(a.held) }));
-      if (b) { cost += b.rule.kinah; gain += b.rule.gain;
-        tr.append(h('td', { text: stoneName(a.type, b.kind) }), h('td', { class: 'r', text: '+' + fmtN(b.rule.bar) }), h('td', { class: 'r', text: trim(b.rule.tries, 1) }), h('td', { class: 'r', text: fmtK(b.rule.kinah) }), h('td', { class: 'r' }, h('b', { text: '+' + fmtN(b.rule.gain) })), h('td', { class: 'r', text: fmtK(b.rule.kinah / b.rule.gain * 100) }));
-      } else tr.append(h('td', { colspan: 6, class: 'dim', text: 'Keep this set at your price.' }));
+      const b = a.best, g = st.gear[a.sl.key], held = h('span', { class: 'chips' });
+      for (const x of g.stones) { const m = K.stoneMark(x); held.append(h('span', { class: 'chip sm-' + m.mark, title: `${m.mark === 'strong' ? 'Strong' : m.mark === 'weak' ? 'Weak' : 'Fine'}: +${fmtN(m.cp)} Combat Power`, text: `${x.name} +${trim(STONE_UNIT[x.name.toLowerCase()] ? x.value / 100 : x.value)}${STONE_UNIT[x.name.toLowerCase()] ? '%' : ''}` })); }
+      for (let i = g.stones.length; i < a.slots; i++) held.append(h('span', { class: 'chip sm-weak', text: 'empty' }));
+      const tr = h('tr', { class: b ? 'in' : '' }, h('td', { class: 'nw' }, h('b', { text: a.sl.name }), h('span', { class: 'sub', text: `+${fmtN(a.held)} now` })), h('td', null, held));
+      if (b) { cost += b.rule.kinah; gain += b.rule.gain; n++;
+        tr.append(h('td', null, h('b', { class: 'do-roll', text: 'Roll' })), h('td', { title: stoneName(a.type, b.kind) }, K.STONES[b.kind].name, h('span', { class: 'sub', text: a.type === 'soul' ? 'Soulstone' : 'Manastone' })),
+          h('td', { class: 'r' }, h('b', { text: 'about ' + fmtN(Math.max(1, b.rule.tries)) }), h('span', { class: 'sub', text: `9 in 10 by ${fmtN(K.triesBy(b.rule.p, 0.9))}` })),
+          h('td', { class: 'r' }, h('b', { text: '+' + fmtN(b.rule.bar) }), h('span', { class: 'sub', text: `like Attack +${fmtN(b.rule.bar / K.CPW.atk)}` })),
+          h('td', { class: 'r' }, fmtK(b.rule.kinah), h('span', { class: 'sub', text: fmtK(b.rule.kinah / b.rule.gain * 100) + ' per 100' })), h('td', { class: 'r' }, h('b', { text: '+' + fmtN(b.rule.gain) })));
+      } else tr.append(h('td', null, h('b', { class: 'do-keep', text: 'Settle' })), h('td', { colspan: 5, class: 'dim', text: 'No stone pays at your price.' }));
       body.append(tr);
     }
-    if (rows.length > 1 && gain > 0) body.append(h('tr', { class: 'best' }, h('td', { text: 'All of them' }), h('td'), h('td'), h('td'), h('td'), h('td', { class: 'r', text: fmtK(cost) }), h('td', { class: 'r' }, h('b', { text: '+' + fmtN(gain) })), h('td', { class: 'r', text: fmtK(cost / gain * 100) })));
+    if (n > 1) body.append(h('tr', { class: 'best' }, h('td', { text: `Roll ${n} pieces` }), h('td'), h('td'), h('td'), h('td'), h('td'), h('td', { class: 'r' }, fmtK(cost), h('span', { class: 'sub', text: fmtK(cost / gain * 100) + ' per 100' })), h('td', { class: 'r' }, h('b', { text: '+' + fmtN(gain) }))));
     if (!rows.length) body.append(h('tr', null, h('td', { colspan: 8, class: 'dim', text: 'Look up a character to read its stones.' })));
     const pb = clear($('stPrices'));
     for (const t in K.STONE_PRICE) for (const k in K.STONE_PRICE[t]) { const key = stoneKey(t, k);
-      pb.append(h('label', { class: 'mat' }, h('span', { text: K.STONE_PRICE[t][k][0] }), h('input', { type: 'text', inputmode: 'numeric', placeholder: fmtN(K.STONE_PRICE[t][k][1]), value: st.stonePrice[key] != null ? fmtN(st.stonePrice[key]) : null,
+      pb.append(h('label', { class: 'mat' }, h('span', { text: K.STONE_PRICE[t][k][0] }), h('input', { type: 'text', inputmode: 'numeric', placeholder: fmtN(marketStone(t, k)), value: st.stonePrice[key] != null ? fmtN(st.stonePrice[key]) : null,
         onchange: (e) => { if (e.target.value === '') delete st.stonePrice[key]; else st.stonePrice[key] = Math.max(0, num(e.target.value)); save(); render(); } })));
     }
-    $('stNote').textContent = `One engraving rerolls every slot and replaces the set, so the plan is a bar to stop at. Priced at ${fmtK(st.metric === 'cp' ? c.lam : st.lam.cp)} Kinah per 100 Combat Power. Intermediate odds are fitted, not published.`;
+    const sv = serverInfo(st.server);
+    $('stNote').textContent = `Green stones are strong, grey are weak. An engraving rerolls every slot at once, so the marks show what carries the set and the call is per piece: roll until the set reaches “Settle at”, then stop. Stone prices are ${sv && sv.stones ? sv.name + '’s lowest listings' : 'Nezekan’s on 15 Dec 2026'}; your price is ${fmtK(st.metric === 'cp' ? c.lam : st.lam.cp)} Kinah per 100 Combat Power. Intermediate odds are fitted, not published.`;
   }
 
   /* ---------- Runes, Amulet, Belt: Combat Power at each Enhance level, counted from today ---------- */
