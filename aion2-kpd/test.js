@@ -162,7 +162,25 @@ const wc = K.metricOuts(K.syncOutcomes(A2, s, p, 'weapon', { tier: 94 }), 'cp');
 near('cp: Sync chances still sum to 1', wc.reduce((a, x) => a + x.prob, 0), 1, 1e-9, 3);
 check('cp: outcomes are sorted by Combat Power', wc.every((x, i, a) => !i || x.gain <= a[i - 1].gain) ? 1 : 0, 1, 1);
 near('cp: an Attack line reads its Combat Power', wc.find((x) => x.k === 'atk').gain * K.CP_UNIT, 48 * K.CPW.atk, 1e-6, 1);
-check('cp: guessed weights are marked', wc.find((x) => x.k === 'wdb').est && !wc.find((x) => x.k === 'db').est ? 1 : 0, 1, 1);
+check('cp: guessed weights are marked', wc.find((x) => x.k === 'precision').est && !wc.find((x) => x.k === 'db').est && !wc.find((x) => x.k === 'wdb').est ? 1 : 0, 1, 1);
+
+/* ---------- Runes, Amulet, Belt ---------- */
+K.tune(114336); // the Ranger the Build Analyzer priced these on
+const rune = K.extraTrack({ pos: 23, id: 310900001, name: 'Clash Rune', level: 1, cap: 10 });
+check('a +1 Clash Rune has nine steps left', rune.steps.length, 9, 9);
+near('its next step is near the +54 the Build Analyzer shows', rune.steps[0].cp, 54, 8, 1);
+near('and +10 is near its +3,056', rune.left, 3056, 250, 0);
+near('the whole climb from +1 is about 1 in 127,500', 1 / rune.steps[8].chain, 127538, 5, 0);
+check('a Rune breaks on a fail', rune.breaks ? 1 : 0, 1, 1);
+const amu = K.extraTrack({ pos: 22, id: 311030001, level: 0, cap: 10 });
+near('an Amulet step is near +60', amu.steps[0].cp, 60, 6, 1);
+check('and always lands', amu.steps.every((x) => x.p === 1) ? 1 : 0, 1, 1);
+near('a Belt to +10 is near +236', K.extraTrack({ pos: 17, id: 215230001, level: 0, cap: 10 }).left, 236, 40, 0);
+const odd = K.extraTrack({ pos: 22, id: 1, level: 2, cap: 10, main: [{ id: 'DefensePierce', extra: 60 }], top: [{ id: 'DefensePierce', extra: 300 }] });
+near('an item not in the tables runs a straight line to its top level', odd.steps[7].cum / odd.steps[0].cp, 8, 1e-9, 1);
+check('and is marked an estimate', odd.est ? 1 : 0, 1, 1);
+check('a slot that is not one of the four gives nothing', K.extraTrack({ pos: 5 }) === null ? 1 : 0, 1, 1);
+K.tune(0);
 const advCp = K.syncAdvice(A2, s, p, 'weapon', { tier: 86, cost: 1000000, lam: 1000000, metric: 'cp', lines: [{ name: 'Damage Boost', value: 6 }, { name: 'HP', value: 200 }, { name: 'Might', value: 20 }] });
 check('cp: the line offered up is the one worth no Combat Power', advCp.give.name === 'HP' ? 1 : 0, 1, 1);
 const advNext = K.syncAdvice(A2, s, p, 'weapon', { tier: 86, cost: 1000000, lam: 1000000, metric: 'cp', rank: 1, lines: [{ name: 'Damage Boost', value: 6 }, { name: 'HP', value: 200 }, { name: 'Might', value: 20 }] });

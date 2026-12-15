@@ -149,8 +149,14 @@
      (Accuracy, HP, Defense and the rest) count as 0, which is surely low. */
   const CPL_276 = { atk: 30.4, db: 319, critHit: 8.4, might: 90, precision: 25, combatSpeed: 490, wdb: 319, multiHit: 319, flatPos: 15, flatCrit: 15,
     dbl: 490, atkInc: 900, critDmg: 160, perfect: 319, time: 49, wisdom: 64, destruction: 93, death: 40, illusion: 31.5, justice: 40 };
-  const CPL_GUESS = { precision: true, wdb: true, multiHit: true, flatPos: true, flatCrit: true, atkInc: true, critDmg: true, perfect: true, time: true, death: true, justice: true };
+  const CPL_GUESS = { precision: true, flatPos: true, flatCrit: true, atkInc: true, critDmg: true, time: true, death: true, justice: true };
   const CPL = {};
+  /* Stats that keep a steady ratio to 1% Damage Boost from one character to the next, read in the Build Analyzer on a
+     114,000 Ranger, a 180,000 Cleric and the 276,000 Ranger (2026-12-15): Combat Speed and Double Chance 220, 280 and
+     490 against Damage Boost 132, 189 and 319; Multi-hit 54 and 75 against 132 and 189; Weapon Damage Boost 126 and
+     Perfect 44 against 132 (one character). They do not follow Attack: on Attack's line Combat Speed came out a third
+     too high at 114,000. */
+  const DB_RATIO = { db: 1, wdb: 0.95, multiHit: 0.4, perfect: 0.33, combatSpeed: 1.55, dbl: 1.55 };
   /* The same stat is worth more Combat Power on a stronger character. The Build Analyzer shows 10 Attack at 132, 232,
      229 to 262 and 304 on characters at 43,000, 181,000, 199,000 and 276,000, and 1% Damage Boost at 48, 186, 200 to
      265 and 319: near enough a straight line in the character's own Combat Power. tune(cp) sets every weight for a
@@ -160,7 +166,7 @@
     const atk = k ? 10 + 0.074 * k : 20, f = atk / CPL_276.atk;
     CPW.atk = atk; CPW.db = k ? Math.max(40, 1.16 * k) : 180; CPW.def = k ? 0.9 * f : 0.75; CPW.hp = k ? 0.2 * f : 0.1; CPW.armourAmp = 88 * atk / 20;
     for (const key in CPL_276) CPL[key] = CPL_276[key] * f;
-    for (const key of ['db', 'wdb', 'multiHit', 'perfect']) CPL[key] = CPW.db * CPL_276[key] / CPL_276.db;
+    for (const key in DB_RATIO) CPL[key] = CPW.db * DB_RATIO[key];
     CPL.critDmg = CPW.db / 2;
     return CPW;
   }
@@ -566,7 +572,58 @@
   // Raising a Unique piece's Soul Binding Rate to 100%: ten Binds
   const BIND_STEPS = [[30000, 10], [42000, 12], [59000, 16], [83000, 21], [117000, 27], [164000, 36], [230000, 46], [322000, 60], [451000, 78], [632000, 102]];
 
-  const api = { ILVLS, ENH_ODDS, AMP_ODDS, ENH_COST, AMP_COST, GAINS, SLOTS, SLOT, CPW, CPL, CPL_GUESS, tune, CP_UNIT, lineCp, metricOuts, freshLine, bestFresh,
+  /* ---------- the slots outside the sixteen: Runes (23, 24), Amulet (22), Belt (17) ----------
+     NC's lookup returns these at any Enhance level, so XTAB is exact for the items read (2026-12-15, levels 0 to 10,
+     running totals of what Enhance has added). Any other item is a straight line from where it stands to its top
+     level, which the lookup function reads (`top`), and carries est.
+     Chances are Aion 2 Maps' read of the client: a Rune's +1 always lands, +2 to +10 run 80% down to 10% with no
+     pity, and a failed Rune try destroys the Rune; every Belt and Amulet step is 100%. No Kinah cost is charted for
+     any of them: the scrolls are not traded. */
+  const XPOS = { 17: 'belt', 22: 'amulet', 23: 'rune', 24: 'rune' };
+  const RUNE_ODDS = [null, 1, 0.8, 0.66, 0.5, 0.33, 0.25, 0.2, 0.15, 0.12, 0.1]; // by the level a try reaches
+  const lin = (per) => Array.from({ length: 11 }, (_, i) => i * per);
+  const XTAB = {
+    310900001: { CombatSpeed: [0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 4], DefensePierce: [0, 0, 0, 0, 0, 50, 100, 150, 200, 300, 400], AdditionalHitRate: [0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 4],
+      PvEAmplifyDamage: [0, 0, 0, 0.5, 1, 1.5, 2, 2.5, 3, 4, 5], PvEDecreaseDamage: [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5] }, // Clash Rune
+    311030001: { DefensePierce: lin(30), SealStoneAddDamage: lin(3) }, // Revelation Amulet
+    215230001: { ArmorDefense: lin(30), HPMax: lin(50) } // Noble Belt
+  };
+  const XNAME = { CombatSpeed: 'Combat Speed', DefensePierce: 'Penetration', AdditionalHitRate: 'Multi-hit', PvEAmplifyDamage: 'PvE Damage Boost', PvEDecreaseDamage: 'PvE Damage Tolerance',
+    SealStoneAddDamage: 'Power Shard Damage', ArmorDefense: 'Defense', HPMax: 'HP', AmplifyWeaponDamage: 'Weapon Damage Boost', Perfect: 'Perfect' };
+  const XPCT = { CombatSpeed: 1, AdditionalHitRate: 1, PvEAmplifyDamage: 1, PvEDecreaseDamage: 1, AmplifyWeaponDamage: 1, Perfect: 1 };
+  /* Combat Power for a point (or 1%) of each of NC's stat ids, on the character tune() was last called for. Read on
+     the 114,000 Ranger: Penetration 2.0 a point against Attack 18.1; PvE Damage Boost 126 against Damage Boost 132.
+     PvE Damage Tolerance at 0.8 of Damage Boost is fitted to the Rune's own steps (+54 for 0.5%), one character.
+     Power Shard Damage showed 0. */
+  const xWeight = (id) => ({ CombatSpeed: CPL.combatSpeed, DefensePierce: 0.11 * CPW.atk, AdditionalHitRate: CPL.multiHit, PvEAmplifyDamage: 0.95 * CPW.db, PvEDecreaseDamage: 0.8 * CPW.db,
+    AmplifyWeaponDamage: CPL.wdb, Perfect: CPL.perfect, ArmorDefense: CPW.def, HPMax: CPW.hp })[id] || 0;
+  /* x: { pos, id, name, level, cap, main: [{ id, extra }], top: [{ id, extra }] } as the page keeps it.
+     Returns every step still open: { to, p, add: [{ id, name, v, pct }], cp, cum (Combat Power from today),
+     chain (chance of getting there from today with no fail, Runes only) }. */
+  function extraTrack(x) {
+    const kind = XPOS[x.pos]; if (!kind) return null;
+    const cap = Math.max(0, Math.min(10, Math.round(Number(x.cap) || 10))), level = Math.max(0, Math.min(cap, Math.round(Number(x.level) || 0)));
+    let tab = XTAB[x.id], est = false;
+    if (!tab) {
+      est = true; tab = {};
+      const top = {}; for (const m of x.top || []) top[m.id] = Number(m.extra) || 0;
+      for (const m of x.main || []) {
+        const a = Number(m.extra) || 0, b = top[m.id] == null ? a : top[m.id];
+        tab[m.id] = Array.from({ length: 11 }, (_, i) => (i <= level ? (level ? a * i / level : 0) : a + (b - a) * (i - level) / Math.max(1, cap - level)));
+      }
+    }
+    const steps = []; let cum = 0, chain = 1;
+    for (let n = level + 1; n <= cap; n++) {
+      const add = []; let cp = 0;
+      for (const id in tab) { const v = (tab[id][n] || 0) - (tab[id][n - 1] || 0); if (Math.abs(v) > 1e-9) { add.push({ id, name: XNAME[id] || id, v, pct: !!XPCT[id] }); cp += v * xWeight(id); } }
+      const p = kind === 'rune' ? RUNE_ODDS[n] : 1;
+      cum += cp; chain *= p;
+      steps.push({ to: n, p, add, cp, cum, chain: kind === 'rune' ? chain : null });
+    }
+    return { kind, pos: x.pos, name: x.name || '', level, cap, est, breaks: kind === 'rune', steps, left: cum };
+  }
+
+  const api = { XPOS, extraTrack, ILVLS, ENH_ODDS, AMP_ODDS, ENH_COST, AMP_COST, GAINS, SLOTS, SLOT, CPW, CPL, CPL_GUESS, tune, CP_UNIT, lineCp, metricOuts, freshLine, bestFresh,
     BASE, baseOf, baseAt, heldAt, LINES_CRAFTED, LINES_DROPPED, CRAFT, RUNGS, WEAPONS, MATS, rungOf, rungBill, craftRoad, swap, cheapest, POOLS, POOL_NAMES, TIER, tierOf, LINE_KEYS, BIND_STEPS,
     tries, enhOdds, ampCap, table, nearestIlvl, piece, steps, attemptCost, track, stretches, plan, syncOutcomes, syncRules, bestSync, cheapestSync, syncAdvice };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

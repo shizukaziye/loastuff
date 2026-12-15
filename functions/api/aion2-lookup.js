@@ -11,13 +11,15 @@
 
    Pages builds everything under functions/ and deploys it with the site: a push to main is the deploy.
 
-   One lookup is 1 search + 2 character calls + 1 call per worn piece (about 20): under the 50-subrequest limit. */
+   One lookup is 1 search + 2 character calls + 1 call per worn piece (about 20) + 1 more for each of the Belt,
+   Amulet and two Runes: under the 50-subrequest limit. */
 
 const NC = 'https://aion2.plaync.com/api/character';
 const SEARCH = 'https://api-search.plaync.com/aion2global/search/v2/character';
 const REGIONS = { 1: 'nae', 2: 'naw', 3: 'eu', 4: 'la', 5: 'as' }; // the second digit of a server id
 const UA = 'Mozilla/5.0 (compatible; loseii-kpd/1.0; +https://www.loseii.com/aion2-kpd/)';
 const TTL = 600;
+const EXTRA_POS = new Set([17, 22, 23, 24]); // Belt, Amulet, Rune 1, Rune 2
 
 function json(status, body, maxAge) {
   return new Response(JSON.stringify(body), { status, headers: {
@@ -48,7 +50,15 @@ async function character(serverId, name) {
     try {
       // enchantLevel must be Enhance + Amplify for the Amplify lines to come back
       const d = await get(`${NC}/equipment/item?id=${e.id}&enchantLevel=${enh + amp}&characterId=${cid}&slotPos=${e.slotPos}&lang=en-US${q}`);
-      return Object.assign(base, {
+      // Belt, Amulet and Runes: one more call for the stats at the top Enhance level, so the page can chart the climb
+      let top = null;
+      if (EXTRA_POS.has(e.slotPos) && d.maxEnchantLevel > enh) {
+        try {
+          const t = await get(`${NC}/equipment/item?id=${e.id}&enchantLevel=${d.maxEnchantLevel}&characterId=${cid}&slotPos=${e.slotPos}&lang=en-US${q}`);
+          top = (t.mainStats || []).map((m) => ({ id: m.id, extra: m.extra }));
+        } catch (err) { top = null; }
+      }
+      return Object.assign(base, { top,
         gradeName: d.gradeName || e.grade, ilvl: d.level, capEnh: d.maxEnchantLevel || 0, capAmp: d.maxExceedEnchantLevel || 0,
         rate: d.soulBindRate == null ? null : Number(d.soulBindRate),
         main: (d.mainStats || []).map((m) => ({ id: m.id, name: m.name, value: m.value, extra: m.extra, amp: !!m.exceed })),
