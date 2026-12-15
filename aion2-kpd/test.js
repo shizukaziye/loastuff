@@ -211,6 +211,8 @@ near('a Superior engraving beats it about 80 times in 100', sr.beats, 0.8, 0.05,
 check('bars rise and get rarer', sr.rules.every((r, i, a) => !i || (r.bar > a[i - 1].bar && r.p < a[i - 1].p)) ? 1 : 0, 1, 1);
 near('a bar costs one engraving over its chance', sr.rules[3].kinah, 692000 / sr.rules[3].p, 1e-6, 0);
 check('an Intermediate engraving is worth less on average', K.stoneRules({ kind: 'intermediate', slots: 4, held: 66, cost: 1 }).mean < sr.mean ? 1 : 0, 1, 1);
+check('Attack +10 is a strong stone and MP is a weak one', K.stoneMark({ id: 'WeaponFixingDamage', value: '+10' }).mark === 'strong' && K.stoneMark({ id: 'MPMax', value: '+15' }).mark === 'weak' ? 1 : 0, 1, 1);
+check('a 10% bar is cleared by 9 players in 10 within 22 engravings', K.triesBy(0.1, 0.9), 22, 22);
 check('accessories take Soulstones', K.stoneType('ring1') === 'soul' && K.stoneType('weapon') === 'mana' ? 1 : 0, 1, 1);
 check('a slot that is not one of the four gives nothing', K.extraTrack({ pos: 5 }) === null ? 1 : 0, 1, 1);
 K.tune(0);

@@ -17,6 +17,9 @@ from datetime import datetime, timezone
 BASE = "https://aion2.exchange/api"
 ITEM = 516530001  # Amplify Stone (Unique)
 UA = "Mozilla/5.0 (compatible; loseii-kpd-bake/1.0; +https://www.loseii.com/aion2-kpd/)"
+STONE_CATEGORY = 50  # Manastones & soulstones
+STONES = {"Superior Manastone": "mana:superior", "Intermediate Manastone": "mana:intermediate",
+          "Superior Soulstone": "soul:superior", "Intermediate Soulstone": "soul:intermediate"}
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "prices.json")
 
 
@@ -40,6 +43,17 @@ def main():
                     "name": s["name"], "region": s["region"], "faction": s["faction"],
                     "amp": int(round(price)), "listings": d.get("listings"), "at": d.get("captured_at"),
                 }
+                try:  # the four stones the page plans with; a miss leaves the page on its built-in prices
+                    time.sleep(0.25)
+                    stones = {}
+                    for it in get(f"/items?category={STONE_CATEGORY}&server={s['server_id']}&limit=50").get("items", []):
+                        key = STONES.get(it.get("name"))
+                        if key and it.get("listed") and it.get("price") and it["price"] > 0:
+                            stones[key] = int(round(it["price"]))
+                    if stones:
+                        out[str(s["game_server_key"])]["stones"] = stones
+                except Exception as e:
+                    print(f"  {s['name']} ({s['region']}) stones: {e}", file=sys.stderr)
         except Exception as e:  # one server failing must not sink the rest
             failed += 1
             print(f"  {s['name']} ({s['region']}): {e}", file=sys.stderr)
