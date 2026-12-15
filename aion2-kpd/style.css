@@ -209,3 +209,13 @@ details#syncOdds .ctrl-row { margin-top: 12px; }
 #stTbl .chip.sm-strong { border-color: var(--good); color: var(--good); }
 #stTbl .chip.sm-weak { color: var(--muted); border-style: dashed; }
 #stTbl .do-roll { color: var(--accent); } #stTbl .do-keep { color: var(--good); }
+
+/* ---------- gold pieces and Transfer ---------- */
+#goldTbl td .sub { display: block; font-size: .72rem; color: var(--muted); font-weight: 400; }
+#goldTbl tbody tr[tabindex] { cursor: pointer; }
+#goldTbl tr.in td:first-child { box-shadow: inset 3px 0 0 var(--accent-fill); }
+#goldTbl td { vertical-align: top; }
+#goldTbl .do-roll { color: var(--accent); } #goldTbl .do-keep { color: var(--muted); }
+#goldTbl tr.gold-more td { padding-top: 0; }
+#goldTbl tr.gold-more .step-more { margin: 0 0 6px 8px; }
+.k-gold .tag, .k-gold .cost i { background: var(--warn, #e0b03a); }

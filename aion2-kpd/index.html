@@ -17,7 +17,7 @@
 <link rel="stylesheet" href="/shared/tokens.css?v=1">
 <link rel="preload" href="/aion2-damage-math/fonts/marcellus-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/aion2-damage-math/style.css?v=1">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
 
@@ -43,6 +43,7 @@
     <a href="#grow">Stigma and boards</a>
     <a href="#plan">Honing</a>
     <a href="#syncs">Sync</a>
+    <a href="#gold">Gold pieces</a>
     <a href="#upgrade">To 86</a>
     <a href="#craft">Crafting</a>
     <a href="#ladder">Every step</a>
@@ -109,6 +110,16 @@
           <label for="f-sync">One Sync costs</label>
           <span class="inp wide"><input type="text" id="f-sync" inputmode="numeric" autocomplete="off"></span>
           <p class="hint">Kinah. The cheapest Unique piece you can buy to feed it, or 0 for a Sync Stone you were given.</p>
+        </div>
+        <div class="fld">
+          <label for="f-transfer">One Transfer Stone is worth</label>
+          <span class="inp wide"><input type="text" id="f-transfer" inputmode="numeric" autocomplete="off"></span>
+          <p class="hint">Kinah. They do not trade. A Transfer takes 2 onto item level 86 to 102, and 1 below that.</p>
+        </div>
+        <div class="fld">
+          <label for="f-gold">An item level 36 gold piece costs</label>
+          <span class="inp wide"><input type="text" id="f-gold" inputmode="numeric" autocomplete="off"></span>
+          <p class="hint" id="goldHint"></p>
         </div>
       </div>
     </details>
@@ -258,10 +269,26 @@
       </div>
     </section>
 
+    <section id="gold">
+      <div class="sec-head">
+        <h2>Gold pieces: buy, Enhance, Transfer</h2>
+        <p>An item level 36 gold piece costs little, rolls four fresh lines and Enhances for about a third of an item level 102 try. A Transfer then moves its levels and lines onto the piece you wear. Weapon, guard and armour only.</p>
+      </div>
+      <div class="panel">
+        <div class="tbl-wrap">
+          <table id="goldTbl">
+            <thead></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p class="note" id="goldNote"></p>
+      </div>
+    </section>
+
     <section id="upgrade">
       <div class="sec-head">
         <h2>Gear below item level 86</h2>
-        <p>What each piece under item level 86 gains by moving up to an 86 piece, and what it costs to Enhance the new one back to where the old one stood.</p>
+        <p>What each piece under item level 86 gains by moving up to an 86 piece. A Transfer carries its Enhance, Amplify and lines over, so nothing is Enhanced again.</p>
       </div>
       <div class="panel">
         <div class="tbl-wrap">
@@ -277,14 +304,13 @@
     <section id="craft">
       <div class="sec-head">
         <h2>Crafting: the Dragon Lord ladder</h2>
-        <p>Each slot's crafted line climbs six rungs, item level 62 to 102, and a crafted piece rolls five Soul Binding lines where a dropped one rolls four. Each card prices the whole road for one slot: materials at Nezekan's market, Enhance and Amplify on the new piece, and the Sync for the extra line.</p>
+        <p>Each slot's crafted line climbs six rungs, item level 62 to 102, and a crafted piece rolls five Soul Binding lines where a dropped one rolls four. Each card prices the whole road for one slot: materials at Nezekan's market, the Transfer that carries your levels and lines over, and the Sync for the extra line.</p>
       </div>
       <div class="panel">
         <div class="ctrl-row">
           <label class="ctrl">Weapon
             <select id="f-wtype"></select>
           </label>
-          <label class="chk"><input type="checkbox" id="f-keep"> An upgrade recipe keeps Enhance and Amplify levels</label>
         </div>
         <div class="cards" id="craftCards"></div>
         <details class="more">
@@ -356,7 +382,9 @@
         <p><strong>The switch at the top</strong> sets what the whole page counts: Combat Power, or damage on your class's damage sheet. Every price, plan, Sync and crafting figure follows it. The target section always counts Combat Power.</p>
         <p><strong>The target.</strong> Each piece can stop on one Enhance or Amplify level, or be replaced by a crafted piece at one level; each Soul Binding line can settle on one bar. The page finds the mix that adds the Combat Power you need for the least Kinah. Costs are averages over many tries, and a Sync's Combat Power is what it lands on average, so a real run can end a little above or below.</p>
         <p><strong>Your price</strong> is the Kinah you would pay for 100 Combat Power (or 1% damage). Everything cheaper is in the plan under Honing, and the last thing in is the dearest thing you pay for.</p>
-        <p><strong>Crafting.</strong> Recipes are the client's, as MetaBot reads them. The rungs at item level 62, 78 and 94 each eat an Artisan's Splendent piece for the slot and have a 25% great success that hands over the next rung; the rungs at 70, 86 and 102 are upgrade recipes. The page takes a craft never to fail, prices a new piece from +0 unless you tick the box, and counts the lines you hold today as carried over like for like, so only the fifth line a crafted piece adds is charged a Sync.</p>
+        <p><strong>Crafting.</strong> Recipes are the client's, as MetaBot reads them. The rungs at item level 62, 78 and 94 are each crafted from an Artisan's Splendent piece for the slot, not from the rung below, and have a 25% great success that hands over the next rung; the rungs at 70, 86 and 102 are upgrade recipes. The page takes a craft never to fail. The worn piece is Transferred onto the new one, so levels and lines come along and only the fifth line a crafted piece adds is charged a Sync.</p>
+        <p><strong>Transfer</strong> moves a piece's Enhance and Amplify levels and its Soul Binding lines onto another Unique piece of the same slot. It always succeeds and costs Transfer Stones only: 2 onto item level 86 to 102, 1 below. The target keeps its own Manastones, and a line is added or removed at random when the two pieces hold different counts. So a new piece never needs Enhancing again.</p>
+        <p><strong>Gold pieces.</strong> The item level 36 Wisdom and Fantasy sets sell for a little over a million Kinah, roll four fresh lines from the same list as endgame gear, and Enhance to +15 for 5.3M Kinah and 67,000 stones where item level 102 takes 15M and 191,000. The page prices buying pieces until one holds the lines worth settling on, Enhancing it, and Transferring it onto the worn piece, whose lines and levels it replaces. A 36 piece cannot Amplify, so Amplify is bought after the Transfer. The target weighs this against Enhance and Sync on the worn piece, slot by slot.</p>
         <p><strong>The Sync rows.</strong> When the lookup has read your gear, the page prices every Soul Binding stat line on each piece, weakest first, and finds the lines worth stopping at for your price. Lines count at the top of their range on both sides. +1 skill lines are left alone, because the page cannot price them. A line the model does not know, such as Accuracy or Move Speed, counts as nothing, so weigh it yourself before you reroll it.</p>
         <p><strong>Combat Power</strong> follows Aion 2 Maps' Build Analyzer, read on 30 characters from 40,000 to 408,000 on 15 December 2026. NCSOFT publishes no formula. What the readings show: offence is one product, 10 x attack x (1 + Attack increase) x (1 + Combat Speed + Double Chance + 0.645 Damage Boost + 0.6 Weapon Damage Boost + 0.3 Critical Damage Boost + 0.26 Multi-hit + 0.2 Perfect), so a point of Attack is worth more the more of the others you have, and 1% of the others is worth more the more Attack you have. A few stats are the same on everyone: 1% Cooldown Reduction or Move Speed 300, a point of Penetration 2, Illusion 31.5. Main and Pantheon stats are the sum of their two effects: a point of Might is a tenth of 1% Attack increase, a point of Wisdom a tenth of 1% Double Chance plus 15. The page knows your total Combat Power, not your own stat sheet, so it uses the average character at your Combat Power (about 21 a point of Attack and 190 for 1% Damage Boost at 172,000). Two characters at one total differ by 7 to 10% on most weights, sometimes 20%. <strong>Still guessed:</strong> Time and Space, which no Sync can roll. Sync lines the tables do not list (Accuracy, Defense, HP and the rest) count as nothing. The plan uses today's weights for every step, so a long road is worth a little more than it says.</p>
       </div>
@@ -372,7 +400,9 @@
             <tr><td>Sync odds</td><td>Line weights read from the client by Aion2Data. A stat's chance is 0.8 times its weight, because one roll in five is a skill line. Ranges are Damage Math's; those marked "estimate" are not read. Of 28 pieces read from the lookup with two or more stat lines, none held the same stat twice, so a card's Sync plan takes the stats you keep off the list. Below item level 78 the ranges are scaled down on the same slope, which is a guess.</td></tr>
             <tr><td>Sync cost</td><td>Assumed. No source gives a Kinah fee. The Sync eats one Unique piece or one Sync Stone, so it costs what the cheapest tradable Unique piece costs: 0.9M to 1.5M by most reports.</td></tr>
             <tr><td>Base stats by item level</td><td>Read from MetaBot's item pages for the crafted Dragon Lord line at item level 62 to 102 (15 December 2026); dropped pieces read at 86 hold the same. A weapon is priced on a longsword's Attack.</td></tr>
-            <tr><td>Crafting recipes and line counts</td><td>The client's recipes as MetaBot lists them. Crafted pieces show five random stat rolls, dropped pieces four (three on the Enraged Kromede weapon). Whether an upgrade recipe keeps a piece's Enhance level and lines is not published: the box under Crafting sets it.</td></tr>
+            <tr><td>Crafting recipes and line counts</td><td>The client's recipes as MetaBot lists them. Crafted pieces show five random stat rolls, dropped pieces four (three on the Enraged Kromede weapon). A base rung's recipe eats an Artisan's Splendent piece, not the rung below.</td></tr>
+            <tr><td>Transfer</td><td>Stone counts and the 100% chance are read from the Global client by MetaBot. What moves (levels and lines, not Manastones; a line added or removed at random) is as players report it. Assumed: a Transfer Stone is worth 500,000 Kinah (they do not trade), the piece the levels leave is used up, a line reads at the target's item level once moved, and item level 78 takes 2 stones.</td></tr>
+            <tr><td>Gold pieces</td><td>Item level 36 Enhance costs read from the Global client by MetaBot. Prices are the lowest Wisdom or Fantasy listing for the slot on your server, from aion2.exchange. A bought piece is taken to roll four lines the way a Sync rolls one.</td></tr>
             <tr><td>Material prices</td><td>Lowest listing on Nezekan, from aion2.exchange, 15 December 2026. Not refreshed yet: type your own under Crafting.</td></tr>
             <tr><td>Combat Power per stat</td><td>Thirty characters read in Aion 2 Maps' Build Analyzer, 15 December 2026 (twelve of them Sync line by Sync line), as a straight line in your Combat Power for each stat. Only Time and Space are guesses.</td></tr>
             <tr><td>Damage per stat</td><td>Damage Math's model and its own list of what is tested and what is guessed.</td></tr>
@@ -390,10 +420,10 @@
         <h2>Sources</h2>
       </div>
       <ul class="src">
-        <li><a href="https://metabot.gg/en/aion-2/enhancement">MetaBot, Enhancement</a> and its <a href="https://metabot.gg/en/aion-2/guides/gear-enhancement-guide">gear enhancement guide</a>: chances, pity, Kinah and stones a try, and Amplify caps, from the Global client.</li>
+        <li><a href="https://metabot.gg/en/aion-2/enhancement">MetaBot, Enhancement</a> and its <a href="https://metabot.gg/en/aion-2/guides/gear-enhancement-guide">gear enhancement guide</a>: chances, pity, Kinah and stones a try, Amplify caps, and Gear Transfer's stone counts, from the Global client.</li>
         <li><a href="https://aion2.plaync.com/en-us/characters/index">NCSOFT, character lookup</a>: every worn piece's stats at each Enhance and Amplify level.</li>
         <li><a href="https://gamewith.ai/aion2/en/enhancement-simulator">GameWith, enhancement simulator</a>: the Korean official cost table, used for item levels 70, 78 and 94.</li>
-        <li><a href="https://aion2.exchange/">aion2.exchange</a>: the Amplify Stone (Unique) price on each server, and Nezekan's crafting material prices.</li>
+        <li><a href="https://aion2.exchange/">aion2.exchange</a>: the Amplify Stone (Unique) price and the item level 36 gold piece prices on each server, and Nezekan's crafting material prices.</li>
         <li><a href="https://metabot.gg/en/aion-2/crafting">MetaBot, Crafting</a> and its <a href="https://metabot.gg/en/aion-2/guides/crafting-guide">crafting guide</a>: the Dragon Lord recipes, the 25% great success, and each piece's base stats and random stat rolls.</li>
         <li><a href="https://aion2data.com/get-stronger">Aion2Data</a>: Soul Binding line weights, the Sync and Bind rules, and the finding that the client holds no Combat Power formula.</li>
         <li><a href="https://aion2maps.com/planner/">Aion 2 Maps, Build Analyzer</a>: the planner this page answers, and the step-by-step Combat Power figures the rough weights are fitted to.</li>
@@ -411,8 +441,8 @@
 
 <script src="/aion2-damage-math/model.js?v=2" defer></script>
 <script src="/aion2-damage-math/presets.js?v=2" defer></script>
-<script src="kpd.js?v=11" defer></script>
-<script src="app.js?v=11" defer></script>
+<script src="kpd.js?v=12" defer></script>
+<script src="app.js?v=12" defer></script>
 <script src="https://www.loseii.com/nav.js" defer></script>
 <script src="https://www.loseii.com/social-bar.js" defer></script>
 </body>

@@ -72,13 +72,17 @@
   let market = { read: null, servers: {} };
   const serverInfo = (id) => market.servers[String(id)] || null;
   const marketAmp = () => { const s = serverInfo(st.server); return s ? s.amp : 113000; };
+  /* an item level 36 gold piece for a slot: the server's lowest listing, else Nezekan's on the day it was read */
+  const marketGold = (pool) => { const k = K.goldKey(pool, st.wtype), s = serverInfo(st.server), v = s && s.gold && s.gold[k]; return v > 0 ? v : K.GOLD_PRICE[k]; };
+  const goldPrice = (pool) => (st.prices.gold != null ? st.prices.gold : marketGold(pool));
+  const moveCost = (ilvl) => K.transferStones(ilvl) * st.prices.transfer;
 
   /* ---------- state ---------- */
   function defaults() {
     const gear = {};
     for (const s of K.SLOTS) gear[s.key] = { ilvl: 86, enh: 10, amp: 0, cap: 5, name: '', off: '', lines: null, crafted: null };
     return { v: 1, mv: 2, sheet: DEFAULT, metric: 'cp', cp: 0, target: 0, wtype: 'bow', keep: false, skillCp: 0, mats: {}, open: '', saves: [], cur: '', cls: '', lam: { dmg: METRIC.dmg.start, cp: METRIC.cp.start }, server: '1102', name: '',
-      prices: { amp: null, enh: 30, sync: 1000000 }, critBuff: critBuffOf(DEFAULT), skill: 0, held: 0, tier: 94, tab: 'weapon', pool: 'weapon', gear, extra: [], stonePrice: {}, who: '',
+      prices: { amp: null, enh: 30, sync: 1000000, transfer: K.TRANSFER_WORTH, gold: null }, critBuff: critBuffOf(DEFAULT), skill: 0, held: 0, tier: 94, tab: 'weapon', pool: 'weapon', gear, extra: [], stonePrice: {}, who: '',
       skills: null, boards: null, grow: { stigma: false, board: false, ariel: false }, pts: K.STIGMA_POINTS, crystals: K.CRYSTALS.stat, arielCrystals: K.CRYSTALS.ariel };
 
   }
@@ -117,7 +121,8 @@
     if (typeof d.who === 'string') b.who = d.who.slice(0, 80);
     if (d.prices) {
       if (d.prices.amp != null && d.prices.amp >= 0) b.prices.amp = Number(d.prices.amp);
-      for (const k of ['enh', 'sync']) if (d.prices[k] >= 0) b.prices[k] = Number(d.prices[k]);
+      for (const k of ['enh', 'sync', 'transfer']) if (d.prices[k] >= 0 && d.prices[k] !== null) b.prices[k] = Number(d.prices[k]);
+      if (d.prices.gold != null && d.prices.gold >= 0) b.prices.gold = Number(d.prices.gold);
     }
     for (const k of ['critBuff', 'skill', 'held']) if (d[k] >= 0) b[k] = Number(d[k]);
     if (K.TIER[d.tier]) b.tier = Number(d.tier);
@@ -184,6 +189,7 @@
     // the target planner always counts Combat Power
     c.syncCp = st.metric === 'cp' ? c.sync : syncAll(c, 'cp'); c.craftCp = st.metric === 'cp' ? c.craft : craftAll(c, 'cp');
     c.stones = stoneAll(lam, st.metric);
+    c.gold = goldAll(c);
     c.sol = solve(c);
     c.grow = growCalc(); c.extras = growExtras(c.grow);
     // Syncs that pay at your price, on pieces whose lines were read
@@ -220,13 +226,13 @@
       const extra = crafted ? 0 : K.LINES_CRAFTED - K.LINES_DROPPED; // lines read on a piece are its stat lines only; skill lines fill the rest
       for (let r = crafted ? cur + 1 : K.rungOf(pc.ilvl); r <= 5; r++) {
         const ilvl = K.ILVLS[r], road = K.craftRoad(pool, st.wtype, cur, r, st.mats);
-        const sw = K.swap(A, c.s, c.p, pc, ilvl, c.prices, crafted && st.keep ? pc.enh + pc.amp : 0);
+        const sw = K.swap(A, c.s, c.p, pc, ilvl, c.prices, pc.enh + pc.amp), move = moveCost(ilvl); // the worn piece's levels move over by Transfer
         if (!road || !sw) continue;
         let line = null;
         if (extra > 0) line = K.bestFresh(K.freshLine(K.dropKeys(K.metricOuts(K.syncOutcomes(A, c.s, c.p, pool, { tier: ilvl, skill: st.skill / 100, skillCp: st.skillCp }), metric), full), st.prices.sync), lam);
         const lineCost = line ? extra * line.kinah : 0, lineGain = line ? extra * line.eGain : 0;
-        for (const row of sw.rows) opts.push({ rung: r, ilvl, road, row, from: sw.from, line, extra, mats: road.cost, hone: row.cost, lineCost, lineGain,
-          cost: road.cost + row.cost + lineCost, gain: (metric === 'cp' ? row.cp / K.CP_UNIT : row.gain) + lineGain });
+        for (const row of sw.rows) opts.push({ rung: r, ilvl, road, row, from: sw.from, line, extra, mats: road.cost, hone: row.cost, lineCost, lineGain, move, stones: K.transferStones(ilvl),
+          cost: road.cost + row.cost + lineCost + move, gain: (metric === 'cp' ? row.cp / K.CP_UNIT : row.gain) + lineGain });
       }
       // The card's pick: each rung taken to the level the worn piece holds today, so the figure is what crafting adds
       // and not what the Enhance levels on top of it add. The target at the top weighs every level of every rung.
@@ -238,7 +244,6 @@
     }
     return out;
   }
-  /* the cheapest road to any Combat Power: one level per piece (worn or crafted), one bar per line */
   /* Manastones: for every piece whose stones the lookup read, the bars worth stopping on with each stone grade.
      Always in Combat Power; `best` is the bar that leaves the most behind at your price when the page counts it. */
   const marketStone = (type, kind) => { const sv = serverInfo(st.server), v = sv && sv.stones && sv.stones[stoneKey(type, kind)]; return v > 0 ? v : K.STONE_PRICE[type][kind][1]; };
@@ -257,16 +262,49 @@
     }
     return out;
   }
+  /* Buying an item level 36 gold piece for a slot, Enhancing it and Transferring it onto the worn piece: every rule
+     to settle by at every level. Always in Combat Power. Only for pieces whose lines were read, because the worn
+     piece's lines are what the bought piece replaces. */
+  function goldAll(c) {
+    const out = {};
+    for (const tr of c.tracks) {
+      const pc = tr.piece, pool = tr.slot.pool, g = st.gear[pc.slot], a = (c.syncCp[pc.slot] || [])[0];
+      if (!K.isGoldSlot(pool) || !a || !a.known) continue;
+      const outs = K.metricOuts(K.syncOutcomes(A, c.s, c.p, pool, { tier: pc.ilvl, skill: st.skill / 100, skillCp: st.skillCp }), 'cp');
+      const lines = isCrafted(g) ? K.LINES_CRAFTED : K.LINES_DROPPED;
+      const held = a.mine.reduce((x, ln) => x + ln.gain, 0) + Math.max(0, lines - a.mine.length) * st.skillCp / K.CP_UNIT; // lines not read are +1 skill lines
+      const price = goldPrice(pool);
+      out[pc.slot] = Object.assign(K.goldPlan({ pc, outs, held, lines, price, stone: st.prices.transfer, prices: c.prices }), { track: tr, held, lines, price, mine: a.mine });
+    }
+    return out;
+  }
+  /* options no other option beats: cheaper, or more Combat Power */
+  function pareto(opts) {
+    const out = []; let top = 0;
+    for (const o of opts.filter((x) => x.cp > 0 && isFinite(x.cost)).sort((x, y) => x.cost - y.cost || y.cp - x.cp)) if (o.cp > top + 1e-9) { out.push(o); top = o.cp; }
+    return out;
+  }
+  /* the cheapest road to any Combat Power: one level per piece (worn or crafted), one bar per line. A slot that can
+     take a gold piece is one group: either a gold piece (its lines and levels replace the worn piece's), or a mix of
+     the worn piece's own steps and Syncs, kept every 50 Combat Power. */
   function solve(c) {
-    const groups = [];
+    const groups = []; c.front = {};
     for (const tr of c.tracks) {
       const key = tr.piece.slot, opts = tr.rows.map((r) => ({ kind: 'hone', slot: tr.slot, track: tr, row: r, cost: r.sumCost, cp: r.sumCp }));
       const cr = c.craftCp[key];
       if (cr) for (const o of cr.opts) opts.push({ kind: 'craft', slot: tr.slot, track: tr, craft: o, cost: o.cost, cp: o.gain * K.CP_UNIT });
-      groups.push({ options: opts });
+      const own = [{ options: opts }];
+      c.syncCp[key].forEach((a, i) => { if (a.known && a.rules.length) own.push({ options: a.rules.map((r) => ({ kind: 'sync', slot: tr.slot, track: tr, advice: a, rule: r, rank: i, cost: r.kinah, cp: r.eGain * K.CP_UNIT })) }); });
+      const gp = c.gold[key];
+      if (gp) {
+        const sub = K.cheapest(own, 60000, 10), combos = [], top = Math.min(60000, sub.reach);
+        for (let need = 50; need < top + 50; need += 50) { const r = sub.at(Math.min(need, top)); if (r.ok && r.cp > 0) combos.push({ kind: 'combo', parts: r.picks.map((x) => x.option), cost: r.cost, cp: r.cp }); }
+        const golds = pareto(gp.options.map((o) => ({ kind: 'gold', slot: tr.slot, track: tr, gold: o, plan: gp, cost: o.cost, cp: o.cp })));
+        c.front[key] = { combos: pareto(combos), golds };
+        groups.push({ options: pareto(combos.concat(golds)) });
+      } else for (const g of own) groups.push(g);
       const sa = c.stones[key];
       if (sa) { const so = []; for (const kind in sa.kinds) for (const rule of sa.kinds[kind].rules) if (rule.gain > 0) so.push({ kind: 'stone', slot: tr.slot, track: tr, stone: sa, grade: kind, rule, cost: rule.kinah, cp: rule.gain }); if (so.length) groups.push({ options: so }); }
-      c.syncCp[key].forEach((a, i) => { if (a.known && a.rules.length) groups.push({ options: a.rules.map((r) => ({ kind: 'sync', slot: tr.slot, track: tr, advice: a, rule: r, rank: i, cost: r.kinah, cp: r.eGain * K.CP_UNIT })) }); });
     }
     return K.cheapest(groups, 60000, 10);
   }
@@ -314,6 +352,9 @@
     const s = serverInfo(st.server), auto = st.prices.amp == null;
     if (document.activeElement !== $('f-amp')) $('f-amp').value = fmtN(auto ? marketAmp() : st.prices.amp);
     if (document.activeElement !== $('f-sync')) $('f-sync').value = fmtN(st.prices.sync);
+    if (document.activeElement !== $('f-transfer')) $('f-transfer').value = fmtN(st.prices.transfer);
+    if (document.activeElement !== $('f-gold')) { $('f-gold').value = st.prices.gold != null ? fmtN(st.prices.gold) : ''; $('f-gold').placeholder = fmtN(marketGold('guard')); }
+    $('goldHint').textContent = `Kinah. Blank follows ${s && s.gold ? s.name + '’s' : 'Nezekan’s'} lowest listing for each slot (a guard: ${fmtN(marketGold('guard'))}).`;
     const when = market.read ? new Date(market.read).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : null;
     $('ampHint').textContent = s
       ? `Kinah. Lowest listing on ${s.name} (${s.faction}, ${s.region}), read ${when}: ${fmtN(s.amp)}.` + (auto ? '' : ' Clear the field to follow it.')
@@ -572,12 +613,13 @@
   }
 
   /* ---------- the target ---------- */
-  const KIND = { hone: 'Hone', sync: 'Sync', craft: 'Craft', stone: 'Stones' };
+  const KIND = { hone: 'Hone', sync: 'Sync', craft: 'Craft', stone: 'Stones', gold: 'Buy' };
   const stoneName = (type, kind) => K.STONE_PRICE[type][kind][0];
   function stepWhat(o) {
     const pc = o.track.piece;
     if (o.kind === 'hone') return [levelText(pc.enh, pc.amp) + ' → ', h('b', { text: o.row.label })];
     if (o.kind === 'craft') return [h('b', { text: K.RUNGS[o.craft.rung] }), ` (item level ${o.craft.ilvl}) → `, h('b', { text: o.craft.row.label })];
+    if (o.kind === 'gold') return [h('b', { text: 'Item level 36 piece' }), ' with ', settleOn(o.gold.rule), ' → ', h('b', { text: o.gold.label }), ', Transfer'];
     if (o.kind === 'stone') return [h('b', { text: stoneName(o.stone.type, o.grade) }), ` until the set is +${fmtN(o.rule.bar)} or more (now +${fmtN(o.stone.held)})`];
     const ls = ruleLines(o.rule);
     return [o.advice.give ? lineText(o.advice.give) : 'a dead line', ' → ', chips(ls.slice(0, 1), 1), ls.length > 1 ? h('span', { class: 'dim', text: ' or better: ' }) : null, ls.length > 1 ? chips(ls.slice(1).reverse(), 3) : null];
@@ -588,6 +630,9 @@
     if (o.kind === 'hone') {
       for (const r of o.track.rows) { if (r.level > o.row.level) break; row(r.label, r.maxTries > 1 ? `${fmtPct(r.chance)}, ${trim(r.tries, 1)} tries` : 'always', '+' + fmtN(r.cp), fmtK(r.cost)); }
       box.append(h('table', null, tb), goTo('piece', () => { st.tab = o.track.piece.slot; }));
+    } else if (o.kind === 'gold') {
+      goldRows(o.gold, o.plan, row);
+      box.append(h('table', null, tb), goTo('gold'));
     } else if (o.kind === 'stone') {
       row('One engraving', `${fmtPct(o.rule.p)} reach the bar`, '', fmtK(o.stone.kinds[o.grade].cost));
       row('On average', `${trim(o.rule.tries, 1)} engravings`, '+' + fmtN(o.rule.gain), fmtK(o.rule.kinah));
@@ -600,7 +645,8 @@
     } else {
       const cr = o.craft;
       for (const s of cr.road.steps) row(s.name, s.expected < s.cost ? 'skipped one time in four' : s.bill.length + ' materials', '', fmtK(s.expected));
-      row(`Enhance and Amplify to ${cr.row.label}`, 'from ' + (cr.from > 15 ? 'Amplify ' + (cr.from - 15) : '+' + cr.from), '', fmtK(cr.hone));
+      row('Transfer the worn piece onto it', `${cr.stones} Transfer Stones, levels and lines kept`, '', fmtK(cr.move));
+      if (cr.row.level > cr.from) row(`Enhance and Amplify to ${cr.row.label}`, 'from ' + (cr.from > 15 ? 'Amplify ' + (cr.from - 15) : '+' + cr.from), '', fmtK(cr.hone));
       if (cr.extra > 0 && cr.line) row(`Its extra line${cr.extra > 1 ? 's' : ''}: ${ruleLines(cr.line).length ? topText(ruleLines(cr.line)[0]) + ' or better' : 'whatever lands'}`, `${trim(cr.extra * cr.line.syncs, 1)} Syncs`, fmtU('cp', cr.lineGain), fmtK(cr.lineCost));
       box.append(h('table', null, tb), goTo('craft'));
     }
@@ -630,7 +676,7 @@
     if (!res.ok) {
       sum.append(h('p', { class: 'v', text: 'Out of reach' }), h('p', { class: 's', text: `Everything charted adds ${fmtN(sol.reach >= 60000 ? 60000 : sol.reach)}${sol.reach >= 60000 ? ' or more' : ''}: up to ${fmtN(now + Math.min(60000, sol.reach))}.` }));
     } else {
-      const picks = res.picks.map((x) => x.option).sort((a, b) => a.cost / a.cp - b.cost / b.cp), max = picks.reduce((m, o) => Math.max(m, o.cost), 1);
+      const picks = res.picks.flatMap((x) => x.option.parts || [x.option]).sort((a, b) => a.cost / a.cp - b.cost / b.cp), max = picks.reduce((m, o) => Math.max(m, o.cost), 1);
       sum.append(h('p', { class: 'v' }, h('b', { text: fmtK(res.cost) }), ' Kinah'), h('p', { class: 's', text: `+${fmtN(res.cp)} Combat Power in ${picks.length} step${picks.length === 1 ? '' : 's'}, on average` + (freeCp ? `, after +${fmtN(freeCp)} from ${free.map((x) => x.name).join(', ')}` : '') }));
       for (const x of free) list.append(h('div', { class: 'step k-grow', role: 'button', tabindex: 0, onclick: () => $('grow').scrollIntoView({ behavior: 'smooth' }) },
         h('span', { class: 'pc', text: x.name }), h('span', { class: 'what' }, h('span', { class: 'ln' }, h('span', { class: 'tag', text: 'Free' }), h('span', null, x.what.map((w, i) => [i ? ', ' : '', w])))),
@@ -655,7 +701,7 @@
     const P = c.plan, SP = c.syncPlan, effCp = st.metric === 'cp' ? P.cp + SP.gain * K.CP_UNIT : P.cp;
     $('tgNote').textContent = (now ? '' : 'Type your Combat Power, or look your character up, to plan against real breakpoints. ')
       + `At your price (${fmtK(c.lam)} Kinah ${c.M.per}) the plan below ends at ${now ? fmtN(now + effCp) : '+' + fmtN(effCp)} for ${fmtK(P.cost + (st.metric === 'cp' ? SP.cost : 0))}. `
-      + 'The road here is the cheapest mix of Enhance, Amplify, Sync and crafting that reaches the target; costs are averages, and a Sync’s Combat Power is what it lands on average. Pick a piece to open it.';
+      + 'The road here is the cheapest mix of Enhance, Amplify, Sync, crafting and bought gold pieces that reaches the target; costs are averages, and a Sync’s Combat Power is what it lands on average. Pick a piece to open it.';
     $('heroK').textContent = `To reach ${fmtN(target)} Combat Power`;
     const hv = clear($('heroV'));
     if (res.ok) hv.append(h('b', { text: fmtK(res.cost) }), ' Kinah for ', h('b', { text: '+' + fmtN(res.cp) })); else hv.append('Out of reach of what is charted');
@@ -771,23 +817,23 @@
 
   /* ---------- below item level 86 ---------- */
   function renderUp(c) {
-    const M = c.M, m = st.metric, body = clear($('upTbl').tBodies[0]), val = (r) => (m === 'cp' ? r.cp / K.CP_UNIT : r.gain);
-    clear($('upTbl').tHead).append(h('tr', null, h('th', { text: 'Piece' }), h('th', { text: 'Today' }), h('th', { class: 'r', text: 'At 86, +0' }), h('th', { class: 'r', text: 'At 86, same level' }), h('th', { class: 'r', text: 'Enhance bill' }), h('th', { class: 'r', text: M.short })));
+    const M = c.M, m = st.metric, body = clear($('upTbl').tBodies[0]), val = (r) => (m === 'cp' ? r.cp / K.CP_UNIT : r.gain), move = moveCost(86);
+    clear($('upTbl').tHead).append(h('tr', null, h('th', { text: 'Piece' }), h('th', { text: 'Today' }), h('th', { class: 'r', text: 'On an 86 piece' }), h('th', { class: 'r', text: 'Transfer' }), h('th', { class: 'r', text: M.short })));
     let n = 0, gain = 0, cost = 0, est = false;
     for (const sl of K.SLOTS) {
       const g = st.gear[sl.key], src = g.off ? g.real : { ilvl: g.ilvl, enh: g.enh, amp: g.amp };
       if (!src || !(src.ilvl < 86)) continue;
-      const sw = K.swap(A, c.s, c.p, { slot: sl.key, ilvl: src.ilvl, enh: src.enh, amp: src.amp }, 86, c.prices, 0); if (!sw) continue;
-      let same = sw.rows[0]; for (const r of sw.rows) if (r.level <= src.enh + src.amp) same = r;
-      n++; gain += val(same); cost += same.cost; est = est || sw.est;
+      const sw = K.swap(A, c.s, c.p, { slot: sl.key, ilvl: src.ilvl, enh: src.enh, amp: src.amp }, 86, c.prices, src.enh + src.amp); if (!sw) continue;
+      const same = sw.rows[0];
+      n++; gain += val(same); cost += move; est = est || sw.est;
       body.append(h('tr', null, h('td', { class: 'nw' }, h('b', { text: sl.name }), g.name ? h('span', { class: 'sub', text: g.name }) : null),
-        h('td', { text: `${src.ilvl}, ${levelText(src.enh, src.amp)}` }), h('td', { class: 'r', text: fmtU(m, val(sw.rows[0])) }),
-        h('td', { class: 'r' }, h('b', { text: fmtU(m, val(same)) }), h('span', { class: 'sub', text: 'at ' + same.label })),
-        h('td', { class: 'r', text: fmtK(same.cost) }), h('td', { class: 'r', text: val(same) > 0 ? fmtK(same.cost / val(same) / 100) : '—' })));
+        h('td', { text: `${src.ilvl}, ${levelText(src.enh, src.amp)}` }),
+        h('td', { class: 'r' }, h('b', { text: fmtU(m, val(same)) }), h('span', { class: 'sub', text: 'kept at ' + same.label })),
+        h('td', { class: 'r' }, fmtK(move), h('span', { class: 'sub', text: K.transferStones(86) + ' stones' })), h('td', { class: 'r', text: val(same) > 0 ? fmtK(move / val(same) / 100) : '—' })));
     }
-    if (n > 1) body.append(h('tr', { class: 'best' }, h('td', { text: 'All of them' }), h('td'), h('td'), h('td', { class: 'r' }, h('b', { text: fmtU(m, gain) })), h('td', { class: 'r', text: fmtK(cost) }), h('td', { class: 'r', text: gain > 0 ? fmtK(cost / gain / 100) : '—' })));
-    if (!n) body.append(h('tr', null, h('td', { colspan: 6, class: 'dim', text: 'Every piece read is item level 86 or higher.' })));
-    $('upNote').textContent = 'A dropped item level 86 piece in the same slot, Enhanced back to the level the worn one holds (an 86 piece can Amplify to 5, so a capped piece gets its levels back and more room). The bill is Enhance and Amplify only: the piece itself is not priced, so add what it costs you. Lines are counted as carried over like for like. '
+    if (n > 1) body.append(h('tr', { class: 'best' }, h('td', { text: 'All of them' }), h('td'), h('td', { class: 'r' }, h('b', { text: fmtU(m, gain) })), h('td', { class: 'r', text: fmtK(cost) }), h('td', { class: 'r', text: gain > 0 ? fmtK(cost / gain / 100) : '—' })));
+    if (!n) body.append(h('tr', null, h('td', { colspan: 5, class: 'dim', text: 'Every piece read is item level 86 or higher.' })));
+    $('upNote').textContent = `The worn piece Transferred onto an item level 86 piece in the same slot: Enhance, Amplify and lines come along, so the only bill is ${K.transferStones(86)} Transfer Stones (${fmtK(move)} at your worth for a stone). The 86 piece itself is not priced, so add what it costs you. `
       + (est ? 'Pieces below item level 62, pieces that are not Unique, and bracelets are estimates: their stats are worked out from the levels that were read.' : '');
   }
 
@@ -846,11 +892,63 @@
       + (est ? ' An item this page has no table for runs a straight line to its top level.' : '') : '';
   }
 
+  /* ---------- gold pieces and Transfer ---------- */
+  /* what a rule settles on: the weakest line worth stopping at, as a chip */
+  function settleOn(rule) {
+    if (!rule.need) return h('span', { class: 'dim', text: 'any lines' });
+    const ls = ruleLines(rule);
+    return [rule.need > 1 ? 'two lines at ' : null, chips(ls.slice(0, 1), 1), ls.length > 1 ? h('span', { class: 'dim', text: ' or better' }) : null];
+  }
+  function goldRows(o, plan, row) {
+    const pc = plan.track.piece;
+    row(`Buy ${trim(o.pieces, 1)} item level 36 piece${o.pieces > 1.05 ? 's' : ''}`, o.rule.need ? `${trim(o.rule.p * 100, 1)}% pass, 9 in 10 by ${fmtN(K.triesBy(o.rule.p, 0.9))}` : 'the first one', '', fmtK(o.buy));
+    row(`Enhance it to +${Math.min(15, o.level)}`, `${fmtK(o.same)} on item level ${pc.ilvl}`, '', fmtK(o.hone));
+    row('Transfer onto the worn piece', `${o.stones} Transfer Stones`, '', fmtK(o.stoneCost));
+    if (o.level > 15) row(`Amplify ${o.level - 15} on the worn piece`, 'after the Transfer', '', fmtK(o.amp));
+    row('Lines', `held +${fmtN(plan.held * K.CP_UNIT)}, new +${fmtN(plan.held * K.CP_UNIT + o.lineCp)}`, fmtU('cp', o.lineCp / K.CP_UNIT), '');
+    row('Levels', `${levelText(pc.enh, pc.amp)} → ${o.label}`, fmtU('cp', o.levelCp / K.CP_UNIT), '');
+  }
+  let goldOpen = '';
+  function renderGold(c) {
+    const head = clear($('goldTbl').tHead), body = clear($('goldTbl').tBodies[0]), lam = st.metric === 'cp' ? c.lam : st.lam.cp, net = (o) => o.cp / 100 * lam - o.cost;
+    head.append(h('tr', null, h('th', { text: 'Piece' }), h('th', { text: 'Do' }), h('th', { text: 'Settle on' }), h('th', { class: 'r', text: 'Pieces' }), h('th', { class: 'r', text: 'Take to' }),
+      h('th', { class: 'r', text: 'Kinah' }), h('th', { class: 'r', text: 'Combat Power' }), h('th', { class: 'r', text: 'Worn piece instead' })));
+    const rows = [];
+    for (const key in c.gold) {
+      const gp = c.gold[key], fr = c.front[key] || { combos: [], golds: [] };
+      const best = (list) => list.reduce((b, o) => (o.cp > 0 && (!b || net(o) > net(b)) ? o : b), null);
+      const g = best(gp.options), w = best(fr.combos), wn = w && net(w) > 0 ? net(w) : 0;
+      // nothing pays: show the cheapest Combat Power a gold piece offers, so the price to wait for is on screen
+      const show = g && net(g) > 0 ? g : gp.options.reduce((b, o) => (o.cp > 0 && (!b || o.cost / o.cp < b.cost / b.cp) ? o : b), null);
+      rows.push({ key, gp, o: show, buy: !!(g && net(g) > 0 && net(g) > wn), w: w && net(w) > 0 ? w : null, net: g ? net(g) - wn : -Infinity });
+    }
+    rows.sort((x, y) => y.buy - x.buy || y.net - x.net);
+    let n = 0, cost = 0, cp = 0;
+    for (const r of rows) {
+      const tr = r.gp.track, pc = tr.piece, o = r.o, open = goldOpen === r.key;
+      const name = h('td', { class: 'nw' }, h('b', { text: tr.slot.name }), h('span', { class: 'sub', text: `${pc.ilvl}, ${levelText(pc.enh, pc.amp)} · lines +${fmtN(r.gp.held * K.CP_UNIT)}` }));
+      const worn = h('td', { class: 'r' }, r.w ? [`+${fmtN(r.w.cp)} for ${fmtK(r.w.cost)}`, h('span', { class: 'sub', text: fmtK(r.w.cost / r.w.cp * 100) + ' per 100' })] : h('span', { class: 'dim', text: 'nothing pays' }));
+      if (!o || o.cost / o.cp * 100 > 4 * lam) { body.append(h('tr', null, name, h('td', null, h('b', { class: 'do-keep', text: 'Skip' })), h('td', { colspan: 5, class: 'dim', text: o ? `Worn lines are too good: pays only past ${fmtK(o.cost / o.cp * 100)} per 100 CP.` : 'No gold piece beats what is worn.' }), worn)); continue; }
+      if (r.buy) { n++; cost += o.cost; cp += o.cp; }
+      const toggle = () => { goldOpen = open ? '' : r.key; render(); };
+      body.append(h('tr', { class: r.buy ? 'in' : null, tabindex: 0, 'aria-expanded': open ? 'true' : 'false', onclick: toggle, onkeydown: (e) => { if (e.key === 'Enter') toggle(); } },
+        name, h('td', { class: 'nw' }, h('b', { class: r.buy ? 'do-roll' : 'do-keep', text: r.buy ? 'Buy' : 'Skip' }), r.buy ? null : h('span', { class: 'sub', text: net(o) > 0 ? 'worn piece first' : `buy past ${fmtK(o.cost / o.cp * 100)}` })), h('td', null, settleOn(o.rule)),
+        h('td', { class: 'r' }, h('b', { text: 'about ' + fmtN(Math.max(1, o.pieces)) }), o.rule.need ? h('span', { class: 'sub', text: `9 in 10 by ${fmtN(K.triesBy(o.rule.p, 0.9))}` }) : null),
+        h('td', { class: 'r' }, h('b', { text: o.label }), h('span', { class: 'sub', text: `Enhance ${fmtK(o.hone)}, not ${fmtK(o.same)}` })),
+        h('td', { class: 'r' }, fmtK(o.cost), h('span', { class: 'sub', text: fmtK(o.cost / o.cp * 100) + ' per 100' })), h('td', { class: 'r' }, h('b', { text: '+' + fmtN(o.cp) }), h('span', { class: 'sub', text: `lines ${fmtU('cp', o.lineCp / K.CP_UNIT)}, levels ${fmtU('cp', o.levelCp / K.CP_UNIT)}` })),
+        worn));
+      if (open) { const tb = h('tbody'); goldRows(o, r.gp, (a, b2, cc, d) => tb.append(h('tr', null, h('td', { text: a }), h('td', { class: 'r dim', text: b2 }), h('td', { class: 'r', text: cc }), h('td', { class: 'r', text: d }))));
+        body.append(h('tr', { class: 'gold-more' }, h('td', { colspan: 8 }, h('div', { class: 'step-more' }, h('table', null, tb))))); }
+    }
+    if (n > 1) body.append(h('tr', { class: 'best' }, h('td', { text: `Buy for ${n} slots` }), h('td'), h('td'), h('td'), h('td'), h('td', { class: 'r' }, fmtK(cost), h('span', { class: 'sub', text: fmtK(cost / cp * 100) + ' per 100' })), h('td', { class: 'r' }, h('b', { text: '+' + fmtN(cp) })), h('td')));
+    if (!rows.length) body.append(h('tr', null, h('td', { colspan: 8, class: 'dim', text: 'Look up a character to read its lines: a gold piece replaces them, so the page has to know what is held.' })));
+    $('goldNote').textContent = `Buy when the row says so at your price (${fmtK(lam)} Kinah per 100 Combat Power): the gold piece then leaves more behind than the best Enhance and Sync on the worn piece. Keep buying until a piece passes “Settle on”, Enhance that one, Transfer it. Its lines and levels replace the worn piece’s; Manastones stay. A Transfer Stone counts ${fmtK(st.prices.transfer)}. Assumed: a line reads at the worn piece’s item level after the Transfer, and lines count at the top of their range. Pick a row for the bill.`;
+  }
+
   /* ---------- crafting ---------- */
   function renderCraft(c) {
     const M = c.M, m = st.metric, box = clear($('craftCards'));
     const ws = clear($('f-wtype')); for (const k in K.WEAPONS) ws.append(h('option', { value: k }, K.WEAPONS[k][0])); ws.value = st.wtype;
-    $('f-keep').checked = st.keep;
     for (const tr of c.tracks) {
       const key = tr.piece.slot, cr = c.craft[key]; if (!cr) continue;
       const g = st.gear[key], b = cr.best, dl = h('dl'), row = (k, v) => dl.append(h('dt', { text: k }), h('dd', { text: v }));
@@ -860,7 +958,7 @@
       else {
         const units = b.gain * 100, rate = b.cost / units;
         to = h('p', { class: 'to' }, h('b', { text: String(b.ilvl) }), ' ', h('span', { class: 'rung', text: K.RUNGS[b.rung] + ', to ' + b.row.label }));
-        row('Materials', fmtK(b.mats)); row('Enhance and Amplify', fmtK(b.hone));
+        row('Materials', fmtK(b.mats)); row(`Transfer (${b.stones} stones)`, fmtK(b.move)); if (b.hone > 0) row('Enhance and Amplify', fmtK(b.hone));
         if (b.extra > 0 && b.line) row(`Sync ${b.extra > 1 ? b.extra + ' extra lines' : 'the extra line'}`, `${fmtK(b.lineCost)} (${fmtU(m, b.lineGain)})`);
         row('Whole road', fmtK(b.cost)); row('Adds', fmtU(m, b.gain)); row(M.short, fmtK(rate));
         verdict = h('p', { class: 'verdict' + (rate <= c.lam ? ' yes' : '') , text: rate <= c.lam ? 'Worth it at your price' : `Craft once your other steps cost more than ${fmtK(rate)} ${M.per}` });
@@ -883,9 +981,7 @@
       mb.append(h('label', { class: 'mat' }, h('span', { text: K.MATS[k][0] }), h('input', { type: 'text', inputmode: 'numeric', placeholder: fmtN(K.MATS[k][1]), value: st.mats[k] != null ? fmtN(st.mats[k]) : null,
         onchange: (e) => { if (e.target.value === '') delete st.mats[k]; else st.mats[k] = Math.max(0, num(e.target.value)); save(); render(); } })));
     }
-    $('craftNote').textContent = 'Each card shows the rung with the lowest cost for what it adds, with the new piece brought back to the level the worn one holds today: materials for every rung from where the slot stands, Enhance and Amplify on the new piece, and a Sync plan for the line a crafted piece has over a dropped one. Levels past that are priced under Honing, and the target at the top weighs both together. '
-      + (st.keep ? 'A crafted piece keeps its Enhance and Amplify levels through an upgrade recipe. ' : 'Every new piece starts at +0. ')
-      + 'The lines you hold now are counted as carried over like for like. Great success (25%) is taken to hand over the Splendent rung for nothing; a craft is taken never to fail.';
+    $('craftNote').textContent = `Each card shows the rung with the lowest cost for what it adds. The worn piece is Transferred onto the new one, so its Enhance and Amplify levels and its lines come along for ${K.transferStones(102)} Transfer Stones (${fmtK(moveCost(102))} at your worth for a stone) and nothing is Enhanced again. A crafted piece holds a fifth line, which arrives at random and gets a Sync plan. A base rung is crafted from an Artisan’s piece, so nothing below it is billed; great success (25%) is taken to hand over the Splendent rung for nothing, and a craft is taken never to fail.`;
   }
 
   /* ---------- lookup ---------- */
@@ -932,7 +1028,7 @@
   function render() {
     syncRail();
     const c = C = ctx();
-    renderTarget(c); renderGrow(c); renderPlan(c); renderPiece(c); renderSyncPieces(c); renderSync(c); renderUp(c); renderCraft(c); renderStones(c); renderExtra(); renderLadder(c);
+    renderTarget(c); renderGrow(c); renderPlan(c); renderPiece(c); renderSyncPieces(c); renderSync(c); renderGold(c); renderUp(c); renderCraft(c); renderStones(c); renderExtra(); renderLadder(c);
   }
   function bindNum(id, set) {
     $(id).addEventListener('input', (e) => { set(e.target.value === '' ? null : Math.max(0, num(e.target.value))); save(); render(); });
@@ -941,7 +1037,7 @@
     $('saved').addEventListener('change', (e) => { if (!e.target.value) return; keep(); loadChar(e.target.value); save(); fillRail(); render(); $('lookupNote').textContent = st.who ? 'Last read: ' + st.who : 'Set by hand.'; });
     $('saveBtn').addEventListener('click', () => { if (saveChar()) { save(); fillRail(); } else { $('sheetNote').textContent = 'Type a character name under "Read your gear" first, then press Save.'; $('f-name').focus(); } });
     $('delBtn').addEventListener('click', () => { st.saves = st.saves.filter((x) => x.id !== st.cur); st.cur = ''; save(); fillRail(); });
-    for (const id of ['f-lam', 'f-amp', 'f-sync', 'f-cp', 'f-target']) $(id).addEventListener('blur', () => { syncRail(); render(); });
+    for (const id of ['f-lam', 'f-amp', 'f-sync', 'f-transfer', 'f-gold', 'f-cp', 'f-target']) $(id).addEventListener('blur', () => { syncRail(); render(); });
     $('f-server').addEventListener('change', (e) => { st.server = e.target.value; save(); render(); });
     $('f-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') lookup(); });
     $('f-name').addEventListener('input', (e) => { st.name = e.target.value.slice(0, 24); save(); });
@@ -951,13 +1047,14 @@
     bindNum('f-target', (v) => { st.target = Math.round(v || 0); st.open = ''; });
     bindNum('f-skillCp', (v) => { st.skillCp = v || 0; });
     $('f-wtype').addEventListener('change', (e) => { st.wtype = e.target.value; save(); render(); });
-    $('f-keep').addEventListener('change', (e) => { st.keep = e.target.checked; save(); render(); });
     bindNum('f-lam', (v) => { if (v > 0) st.lam[st.metric] = v; });
     $('f-lamRange').addEventListener('input', (e) => { st.lam[st.metric] = posToLam(num(e.target.value), METRIC[st.metric]); save(); render(); });
     bindNum('f-amp', (v) => { st.prices.amp = v; });
     $('f-amp').addEventListener('blur', syncRail);
     bindNum('f-enh', (v) => { st.prices.enh = v || 0; });
     bindNum('f-sync', (v) => { st.prices.sync = v || 0; });
+    bindNum('f-transfer', (v) => { st.prices.transfer = v || 0; });
+    bindNum('f-gold', (v) => { st.prices.gold = v; });
     bindNum('f-critBuff', (v) => { st.critBuff = v || 0; });
     bindNum('f-skill', (v) => { st.skill = v || 0; });
     bindNum('f-held', (v) => { st.held = v || 0; });
