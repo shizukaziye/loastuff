@@ -641,8 +641,12 @@
       const line = (o) => h('span', { class: 'ln k-' + o.kind }, h('span', { class: 'tag', text: KIND[o.kind] }), h('span', null, stepWhat(o)));
       for (const g of rows) {
         const open = st.open === g.key, main = g.items.filter((o) => o.kind !== 'sync'), syncs = g.items.filter((o) => o.kind === 'sync');
-        const what = h('span', { class: 'what' }, main.map(line), syncs.length ? line(syncs[0]) : null,
-          syncs.length > 1 ? h('span', { class: 'ln dim', text: `and ${syncs.length - 1} more line${syncs.length > 2 ? 's' : ''} to Sync` }) : null);
+        // each step's own Combat Power and cost, when a piece has more than one
+        const each = (cp, cost) => (g.items.length > 1 ? h('span', { class: 'each' }, h('b', { text: '+' + fmtN(cp) }), ' · ' + fmtK(cost)) : null);
+        const row1 = (o) => { const el = line(o); el.append(each(o.cp, o.cost) || ''); return el; };
+        const rest = syncs.slice(1);
+        const what = h('span', { class: 'what' }, main.map(row1), syncs.length ? row1(syncs[0]) : null,
+          rest.length ? h('span', { class: 'ln dim' }, h('span', { text: `and ${rest.length} more line${rest.length > 1 ? 's' : ''} to Sync` }), each(rest.reduce((a, o) => a + o.cp, 0), rest.reduce((a, o) => a + o.cost, 0))) : null);
         const toggle = () => { st.open = open ? '' : g.key; save(); render(); };
         list.append(h('div', { class: 'step' + (open ? ' open' : ''), role: 'button', tabindex: 0, 'aria-expanded': open ? 'true' : 'false', onclick: toggle,
           onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } } },

@@ -113,6 +113,9 @@ tr.in .bar i { background: var(--accent-fill); }
 .tag { display: inline-block; width: 46px; font-size: .64rem; letter-spacing: .1em; text-transform: uppercase; text-align: center; border-radius: 3px; padding: 1px 0; color: #0d1017; font-weight: 700; flex: none; }
 .ln { display: flex; gap: 8px; align-items: baseline; min-width: 0; }
 .ln.dim { padding-left: 54px; font-size: .78rem; }
+.ln > span:nth-child(2):not(.each), .ln.dim > span:first-child { flex: 1 1 auto; min-width: 0; }
+.ln .each { flex: none; margin-left: auto; padding-left: 10px; white-space: nowrap; font-size: .78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.step .what .each b { color: var(--accent); font-weight: 600; }
 .step .what { display: grid; gap: 4px; }
 .sm-h { margin: 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; font-size: .84rem; }
 .sm-h .cpv { color: var(--accent); font-variant-numeric: tabular-nums; }
