@@ -141,11 +141,13 @@
   /* Combat Power for a point (or 1%) of each stat a Sync line can carry, on a character at 276,000.
      MEASURED on one Ranger at 276,000 in Aion 2 Maps' Build Analyzer (read 2026-12-15): Attack 30.4, Damage Boost 319,
      Critical Hit 8.4, Might 90, Destruction 93, Wisdom 64, Illusion 31.5, Double Chance 490, Combat Speed 490.
-     GUESSED (CPL_GUESS): Precision as Might; Attack Increase from Destruction (a point is 0.1% Attack); Weapon Damage
+     GUESSED (CPL_GUESS): Precision at 25 (a point is 0.1% Critical Hit and 0.1% Accuracy, so about 1.5 Critical Hit
+     at 8.4 and as much again for Accuracy; it was first set equal to Might, which put a Precision line above a
+     Damage Boost line, and Shizu caught it); Attack Increase from Destruction (a point is 0.1% Attack); Weapon Damage
      Boost, Multi-hit and Perfect as Damage Boost; Critical Damage Boost as half of it; Front, Back and Critical Attack
      as half of Attack; Time, Death and Justice between Illusion and Wisdom. Lines the model has no stat for
      (Accuracy, HP, Defense and the rest) count as 0, which is surely low. */
-  const CPL_276 = { atk: 30.4, db: 319, critHit: 8.4, might: 90, precision: 90, combatSpeed: 490, wdb: 319, multiHit: 319, flatPos: 15, flatCrit: 15,
+  const CPL_276 = { atk: 30.4, db: 319, critHit: 8.4, might: 90, precision: 25, combatSpeed: 490, wdb: 319, multiHit: 319, flatPos: 15, flatCrit: 15,
     dbl: 490, atkInc: 900, critDmg: 160, perfect: 319, time: 49, wisdom: 64, destruction: 93, death: 40, illusion: 31.5, justice: 40 };
   const CPL_GUESS = { precision: true, wdb: true, multiHit: true, flatPos: true, flatCrit: true, atkInc: true, critDmg: true, perfect: true, time: true, death: true, justice: true };
   const CPL = {};
@@ -273,8 +275,10 @@
     necklace: [W('combatSpeed', 'Combat Speed', 2, 3.54, 4.14), W('might', 'Might', 2, 10, 19), W('precision', 'Precision', 2, 10, 19), W('atk', 'Attack', 6, 25, 36), W('critHit', 'Critical Hit', 6, 38, 54, e)],
     earrings: [W('might', 'Might', 2, 8, 16), W('precision', 'Precision', 2, 8, 16), W('atk', 'Attack', 6, 22, 32), W('critHit', 'Critical Hit', 6, 33, 48, e)],
     ring: [W('might', 'Might', 2, 6, 14), W('precision', 'Precision', 2, 6, 14), W('atk', 'Attack', 6, 17, 27), W('critHit', 'Critical Hit', 6, 27, 38)],
-    // eight deity stats at 12.5 each; Damage Math prices six of them. Ranges are the item level 86 ones and do not scale.
-    bracelet: [W('time', 'Time [Siel]', 12.5, 7, 15), W('wisdom', 'Wisdom [Lumiel]', 12.5, 7, 15), W('destruction', 'Destruction [Zikel]', 12.5, 7, 15), W('death', 'Death [Triniel]', 12.5, 7, 15),
+    // Eight deity stats at 12.5 each: Justice, Freedom, Illusion, Life, Destruction, Death, Wisdom and Destiny. A bracelet
+    // cannot roll Time or Space (Shizu, 2026-12-15). Damage Math prices five of the eight; Freedom, Life and Destiny
+    // are the "any other line" row. Ranges are the item level 86 ones and do not scale.
+    bracelet: [W('wisdom', 'Wisdom [Lumiel]', 12.5, 7, 15), W('destruction', 'Destruction [Zikel]', 12.5, 7, 15), W('death', 'Death [Triniel]', 12.5, 7, 15),
       W('illusion', 'Illusion [Kaisinel]', 12.5, 7, 15), W('justice', 'Justice [Nezekan]', 12.5, 7, 15)]
   };
   const POOL_NAMES = { weapon: 'Weapon', guard: 'Guard', helm: 'Helm', shoulders: 'Pauldrons', chest: 'Breastplate', gloves: 'Gloves', legs: 'Greaves',
@@ -301,7 +305,7 @@
     const sk = Math.max(0, Number(o.skill) || 0), skCp = Math.max(0, Number(o.skillCp) || 0);
     if (share < 1) { out.push({ k: null, skill: true, label: '+1 to a skill', prob: 1 - share, gain: sk, gainLo: sk, cp: skCp, cpLo: skCp }); used += 1 - share; }
     // a bracelet's two other deity stats add no damage but are deity stats all the same
-    const restCp = pool === 'bracelet' ? lineCp('time', 15) : 0;
+    const restCp = pool === 'bracelet' ? lineCp('justice', 15) : 0;
     out.push({ k: null, rest: true, label: 'Any other line', prob: Math.max(0, 1 - used), gain: 0, gainLo: 0, cp: restCp, cpLo: restCp, cpEst: true });
     return out.sort((a, b) => b.gain - a.gain);
   }
@@ -410,6 +414,22 @@
     gloves: { def: [304, 345, 384, 424, 465, 504], hp: [124, 140, 156, 172, 188, 204] }
   };
   BASE.shoulders = BASE.helm; BASE.boots = BASE.gloves; BASE.cloak = BASE.gloves;
+  // No Unique bracelet was read above item level 51. The Ascension Bracelet there (Attack 65, Defense 156) sits on the
+  // earrings' line carried down, so a bracelet is taken to follow the earrings. An estimate.
+  BASE.bracelet = BASE.earrings;
+  /* base stats at any item level: read where it was read, else the line through 62 and 70 carried down (an estimate) */
+  function baseAt(pool, ilvl) {
+    const b = BASE[pool]; if (!b) return null;
+    const i = ILVLS.indexOf(Number(ilvl));
+    const v = (a) => (!a ? 0 : i >= 0 ? a[i] : Math.max(0, a[0] + (a[1] - a[0]) * (Number(ilvl) - 62) / 8));
+    return { atk: v(b.atk), def: v(b.def), hp: v(b.hp), est: i < 0 || pool === 'bracelet' };
+  }
+  /* what a piece's Enhance and Amplify levels hold, at any item level (worked out below 62, like the tables) */
+  function heldAt(fam, ilvl, level) {
+    const at = (t) => (level <= 0 ? 0 : level <= 15 ? t.enh[level - 1] : t.enh[14] + t.amp[Math.min(5, level - 15) - 1]);
+    const amps = Math.max(0, level - 15);
+    return { atk: at(table(fam, 'atk', ilvl)), def: at(table(fam, 'def', ilvl)), hp: at(table(fam, 'hp', ilvl)), db: amps * GAINS[fam].ampDb, extra: fam === 'armour' ? amps * CPW.armourAmp : 0 };
+  }
   function baseOf(pool, ilvl) {
     const b = BASE[pool], i = ILVLS.indexOf(Number(ilvl));
     if (!b || i < 0) return null;
@@ -484,15 +504,12 @@
 
   /* A different piece in a slot: what each of its levels would add over the piece worn today, and the Enhance and
      Amplify bill to get there. `start` is the level the new piece arrives at: 0 for a new piece, or the worn piece's
-     own level when an upgrade recipe is taken to carry it over. Rows: level, label, stat changes d, cp, gain, cost. */
+     own level when an upgrade recipe is taken to carry it over. Rows: level, label, stat changes d, cp, gain, cost.
+     `pc` needs only slot, ilvl, enh and amp, and its item level may be one the page does not chart (a 51 bracelet). */
   function swap(A2, s, p, pc, toIlvl, prices, start) {
-    const slot = SLOT[pc.slot], b0 = baseOf(slot.pool, pc.ilvl), b1 = baseOf(slot.pool, toIlvl);
+    const slot = SLOT[pc.slot], b0 = baseAt(slot.pool, pc.ilvl), b1 = baseAt(slot.pool, toIlvl);
     if (!b0 || !b1) return null;
-    const held = { atk: 0, def: 0, hp: 0, db: 0, extra: 0 };
-    for (const st of steps(piece(pc.slot, { ilvl: pc.ilvl, enh: 0, cap: pc.cap }))) {
-      if (st.level > pc.enh + pc.amp) break;
-      held.atk += st.d.atk; held.def += st.d.def; held.hp += st.d.hp; held.db += st.d.db; held.extra += st.amp && slot.fam === 'armour' ? CPW.armourAmp : 0;
-    }
+    const held = heldAt(slot.fam, pc.ilvl, pc.enh + pc.amp);
     const fresh = piece(pc.slot, { ilvl: toIlvl, enh: 0 }), from = Math.min(Math.max(0, Math.round(Number(start) || 0)), 15 + fresh.cap);
     const base = A2.dmg(s, p), now = { atk: 0, def: 0, hp: 0, db: 0, extra: 0 }, rows = [];
     let cost = 0;
@@ -509,7 +526,7 @@
       if (st.level > from) cost += st.tries * attemptCost(st, prices);
       row(st.level, st.label, st);
     }
-    return { piece: fresh, slot, from, rows };
+    return { piece: fresh, slot, from, rows, est: b0.est || b1.est || ILVLS.indexOf(Number(pc.ilvl)) < 0 };
   }
 
   /* The cheapest way to add at least `need` Combat Power. groups: [{ options: [{ cost, cp, ... }] }]; at most one
@@ -740,10 +757,11 @@
   const BIND_STEPS = [[30000, 10], [42000, 12], [59000, 16], [83000, 21], [117000, 27], [164000, 36], [230000, 46], [322000, 60], [451000, 78], [632000, 102]];
 
   const api = { ILVLS, ENH_ODDS, AMP_ODDS, ENH_COST, AMP_COST, GAINS, SLOTS, SLOT, CPW, CPL, CPL_GUESS, tune, CP_UNIT, lineCp, metricOuts, freshLine, bestFresh,
-    BASE, baseOf, LINES_CRAFTED, LINES_DROPPED, CRAFT, RUNGS, WEAPONS, MATS, rungOf, rungBill, craftRoad, swap, cheapest, POOLS, POOL_NAMES, TIER, tierOf, LINE_KEYS, BIND_STEPS,
+    BASE, baseOf, baseAt, heldAt, LINES_CRAFTED, LINES_DROPPED, CRAFT, RUNGS, WEAPONS, MATS, rungOf, rungBill, craftRoad, swap, cheapest, POOLS, POOL_NAMES, TIER, tierOf, LINE_KEYS, BIND_STEPS,
     tries, enhOdds, ampCap, table, nearestIlvl, piece, steps, attemptCost, track, stretches, plan, syncOutcomes, syncRules, bestSync, cheapestSync, syncAdvice,
     STIGMA_CAP, STIGMA_SLOTS, STIGMA_POINTS, SHARD_KINAH, SHARDS_FOR_KINAH, stigmaPts, stigmaCost, skillStep, skillCp, stigmaPlan,
     NODE_COST, BOARD_W, BOARD_GROUPS, CRYSTALS, effectCp, boardModel, nodeGain, nodeLoss, reach, bestBoard, boardPlan };
+
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.A2K = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

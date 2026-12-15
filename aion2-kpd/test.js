@@ -113,6 +113,7 @@ for (const pool of Object.keys(K.POOLS)) {
 const wo = K.syncOutcomes(A2, s, p, 'weapon', { tier: 94, skill: 0 });
 near('weapon: one roll in five is a skill line', wo.find((x) => x.skill).prob, 0.2, 1e-9, 2);
 near('weapon: Damage Boost lands 1.6% of the time', wo.find((x) => x.k === 'db').prob, 0.016, 1e-9, 3);
+check('bracelet: Time cannot be rolled, and five of eight deity stats are priced', (() => { const o = K.syncOutcomes(A2, s, p, 'bracelet', {}); return !o.some((x) => x.k === 'time') && o.filter((x) => x.k).length === 5 && Math.abs(o.find((x) => x.rest).prob - 0.375) < 1e-9; })() ? 1 : 0, 1, 1);
 check('bracelet: no skill lines', K.syncOutcomes(A2, s, p, 'bracelet', {}).some((x) => x.skill) ? 1 : 0, 0, 0);
 const rules = K.syncRules(wo, 1000000, 0);
 check('a pickier bar takes more Syncs', rules.every((r, i, a) => !i || r.syncs <= a[i - 1].syncs) ? 1 : 0, 1, 1);
@@ -166,6 +167,7 @@ const advCp = K.syncAdvice(A2, s, p, 'weapon', { tier: 86, cost: 1000000, lam: 1
 check('cp: the line offered up is the one worth no Combat Power', advCp.give.name === 'HP' ? 1 : 0, 1, 1);
 const advNext = K.syncAdvice(A2, s, p, 'weapon', { tier: 86, cost: 1000000, lam: 1000000, metric: 'cp', rank: 1, lines: [{ name: 'Damage Boost', value: 6 }, { name: 'HP', value: 200 }, { name: 'Might', value: 20 }] });
 check('cp: rank 1 names the next weakest line', advNext.give.name !== 'HP' && advNext.give.gain >= advCp.give.gain && advNext.give.gain <= Math.max(...['Damage Boost', 'Might'].map((n) => K.syncAdvice(A2, s, p, 'weapon', { tier: 86, cost: 1e6, lam: 1e6, metric: 'cp', rank: 2, lines: [{ name: 'Damage Boost', value: 6 }, { name: 'HP', value: 200 }, { name: 'Might', value: 20 }] }).give.gain)) ? 1 : 0, 1, 1);
+check('cp: a Damage Boost line beats a Precision line on a weapon', wc.find((x) => x.k === 'db').gain > 2 * wc.find((x) => x.k === 'precision').gain ? 1 : 0, 1, 1);
 const fl = K.freshLine(wc, 1000000);
 check('a fresh line kept as it lands costs nothing', fl[0].kinah, 0, 0);
 check('a pickier bar on a fresh line costs more and lands more', fl.every((r, i, a) => !i || (r.kinah >= a[i - 1].kinah && r.eGain >= a[i - 1].eGain - 1e-12)) ? 1 : 0, 1, 1);
@@ -199,7 +201,13 @@ near('86 to 102 at +0 gives up the worn levels: Attack', up.rows[0].d.atk, 472.5
 near('86 to 102 at the same level: Attack', up.rows.find((r) => r.level === 17).d.atk, 472.5 - 398 + (174 + 28) - (146 + 24), 1e-9, 1);
 near('a kept level costs nothing on arrival', K.swap(A2, s, p, worn, 102, prices, 17).rows[0].cost, 0, 0);
 near('necklace 86 base Attack (MetaBot 133)', K.baseOf('necklace', 86).atk, 133, 0);
-check('bracelets have no crafted line', K.CRAFT.bracelet === undefined && K.baseOf('bracelet', 86) === null ? 1 : 0, 1, 1);
+check('bracelets have no crafted line', K.CRAFT.bracelet === undefined ? 1 : 0, 1, 1);
+near('a bracelet at 51 sits on the earrings line (Ascension Bracelet, Attack 65)', K.baseAt('bracelet', 51).atk, 65, 2, 1);
+check('base stats below 62 are marked as estimates', K.baseAt('ring', 54).est && !K.baseAt('ring', 86).est ? 1 : 0, 1, 1);
+const low = K.swap(A2, s, p, { slot: 'weapon', ilvl: 70, enh: 15, amp: 3 }, 86, prices, 0);
+near('weapon 70 Amplify 3 to 86 at the same level: Attack', low.rows.find((r) => r.level === 18).d.atk, 398 - 323 + (146 + 36) - (119 + 30), 1e-9, 1);
+near('and 0 Damage Boost either way', low.rows.find((r) => r.level === 18).d.db, 0, 1e-9, 1);
+check('a 51 bracelet to 86 adds Combat Power and is marked an estimate', (() => { const x = K.swap(A2, s, p, { slot: 'bracelet1', ilvl: 51, enh: 11, amp: 0 }, 86, prices, 0); return x.est && x.rows.find((r) => r.level === 11).cp > 0; })() ? 1 : 0, 1, 1);
 const road = K.craftRoad('weapon', 'longsword', -1, 5);
 near('a longsword road has six rungs', road.steps.length, 6, 0);
 near('True Dragon Lord Longsword bill at listed prices', road.steps[0].cost, 18000000 + 4 * 488553 + 22 * 49555 + 10 * 3588888 + 9 * 800000 + 5 * 818000, 1);

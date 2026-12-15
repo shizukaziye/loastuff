@@ -7,7 +7,7 @@
   /* The gear lookup: a Pages Function on this site (functions/api/aion2-lookup.js at the repo root). */
   const LOOKUP = '/api/aion2-lookup';
   const $ = (id) => document.getElementById(id);
-  const num = (x) => Number(x) || 0;
+  const num = (x) => Number(String(x == null ? '' : x).replace(/[,\s]/g, '')) || 0;
 
   /* ---------- tiny DOM helpers (text only, never innerHTML) ---------- */
   function h(tag, attrs, ...kids) {
@@ -77,9 +77,10 @@
   function defaults() {
     const gear = {};
     for (const s of K.SLOTS) gear[s.key] = { ilvl: 86, enh: 10, amp: 0, cap: 5, name: '', off: '', lines: null, crafted: null };
-    return { v: 1, mv: 2, sheet: DEFAULT, metric: 'cp', cp: 0, target: 0, wtype: 'bow', keep: false, skillCp: 0, mats: {}, open: '', lam: { dmg: METRIC.dmg.start, cp: METRIC.cp.start }, server: '1102', name: '',
+    return { v: 1, mv: 2, sheet: DEFAULT, metric: 'cp', cp: 0, target: 0, wtype: 'bow', keep: false, skillCp: 0, mats: {}, open: '', saves: [], cur: '', cls: '', lam: { dmg: METRIC.dmg.start, cp: METRIC.cp.start }, server: '1102', name: '',
       prices: { amp: null, enh: 30, sync: 1000000 }, critBuff: critBuffOf(DEFAULT), skill: 0, held: 0, tier: 94, tab: 'weapon', pool: 'weapon', gear, who: '',
       skills: null, boards: null, grow: { stigma: false, board: false, ariel: false }, pts: K.STIGMA_POINTS, crystals: K.CRYSTALS.stat, arielCrystals: K.CRYSTALS.ariel };
+
   }
   /* a piece's Soul Binding lines as the lookup read them: [{ name, value, pct }], or null when set by hand */
   function cleanLines(a) {
@@ -96,6 +97,9 @@
     if (d.target > 0) b.target = Math.round(d.target);
     if (K.WEAPONS[d.wtype]) b.wtype = d.wtype;
     b.keep = !!d.keep;
+    if (typeof d.cls === 'string') b.cls = d.cls.slice(0, 24);
+    if (Array.isArray(d.saves)) b.saves = d.saves.slice(0, 20).filter((x) => x && typeof x.id === 'string' && typeof x.name === 'string' && x.gear && typeof x.gear === 'object');
+    if (typeof d.cur === 'string' && b.saves.some((x) => x.id === d.cur)) b.cur = d.cur;
     if (d.skillCp >= 0) b.skillCp = Number(d.skillCp);
     if (d.mats && typeof d.mats === 'object') for (const k in K.MATS) if (d.mats[k] >= 0 && d.mats[k] !== null) b.mats[k] = Number(d.mats[k]);
     if (d.lam) for (const m of ['dmg', 'cp']) if (d.lam[m] > 0) b.lam[m] = Number(d.lam[m]);
@@ -117,14 +121,39 @@
     if (d.gear) for (const s of K.SLOTS) {
       const g = d.gear[s.key]; if (!g) continue;
       const pc = K.piece(s.key, g);
-      b.gear[s.key] = { ilvl: pc.ilvl, enh: pc.enh, amp: pc.amp, cap: pc.cap, name: typeof g.name === 'string' ? g.name.slice(0, 60) : '', off: typeof g.off === 'string' ? g.off.slice(0, 120) : '', lines: cleanLines(g.lines), crafted: typeof g.crafted === 'boolean' ? g.crafted : null };
+      b.gear[s.key] = { ilvl: pc.ilvl, enh: pc.enh, amp: pc.amp, cap: pc.cap, name: typeof g.name === 'string' ? g.name.slice(0, 60) : '', off: typeof g.off === 'string' ? g.off.slice(0, 120) : '', lines: cleanLines(g.lines), crafted: typeof g.crafted === 'boolean' ? g.crafted : null,
+        real: g.real && g.real.ilvl > 0 ? { ilvl: Math.round(Number(g.real.ilvl)), enh: Math.max(0, Math.min(15, Math.round(Number(g.real.enh) || 0))), amp: Math.max(0, Math.min(5, Math.round(Number(g.real.amp) || 0))) } : null };
     }
     return b;
   }
   let st;
   try { st = merge(JSON.parse(localStorage.getItem(KEY) || 'null')); } catch (e) { st = defaults(); }
   let saveT = 0;
-  function save() { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* storage can be unavailable */ } }, 400); }
+  /* ---------- saved characters (this browser only) ---------- */
+  const saveId = () => st.server + ':' + st.name.trim().toLowerCase();
+  const sheetFor = (cls) => (mathSheet() ? 'mine' : Object.keys(Z.PRESETS).find((k) => k !== 'kr' && k !== 'global' && cls && Z.PRESETS[k].label.indexOf(cls) >= 0) || DEFAULT);
+  function keep() { // write the character on screen into its saved copy
+    if (!st.cur) return;
+    const i = st.saves.findIndex((x) => x.id === st.cur); if (i < 0) { st.cur = ''; return; }
+    st.saves[i] = { id: st.cur, name: st.name.trim(), server: st.server, who: st.who, cp: st.cp, wtype: st.wtype, cls: st.cls, gear: JSON.parse(JSON.stringify(st.gear)), skills: st.skills, boards: st.boards };
+  }
+  function saveChar() {
+    if (!st.name.trim()) return false;
+    const id = saveId();
+    if (!st.saves.some((x) => x.id === id)) { if (st.saves.length >= 20) st.saves.shift(); st.saves.push({ id }); }
+    st.cur = id; keep(); return true;
+  }
+  function loadChar(id) {
+    const x = st.saves.find((y) => y.id === id); if (!x) return;
+    const b = merge({ v: 1, gear: x.gear });
+    st.gear = b.gear; st.name = x.name; if (/^\d{4}$/.test(x.server)) st.server = x.server; st.who = x.who || ''; st.cp = x.cp > 0 ? x.cp : 0; st.target = 0; st.open = ''; st.tab = '';
+    if (K.WEAPONS[x.wtype]) st.wtype = x.wtype; st.cls = x.cls || ''; st.cur = id;
+    st.sheet = sheetFor(st.cls); st.critBuff = critBuffOf(st.sheet);
+    const full = Array.isArray(x.skills) && Array.isArray(x.boards); st.skills = full ? x.skills : null; st.boards = full ? x.boards : null;
+  }
+  const flush = () => { clearTimeout(saveT); try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* storage can be unavailable */ } };
+  function save() { keep(); clearTimeout(saveT); saveT = setTimeout(flush, 400); }
+  window.addEventListener('pagehide', () => { keep(); flush(); });
 
   /* ---------- the sums ---------- */
   function ctx() {
@@ -212,15 +241,17 @@
     return Math.round(x / m) * m;
   }
   function fillRail() {
-    const sel = clear($('sheet'));
-    for (const k of Object.keys(Z.PRESETS)) if (k !== 'kr' && k !== 'global') sel.append(h('option', { value: k }, Z.PRESETS[k].label));
-    if (mathSheet()) sel.append(h('option', { value: 'mine' }, 'My Damage Math sheet'));
-    sel.value = st.sheet;
-    $('sheetNote').textContent = st.sheet === 'mine' ? 'The sheet you saved in Damage Math, as it stands now.' : 'A built-in sheet from Damage Math. Edit it there, then pick "My Damage Math sheet" here.';
+    const sel = clear($('saved'));
+    if (!st.saves.length) sel.append(h('option', { value: '' }, 'No saved characters yet'));
+    else { if (!st.cur) sel.append(h('option', { value: '' }, 'Not saved')); for (const x of st.saves) { const s = serverInfo(x.server); sel.append(h('option', { value: x.id }, x.name + (s ? ' (' + s.name + ')' : '') + (x.cp ? ', ' + fmtN(x.cp) : ''))); } }
+    sel.value = st.cur; sel.disabled = !st.saves.length;
+    $('delBtn').disabled = !st.cur;
+    $('sheetNote').textContent = (st.cur ? 'Saved in this browser, and kept up to date as you change it. ' : 'Look a character up, or set the gear by hand and press Save. Saves stay in this browser. ')
+      + (st.sheet === 'mine' ? 'Damage per stat comes from the sheet you saved in Damage Math.' : `Damage per stat comes from a built-in ${st.cls || 'Ranger'} sheet until you save your own in Damage Math.`);
     fillServers();
     $('f-name').value = st.name;
     $('f-skillCp').value = st.skillCp;
-    $('f-enh').value = st.prices.enh; $('f-sync').value = st.prices.sync;
+    $('f-enh').value = st.prices.enh; if (document.activeElement !== $('f-sync')) $('f-sync').value = fmtN(st.prices.sync);
     $('f-critBuff').value = st.critBuff; $('f-skill').value = st.skill; $('f-held').value = st.held; $('f-tier').value = st.tier;
     syncRail();
   }
@@ -239,10 +270,11 @@
     for (const b of $('metricSeg').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.m === st.metric ? 'true' : 'false');
     document.body.dataset.metric = st.metric;
     $('lamLabel').textContent = 'Kinah you would pay for ' + M.unit;
-    if (document.activeElement !== $('f-lam')) $('f-lam').value = Math.round(st.lam[st.metric]);
+    if (document.activeElement !== $('f-lam')) $('f-lam').value = fmtN(st.lam[st.metric]);
     $('f-lamRange').value = lamToPos(st.lam[st.metric], M);
     const s = serverInfo(st.server), auto = st.prices.amp == null;
-    if (document.activeElement !== $('f-amp')) $('f-amp').value = auto ? marketAmp() : st.prices.amp;
+    if (document.activeElement !== $('f-amp')) $('f-amp').value = fmtN(auto ? marketAmp() : st.prices.amp);
+    if (document.activeElement !== $('f-sync')) $('f-sync').value = fmtN(st.prices.sync);
     const when = market.read ? new Date(market.read).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : null;
     $('ampHint').textContent = s
       ? `Kinah. Lowest listing on ${s.name} (${s.faction}, ${s.region}), read ${when}: ${fmtN(s.amp)}.` + (auto ? '' : ' Clear the field to follow it.')
@@ -497,7 +529,7 @@
     }
     if (!shown.rules.length) rb.append(h('tr', null, h('td', { colspan: 6, class: 'dim', text: 'No line in this list beats the one you hold.' })));
     $('syncNote').textContent = `Priced at ${fmtK(cost)} Kinah a Sync and judged at ${fmtK(lam)} Kinah ${M.per}. The highlighted row ${shown.best ? 'leaves the most behind at that price' : 'is the cheapest; none pays at that price'}. `
-      + (st.pool === 'bracelet' ? 'Bracelets roll eight deity stats and no skill lines; the two the damage model lacks are folded into one row.' : 'The game may leave out stats the piece already has, which would lift each chance a little.');
+      + (st.pool === 'bracelet' ? 'Bracelets roll eight deity stats (never Time or Space) and no skill lines; Freedom, Life and Destiny, which the damage model lacks, are folded into one row.' : 'The game may leave out stats the piece already has, which would lift each chance a little.');
   }
 
   /* ---------- the target ---------- */
@@ -531,8 +563,8 @@
   }
   function renderTarget(c) {
     const now = st.cp, first = Math.floor(now / 10000) * 10000 + 10000, target = st.target > now ? st.target : first;
-    if (document.activeElement !== $('f-cp')) $('f-cp').value = now || '';
-    if (document.activeElement !== $('f-target')) $('f-target').value = target;
+    if (document.activeElement !== $('f-cp')) $('f-cp').value = now ? fmtN(now) : '';
+    if (document.activeElement !== $('f-target')) $('f-target').value = fmtN(target);
     // Stigma and boards cost no Kinah: what is switched on comes off the Combat Power the gear has to find
     const free = c.extras.filter((x) => st.grow[x.key] && x.cp >= 1), freeCp = free.reduce((a, x) => a + x.cp, 0);
     const sol = c.sol, res = sol.at(target - now - freeCp);
@@ -692,6 +724,28 @@
       + 'Guesses: Stigma levels under 9, the three Damage Tolerance stats. The best route is a search, not a proof, and it chases Combat Power only: it will close a damage node for a skill level. A reset costs 500 Kinah a node.';
   }
 
+  /* ---------- below item level 86 ---------- */
+  function renderUp(c) {
+    const M = c.M, m = st.metric, body = clear($('upTbl').tBodies[0]), val = (r) => (m === 'cp' ? r.cp / K.CP_UNIT : r.gain);
+    clear($('upTbl').tHead).append(h('tr', null, h('th', { text: 'Piece' }), h('th', { text: 'Today' }), h('th', { class: 'r', text: 'At 86, +0' }), h('th', { class: 'r', text: 'At 86, same level' }), h('th', { class: 'r', text: 'Enhance bill' }), h('th', { class: 'r', text: M.short })));
+    let n = 0, gain = 0, cost = 0, est = false;
+    for (const sl of K.SLOTS) {
+      const g = st.gear[sl.key], src = g.off ? g.real : { ilvl: g.ilvl, enh: g.enh, amp: g.amp };
+      if (!src || !(src.ilvl < 86)) continue;
+      const sw = K.swap(A, c.s, c.p, { slot: sl.key, ilvl: src.ilvl, enh: src.enh, amp: src.amp }, 86, c.prices, 0); if (!sw) continue;
+      let same = sw.rows[0]; for (const r of sw.rows) if (r.level <= src.enh + src.amp) same = r;
+      n++; gain += val(same); cost += same.cost; est = est || sw.est;
+      body.append(h('tr', null, h('td', { class: 'nw' }, h('b', { text: sl.name }), g.name ? h('span', { class: 'sub', text: g.name }) : null),
+        h('td', { text: `${src.ilvl}, ${levelText(src.enh, src.amp)}` }), h('td', { class: 'r', text: fmtU(m, val(sw.rows[0])) }),
+        h('td', { class: 'r' }, h('b', { text: fmtU(m, val(same)) }), h('span', { class: 'sub', text: 'at ' + same.label })),
+        h('td', { class: 'r', text: fmtK(same.cost) }), h('td', { class: 'r', text: val(same) > 0 ? fmtK(same.cost / val(same) / 100) : '—' })));
+    }
+    if (n > 1) body.append(h('tr', { class: 'best' }, h('td', { text: 'All of them' }), h('td'), h('td'), h('td', { class: 'r' }, h('b', { text: fmtU(m, gain) })), h('td', { class: 'r', text: fmtK(cost) }), h('td', { class: 'r', text: gain > 0 ? fmtK(cost / gain / 100) : '—' })));
+    if (!n) body.append(h('tr', null, h('td', { colspan: 6, class: 'dim', text: 'Every piece read is item level 86 or higher.' })));
+    $('upNote').textContent = 'A dropped item level 86 piece in the same slot, Enhanced back to the level the worn one holds (an 86 piece can Amplify to 5, so a capped piece gets its levels back and more room). The bill is Enhance and Amplify only: the piece itself is not priced, so add what it costs you. Lines are counted as carried over like for like. '
+      + (est ? 'Pieces below item level 62, pieces that are not Unique, and bracelets are estimates: their stats are worked out from the levels that were read.' : '');
+  }
+
   /* ---------- crafting ---------- */
   function renderCraft(c) {
     const M = c.M, m = st.metric, box = clear($('craftCards'));
@@ -726,7 +780,7 @@
     const mb = clear($('matGrid'));
     for (const k in K.MATS) {
       if (k.slice(0, 5) === 'base_' && K.WEAPONS[k.slice(5)] && k.slice(5) !== st.wtype) continue;
-      mb.append(h('label', { class: 'mat' }, h('span', { text: K.MATS[k][0] }), h('input', { type: 'number', min: 0, step: 1000, inputmode: 'numeric', placeholder: fmtN(K.MATS[k][1]), value: st.mats[k] != null ? st.mats[k] : null,
+      mb.append(h('label', { class: 'mat' }, h('span', { text: K.MATS[k][0] }), h('input', { type: 'text', inputmode: 'numeric', placeholder: fmtN(K.MATS[k][1]), value: st.mats[k] != null ? fmtN(st.mats[k]) : null,
         onchange: (e) => { if (e.target.value === '') delete st.mats[k]; else st.mats[k] = Math.max(0, num(e.target.value)); save(); render(); } })));
     }
     $('craftNote').textContent = 'Each card shows the rung with the lowest cost for what it adds, with the new piece brought back to the level the worn one holds today: materials for every rung from where the slot stands, Enhance and Amplify on the new piece, and a Sync plan for the line a crafted piece has over a dropped one. Levels past that are priced under Honing, and the target at the top weighs both together. '
@@ -751,20 +805,20 @@
         const g = byPos[sl.pos[0]];
         if (!g) { st.gear[sl.key] = Object.assign({}, st.gear[sl.key], { name: '', lines: null, off: 'Nothing is worn in this slot.' }); continue; }
         const ok = g.grade === 'Unique' && g.capEnh === 15 && K.ILVLS.indexOf(g.ilvl) >= 0;
-        if (!ok) { st.gear[sl.key] = { ilvl: 86, enh: 0, amp: 0, cap: 5, name: g.name, lines: null, off: `${g.gradeName || g.grade}, item level ${g.ilvl}: not charted. The costs here are read for Unique gear at item level 62 and up.` }; skipped.push(g.name); continue; }
+        if (!ok) { st.gear[sl.key] = { ilvl: 86, enh: 0, amp: 0, cap: 5, name: g.name, lines: null, real: g.ilvl > 0 ? { ilvl: g.ilvl, enh: Math.min(15, g.enh || 0), amp: g.amp || 0 } : null, off: `${g.gradeName || g.grade}, item level ${g.ilvl}: not charted. The costs here are read for Unique gear at item level 62 and up.` }; skipped.push(g.name); continue; }
         const pc = K.piece(sl.key, { ilvl: g.ilvl, enh: g.enh, amp: g.amp, cap: g.capAmp });
         st.gear[sl.key] = { ilvl: pc.ilvl, enh: pc.enh, amp: pc.amp, cap: pc.cap, name: g.name, off: '', crafted: null,
           lines: cleanLines((g.lines || []).map((l) => ({ name: l.name, value: parseFloat(l.value), pct: /%/.test(String(l.value)) }))) };
       }
-      st.name = name;
+      st.name = name; st.cls = d.character.className || ''; st.sheet = sheetFor(st.cls); st.critBuff = critBuffOf(st.sheet);
       st.skills = Array.isArray(d.skills) ? d.skills : null; st.boards = Array.isArray(d.boards) && d.boards.some((b) => b.nodes) ? d.boards : null;
       if (d.character.cp > 0) { st.cp = Math.round(d.character.cp); st.target = 0; }
       const wt = { Cleric: 'mace', Ranger: 'bow', Gladiator: 'greatsword', Templar: 'longsword', Assassin: 'dagger', Sorcerer: 'spellbook', Spiritmaster: 'orb', Chanter: 'staff' }[d.character.className];
       if (wt) st.wtype = wt;
       st.tab = '';
       st.who = `${d.character.name}, ${d.character.className}, ${fmtN(d.character.cp)} Combat Power on ${d.character.serverName}.`;
-      note.textContent = 'Read ' + st.who + (skipped.length ? ` Not charted: ${skipped.join(', ')}.` : '') + ' Damage per stat still comes from the sheet above.';
-      save(); render();
+      note.textContent = 'Read ' + st.who + (skipped.length ? ` Not charted: ${skipped.join(', ')}.` : '') + ' Saved in this browser.';
+      saveChar(); save(); fillRail(); render();
     } catch (e) {
       note.textContent = (e && e.message ? e.message : 'The lookup failed.') + ' You can set each piece by hand below.';
     }
@@ -776,13 +830,16 @@
   function render() {
     syncRail();
     const c = C = ctx();
-    renderTarget(c); renderGrow(c); renderPlan(c); renderPiece(c); renderSyncPieces(c); renderSync(c); renderCraft(c); renderLadder(c);
+    renderTarget(c); renderGrow(c); renderPlan(c); renderPiece(c); renderSyncPieces(c); renderSync(c); renderUp(c); renderCraft(c); renderLadder(c);
   }
   function bindNum(id, set) {
     $(id).addEventListener('input', (e) => { set(e.target.value === '' ? null : Math.max(0, num(e.target.value))); save(); render(); });
   }
   function wire() {
-    $('sheet').addEventListener('change', (e) => { st.sheet = e.target.value; st.critBuff = critBuffOf(st.sheet); save(); fillRail(); render(); });
+    $('saved').addEventListener('change', (e) => { if (!e.target.value) return; keep(); loadChar(e.target.value); save(); fillRail(); render(); $('lookupNote').textContent = st.who ? 'Last read: ' + st.who : 'Set by hand.'; });
+    $('saveBtn').addEventListener('click', () => { if (saveChar()) { save(); fillRail(); } else { $('sheetNote').textContent = 'Type a character name under "Read your gear" first, then press Save.'; $('f-name').focus(); } });
+    $('delBtn').addEventListener('click', () => { st.saves = st.saves.filter((x) => x.id !== st.cur); st.cur = ''; save(); fillRail(); });
+    for (const id of ['f-lam', 'f-amp', 'f-sync', 'f-cp', 'f-target']) $(id).addEventListener('blur', () => { syncRail(); render(); });
     $('f-server').addEventListener('change', (e) => { st.server = e.target.value; save(); render(); });
     $('f-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') lookup(); });
     $('f-name').addEventListener('input', (e) => { st.name = e.target.value.slice(0, 24); save(); });
@@ -806,9 +863,9 @@
   }
 
   fillRail(); wire(); render();
-  if (st.who) $('lookupNote').textContent = 'Last read: ' + st.who + ' Damage per stat still comes from the sheet above.';
+  if (st.who) $('lookupNote').textContent = 'Last read: ' + st.who;
   fetch('prices.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).then((d) => {
     if (!d || !d.servers) return;
-    market = d; fillServers(); render();
+    market = d; fillServers(); fillRail(); render();
   }).catch(() => { /* the page works on the built-in price */ });
 })();

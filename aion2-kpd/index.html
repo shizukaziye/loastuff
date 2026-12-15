@@ -17,7 +17,7 @@
 <link rel="stylesheet" href="/shared/tokens.css?v=1">
 <link rel="preload" href="/aion2-damage-math/fonts/marcellus-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/aion2-damage-math/style.css?v=1">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 
@@ -43,6 +43,7 @@
     <a href="#grow">Stigma and boards</a>
     <a href="#plan">Honing</a>
     <a href="#syncs">Sync</a>
+    <a href="#upgrade">To 86</a>
     <a href="#craft">Crafting</a>
     <a href="#ladder">Every step</a>
     <a href="#how">How it works</a>
@@ -55,7 +56,11 @@
     <div class="rail-head">
       <h2>Your character</h2>
       <div class="row">
-        <select id="sheet" aria-label="Character sheet"></select>
+        <select id="saved" aria-label="Saved characters"></select>
+      </div>
+      <div class="quick">
+        <button class="btn sm" type="button" id="saveBtn">Save</button>
+        <button class="btn sm" type="button" id="delBtn">Delete</button>
       </div>
       <p class="rail-note" id="sheetNote"></p>
     </div>
@@ -73,7 +78,7 @@
         <div class="quick">
           <button class="btn sm" type="button" id="lookupBtn">Look up</button>
         </div>
-        <p class="rail-note" id="lookupNote">Reads each piece's item level, Enhance and Amplify from NC's character lookup. Damage per stat still comes from the sheet above.</p>
+        <p class="rail-note" id="lookupNote">Reads each piece's item level, Enhance, Amplify and Soul Binding lines from NC's character lookup, and saves the character in this browser.</p>
       </div>
     </details>
     <details class="grp" open>
@@ -81,7 +86,7 @@
       <div class="grp-body">
         <div class="fld">
           <label for="f-lam" id="lamLabel">Kinah you would pay for 1% damage</label>
-          <span class="inp wide"><input type="number" id="f-lam" min="0" step="100000" inputmode="numeric"></span>
+          <span class="inp wide"><input type="text" id="f-lam" inputmode="numeric" autocomplete="off"></span>
           <input type="range" id="f-lamRange" min="0" max="1000" step="1" aria-labelledby="lamLabel">
           <p class="hint" id="lamHint">What you call gold efficient. Every step cheaper than this is in the plan under Honing; the target at the top ignores it.</p>
         </div>
@@ -92,7 +97,7 @@
       <div class="grp-body">
         <div class="fld">
           <label for="f-amp">Amplify Stone (Unique)</label>
-          <span class="inp wide"><input type="number" id="f-amp" min="0" step="1000" inputmode="numeric"></span>
+          <span class="inp wide"><input type="text" id="f-amp" inputmode="numeric" autocomplete="off"></span>
           <p class="hint" id="ampHint"></p>
         </div>
         <div class="fld">
@@ -102,7 +107,7 @@
         </div>
         <div class="fld">
           <label for="f-sync">One Sync costs</label>
-          <span class="inp wide"><input type="number" id="f-sync" min="0" step="50000" inputmode="numeric"></span>
+          <span class="inp wide"><input type="text" id="f-sync" inputmode="numeric" autocomplete="off"></span>
           <p class="hint">Kinah. The cheapest Unique piece you can buy to feed it, or 0 for a Sync Stone you were given.</p>
         </div>
       </div>
@@ -138,11 +143,11 @@
       <div class="panel">
         <div class="tg-head">
           <label class="ctrl">Combat Power today
-            <span class="inp"><input type="number" id="f-cp" min="0" step="100" inputmode="numeric" placeholder="e.g. 180000"></span>
+            <span class="inp"><input type="text" id="f-cp" inputmode="numeric" autocomplete="off" placeholder="e.g. 180,000"></span>
           </label>
           <span class="tg-arrow" aria-hidden="true">&rarr;</span>
           <label class="ctrl">Target
-            <span class="inp"><input type="number" id="f-target" min="0" step="10000" inputmode="numeric"></span>
+            <span class="inp"><input type="text" id="f-target" inputmode="numeric" autocomplete="off"></span>
           </label>
           <div class="tg-sum" id="tgSum" aria-live="polite"></div>
         </div>
@@ -253,6 +258,22 @@
       </div>
     </section>
 
+    <section id="upgrade">
+      <div class="sec-head">
+        <h2>Gear below item level 86</h2>
+        <p>What each piece under item level 86 gains by moving up to an 86 piece, and what it costs to Enhance the new one back to where the old one stood.</p>
+      </div>
+      <div class="panel">
+        <div class="tbl-wrap">
+          <table id="upTbl">
+            <thead></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p class="note" id="upNote"></p>
+      </div>
+    </section>
+
     <section id="craft">
       <div class="sec-head">
         <h2>Crafting: the Dragon Lord ladder</h2>
@@ -297,9 +318,9 @@
       </div>
       <div class="prose">
         <p><strong>The cost of a step</strong> is the Kinah and stones one try takes, times the tries it takes on average. A failed try keeps the level and the piece, and each fail raises the next try's chance (by 5 points on Enhance, and by 5, 4, 3, 2 and 1 on Amplify 1 to 5), so no step can fail forever. +15 at 20% takes 3.4 tries on average and 17 at worst. Amplify 5 takes 4.4 on average and 81 at worst.</p>
-        <p><strong>The damage of a step</strong> is what its Attack and Damage Boost add on the sheet you picked, worked out by <a href="/aion2-damage-math/">Damage Math</a>'s model against that sheet's boss. A weapon or guard gains Attack from each Enhance level and Attack plus 1% Damage Boost from each Amplify level. A necklace, earring or ring gains about half that Attack, and 0.5% Damage Boost from Amplify. A bracelet's Amplify adds no Damage Boost. Armour adds none at all.</p>
+        <p><strong>The damage of a step</strong> is what its Attack and Damage Boost add on your class's damage sheet, worked out by <a href="/aion2-damage-math/">Damage Math</a>'s model against that sheet's boss. A weapon or guard gains Attack from each Enhance level and Attack plus 1% Damage Boost from each Amplify level. A necklace, earring or ring gains about half that Attack, and 0.5% Damage Boost from Amplify. A bracelet's Amplify adds no Damage Boost. Armour adds none at all.</p>
         <p><strong>Marginal and total.</strong> The next step's price is not the whole story. +13, +14 and +15 are dear for the little Attack they add, but Amplify 1 and 2 sit behind them and are cheap for what they add. So the page prices a run like +13 to Amplify 2 as one stretch: stop before it or go through it, never inside it. Level by level shows both figures for every row.</p>
-        <p><strong>The switch at the top</strong> sets what the whole page counts: Combat Power, or damage on the sheet you picked. Every price, plan, Sync and crafting figure follows it. The target section always counts Combat Power.</p>
+        <p><strong>The switch at the top</strong> sets what the whole page counts: Combat Power, or damage on your class's damage sheet. Every price, plan, Sync and crafting figure follows it. The target section always counts Combat Power.</p>
         <p><strong>The target.</strong> Each piece can stop on one Enhance or Amplify level, or be replaced by a crafted piece at one level; each Soul Binding line can settle on one bar. The page finds the mix that adds the Combat Power you need for the least Kinah. Costs are averages over many tries, and a Sync's Combat Power is what it lands on average, so a real run can end a little above or below.</p>
         <p><strong>Your price</strong> is the Kinah you would pay for 100 Combat Power (or 1% damage). Everything cheaper is in the plan under Honing, and the last thing in is the dearest thing you pay for.</p>
         <p><strong>Crafting.</strong> Recipes are the client's, as MetaBot reads them. The rungs at item level 62, 78 and 94 each eat an Artisan's Splendent piece for the slot and have a 25% great success that hands over the next rung; the rungs at 70, 86 and 102 are upgrade recipes. The page takes a craft never to fail, prices a new piece from +0 unless you tick the box, and counts the lines you hold today as carried over like for like, so only the fifth line a crafted piece adds is charged a Sync.</p>
@@ -357,8 +378,8 @@
 
 <script src="/aion2-damage-math/model.js?v=2" defer></script>
 <script src="/aion2-damage-math/presets.js?v=2" defer></script>
-<script src="kpd.js?v=4" defer></script>
-<script src="app.js?v=4" defer></script>
+<script src="kpd.js?v=6" defer></script>
+<script src="app.js?v=6" defer></script>
 <script src="https://www.loseii.com/nav.js" defer></script>
 <script src="https://www.loseii.com/social-bar.js" defer></script>
 </body>
