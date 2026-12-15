@@ -268,10 +268,37 @@ near('weapon 70 Amplify 3 to 86 at the same level: Attack', low.rows.find((r) =>
 near('and 0 Damage Boost either way', low.rows.find((r) => r.level === 18).d.db, 0, 1e-9, 1);
 check('a 51 bracelet to 86 adds Combat Power and is marked an estimate', (() => { const x = K.swap(A2, s, p, { slot: 'bracelet1', ilvl: 51, enh: 11, amp: 0 }, 86, prices, 0); return x.est && x.rows.find((r) => r.level === 11).cp > 0; })() ? 1 : 0, 1, 1);
 const road = K.craftRoad('weapon', 'longsword', -1, 5);
-near('a longsword road has six rungs', road.steps.length, 6, 0);
-near('True Dragon Lord Longsword bill at listed prices', road.steps[0].cost, 18000000 + 4 * 488553 + 22 * 49555 + 10 * 3588888 + 9 * 800000 + 5 * 818000, 1);
+near('the road to Splendent Wise is its base craft and the upgrade, nothing lower', road.steps.length, 2, 0);
+near('True Dragon Lord Longsword bill at listed prices', K.craftRoad('weapon', 'longsword', -1, 0).cost, 18000000 + 4 * 488553 + 22 * 49555 + 10 * 3588888 + 9 * 800000 + 5 * 818000, 1);
 near('a Splendent rung right after its base craft is paid three times in four', road.steps[1].expected, 0.75 * road.steps[1].cost, 1e-6);
-near('an upgrade from a held base rung is paid in full', K.craftRoad('weapon', 'longsword', 2, 3).cost, road.steps[3].cost, 1e-6);
+near('an upgrade from a held base rung is paid in full', K.craftRoad('weapon', 'longsword', 2, 3).cost, K.rungBill('weapon', 'longsword', 3).reduce((a, x) => a + x.cost, 0), 1e-6);
+near('a crafted 86 piece pays only the Wise craft to reach 94', K.craftRoad('weapon', 'longsword', 3, 4).steps.length, 1, 0);
+
+// ---------- Gear Transfer and the gold piece ----------
+near('a Transfer onto item level 102 takes 2 stones (MetaBot, tier 3)', K.transferStones(102), 2, 0);
+near('and 1 onto item level 70', K.transferStones(70), 1, 0);
+{
+  const g36 = K.enhanceBill(36, 0, 15, { enh: 0 });
+  near('item level 36, +0 to +15: Kinah (MetaBot 5,314,832)', g36.kinah, 5314832, 60);
+  near('item level 36, +0 to +15: Enhance Stones (MetaBot 67,328)', g36.stones, 67328, 2);
+  K.tune(200000);
+  const outs = K.metricOuts(K.syncOutcomes(A2, s, p, 'guard', { tier: 102 }), 'cp'), rules = K.pieceRules(outs, 4);
+  const cs = rules.find((r) => r.need === 1 && r.accept.length === 1), one = outs.find((x) => x.k === 'combatSpeed');
+  near('the first rule takes any piece', rules[0].p, 1, 1e-12, 3);
+  near('a piece of four lines is worth about four average lines', rules[0].eGain, 4 * outs.reduce((a, x) => a + x.prob * x.gain, 0), 0.05 * rules[0].eGain, 4);
+  check('one guard in eight holds Combat Speed', cs.p, 1 - Math.pow(1 - one.prob, 4), 1 - Math.pow(1 - 1.3 * one.prob, 4), 3);
+  check('a piece that passes holds its bar line and more', cs.eGain > one.gain && cs.eGain < one.gain + rules[0].eGain ? 1 : 0, 1, 1);
+  check('two good lines are rarer than one', rules.filter((r) => r.need === 2).every((r) => r.p < rules.find((q) => q.need === 1 && q.threshold === r.threshold).p) ? 1 : 0, 1, 1);
+  const pc = K.piece('guard', { ilvl: 102, enh: 10 }), prices = { enh: 30, amp: 110000 };
+  const g = K.goldPlan({ pc, outs, held: rules[0].eGain, lines: 4, price: 1200000, stone: 500000, prices });
+  const o = g.options.find((x) => x.level === 15 && x.rule.need === 0), a = g.options.find((x) => x.level === 17 && x.rule.need === 0);
+  near('gold piece to +15: one piece, the 36 bill, two stones', o.cost, 1200000 + K.enhanceBill(36, 0, 15, prices).cost + 2 * 500000, 1e-6);
+  near('an average piece for average lines adds only the levels', o.cp, K.steps(pc).filter((x) => x.level <= 15).reduce((x, y) => x + y.cp, 0), 1e-6, 1);
+  check('Enhance on 36 costs about a third of the same on 102', o.hone / o.same, 0.33, 0.37, 3);
+  near('Amplify is bought on the worn piece at the usual cost', a.amp, K.steps(pc).filter((x) => x.amp && x.level <= 17).reduce((x, y) => x + y.tries * K.attemptCost(y, prices), 0), 1e-6);
+  check('a fifth line arrives at random on a crafted piece', K.goldPlan({ pc, outs, held: 0, lines: 5, price: 1, stone: 0, prices }).options[0].lineCp > K.goldPlan({ pc, outs, held: 0, lines: 4, price: 1, stone: 0, prices }).options[0].lineCp ? 1 : 0, 1, 1);
+  K.tune(0);
+}
 check('a bow takes scales and logs', K.rungBill('weapon', 'bow', 0).some((x) => x.key === 'scale0') && K.rungBill('weapon', 'bow', 0).some((x) => x.key === 'log') ? 1 : 0, 1, 1);
 near('a typed price replaces the listed one', K.rungBill('ring', '', 1, { mind: 1 }).find((x) => x.key === 'mind').cost, 2, 0);
 check('every slot with a recipe has base stats and a base piece', Object.keys(K.CRAFT).every((k) => K.BASE[k] && (k === 'weapon' || K.MATS['base_' + k])) ? 1 : 0, 1, 1);

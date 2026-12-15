@@ -35,6 +35,8 @@
   /* ---------- cost per attempt ---------- */
   // +1 to +15, by item level: [Kinah, Enhance Stones]
   const ENH_COST = {
+    // item level 36 (the Wisdom and Fantasy sets): charted only as the piece you Enhance and then Transfer (goldPlan)
+    36: [[4500, 180], [6500, 260], [11800, 470], [18000, 720], [25300, 1010], [33300, 1330], [42000, 1670], [51000, 2040], [61000, 2430], [72000, 2850], [127000, 3290], [188000, 3750], [302000, 4220], [480000, 4720], [660000, 5230]],
     62: [[7750, 310], [11000, 440], [20300, 810], [31000, 1240], [44000, 1740], [57000, 2280], [72000, 2880], [88000, 3510], [105000, 4190], [123000, 4910], [218000, 5660], [330000, 6450], [520000, 7270], [820000, 8120], [1130000, 9010]],
     70: [[8750, 350], [12500, 500], [22800, 910], [35000, 1400], [49000, 1960], [65000, 2580], [82000, 3250], [99000, 3960], [119000, 4730], [139000, 5540], [246000, 6390], [370000, 7280], [590000, 8210], [920000, 9170], [1280000, 10170]],
     78: [[9750, 390], [14000, 560], [25500, 1020], [39000, 1560], [55000, 2190], [72000, 2870], [91000, 3620], [111000, 4420], [132000, 5270], [155000, 6170], [274000, 7120], [410000, 8110], [660000, 9150], [1030000, 10220], [1420000, 11330]],
@@ -409,12 +411,12 @@
       // a piece holds each stat once: not the ones on its other lines, nor the one an earlier reroll is after (o.taken)
       outs = dropKeys(outs, mine.filter((ln) => ln !== give && ln.key).map((ln) => ln.key).concat(o.taken || []));
     }
-    if (known && !give) return { known, give: null, held: 0, outs, rules: [], best: null, cheapest: null, pick: null, urgency: 'none', count: mine.length, keys: mine.map((ln) => ln.key).filter(Boolean) };
+    if (known && !give) return { known, give: null, held: 0, outs, rules: [], best: null, cheapest: null, pick: null, urgency: 'none', count: mine.length, mine, keys: mine.map((ln) => ln.key).filter(Boolean) };
     const held = known ? give.gain : Math.max(0, Number(o.held) || 0);
     const rules = syncRules(outs, o.cost, held);
     const best = bestSync(rules, o.lam), cheapest = cheapestSync(rules);
     const urgency = best ? (best.rate <= o.lam / 2 ? 'high' : 'medium') : cheapest && cheapest.rate <= 4 * o.lam ? 'low' : 'none';
-    return { known, give, held, outs, rules, best, cheapest, pick: best || cheapest, urgency, count: mine.length, keys: mine.map((ln) => ln.key).filter(Boolean) };
+    return { known, give, held, outs, rules, best, cheapest, pick: best || cheapest, urgency, count: mine.length, mine, keys: mine.map((ln) => ln.key).filter(Boolean) };
   }
 
   /* A line that arrives already rolled (the extra line on a crafted piece): keep it, or Sync until it clears a bar.
@@ -520,11 +522,15 @@
     rec[rung].forEach((q, i) => { if (q > 0) out.push({ key: keys[i], name: MATS[keys[i]][0], qty: q, price: px(keys[i]), cost: q * px(keys[i]) }); });
     return out;
   }
-  /* The road from one rung to another (from = -1 for a slot with no crafted piece). Each step: its bill, its cost, and
-     the cost you expect to pay: a Splendent rung reached right after its base craft is skipped one time in four. */
+  /* The road to a rung from the rung held (from = -1 for a slot with no crafted piece). The base rungs (True, White,
+     Wise) are each crafted from an Artisan's Splendent piece, not from the rung below, so the road to a rung is its
+     own base craft and, for a Splendent rung, the upgrade on top: nothing lower is billed. Each step: its bill, its
+     cost, and the cost you expect to pay: a Splendent rung reached right after its base craft is skipped one time in
+     four. */
   function craftRoad(pool, wtype, from, to, mats) {
     const steps = []; let total = 0;
-    for (let r = from + 1; r <= to; r++) {
+    const first = Math.max(from + 1, to - (to % 2));
+    for (let r = first; r <= to; r++) {
       const bill = rungBill(pool, wtype, r, mats); if (!bill) return null;
       const cost = bill.reduce((a, x) => a + x.cost, 0), exp = r % 2 === 1 && r - 1 > from ? 0.75 * cost : cost;
       total += exp;
@@ -558,6 +564,96 @@
       row(st.level, st.label, st);
     }
     return { piece: fresh, slot, from, rows, est: b0.est || b1.est || ILVLS.indexOf(Number(pc.ilvl)) < 0 };
+  }
+
+  /* ---------- Gear Transfer ---------- */
+  /* Transfer moves a piece's Enhance and Amplify levels and its Soul Binding lines onto another Unique piece of the
+     same slot (Shizu, 2026-12-15). The target keeps its own Manastones. When the target holds more or fewer lines,
+     one is added or removed at random.
+     READ 2026-12-15 from MetaBot's Enhancement page (Global client): a Transfer always succeeds and costs no Kinah,
+     only Transfer Stone (Unique) (Bound): 2 onto an item level 86 to 102 piece (its "tier 3"), 1 onto anything lower.
+     The stone is not traded, so its worth is yours to set (TRANSFER_WORTH: half a default Sync).
+     ASSUMED: the piece the levels leave is used up; a line reads at the target's item level once it has moved; item
+     level 78, which the tier table skips, takes 2. */
+  const TRANSFER_WORTH = 500000;
+  const transferStones = (toIlvl) => (Number(toIlvl) >= 78 ? 2 : 1);
+
+  /* The gold piece: an item level 36 Unique piece (the Wisdom and Fantasy sets) bought off the market, Enhanced where
+     a try costs about a third of an item level 102 try, then Transferred onto the worn piece. It arrives with four
+     fresh Soul Binding lines, so buying one is also four rolls at the slot's list. Weapon, guard and armour only:
+     no accessory is sold at that item level. Lowest listings on Nezekan, aion2.exchange, 2026-12-15. */
+  const GOLD_ILVL = 36, GOLD_LINES = 4;
+  const GOLD_PRICE = { guard: 1199999, helm: 1349997, shoulders: 1248885, chest: 1249996, legs: 1398888, gloves: 1332206, boots: 1248881, cloak: 1339989,
+    greatsword: 1199989, longsword: 1312338, dagger: 1300000, mace: 1299991, bow: 1250000, staff: 1299000, orb: 1299987, spellbook: 1150000 };
+  const goldKey = (pool, wtype) => (pool === 'weapon' ? (WEAPONS[wtype] ? wtype : 'longsword') : pool);
+  const isGoldSlot = (pool) => pool === 'weapon' || GOLD_PRICE[pool] != null;
+
+  /* Enhance from one level to another at an item level: the Kinah and stones you expect to pay */
+  function enhanceBill(ilvl, from, to, prices) {
+    let kinah = 0, stones = 0;
+    for (let n = Math.max(0, from) + 1; n <= Math.min(15, to); n++) { const t = tries(...enhOdds(n)).mean, c = ENH_COST[ilvl][n - 1]; kinah += t * c[0]; stones += t * c[1]; }
+    return { kinah, stones, cost: kinah + stones * Math.max(0, Number((prices || {}).enh) || 0) };
+  }
+
+  /* Every way to settle on a bought piece. `outs` are one line's outcomes (syncOutcomes, on the page's scale); a
+     piece rolls `n` of them and holds each stat once. A rule is "keep buying until the piece holds at least `need`
+     lines as good as this one": p is the share of pieces that pass, pieces the number you buy on average, eGain what
+     the lines of a piece that passes are worth together. The first rule takes whatever the first piece holds. */
+  function pieceRules(outs, n) {
+    n = n || GOLD_LINES;
+    const bars = [...new Set(outs.filter((x) => x.gain > 1e-12).map((x) => x.gain))].sort((a, b) => b - a);
+    const P = bars.map(() => [0, 0, 0]), S = bars.map(() => [0, 0, 0]), cnt = bars.map(() => 0);
+    let all = 0;
+    (function walk(left, prob, sum, taken) {
+      if (!left) {
+        all += prob * sum;
+        for (let j = 0; j < bars.length; j++) for (let m = 1; m <= Math.min(2, cnt[j]); m++) { P[j][m] += prob; S[j][m] += prob * sum; }
+        return;
+      }
+      for (const x of dropKeys(outs, taken)) {
+        if (!(x.prob > 0)) continue;
+        for (let j = 0; j < bars.length; j++) if (x.gain >= bars[j] - 1e-15) cnt[j]++;
+        walk(left - 1, prob * x.prob, sum + x.gain, x.k ? taken.concat(x.k) : taken);
+        for (let j = 0; j < bars.length; j++) if (x.gain >= bars[j] - 1e-15) cnt[j]--;
+      }
+    })(n, 1, 0, []);
+    const rules = [{ need: 0, threshold: 0, accept: [], p: 1, pieces: 1, eGain: all }];
+    for (let m = 1; m <= 2; m++) bars.forEach((th, j) => {
+      const p = P[j][m]; if (!(p > 1e-9)) return;
+      rules.push({ need: m, threshold: th, accept: outs.filter((x) => x.gain >= th - 1e-15), p, pieces: 1 / p, eGain: S[j][m] / p });
+    });
+    return rules;
+  }
+
+  /* Buy a gold piece, Enhance it, Transfer it onto the worn piece. Every level to stop on, with every rule to
+     settle by. o: { pc (the worn piece), outs (one line's outcomes at the worn item level, Combat Power scale),
+     held (what the worn piece's lines are worth together, same scale), lines (lines the worn piece holds: a fifth is
+     added at random on arrival), price (one gold piece), stone (a Transfer Stone's worth), prices }.
+     The worn piece's lines and levels are replaced, so the gain is counted against both; its Manastones stay.
+     A 36 piece cannot Amplify, so Amplify levels are bought on the worn piece after the Transfer, at the usual cost.
+     Each option: rule, level, label, the four costs (buy, hone, amp, stones), cost, cp (levelCp + lineCp), and `same`,
+     what the same Enhance levels cost on the worn piece's own item level. */
+  function goldPlan(o) {
+    const pc = o.pc, slot = SLOT[pc.slot], prices = o.prices || {};
+    const rules = pieceRules(o.outs, GOLD_LINES);
+    const extra = Math.max(0, (Number(o.lines) || GOLD_LINES) - GOLD_LINES);
+    const one = o.outs.reduce((a, x) => a + x.prob * x.gain, 0); // a line added at random on arrival
+    const road = steps(piece(pc.slot, { ilvl: pc.ilvl, enh: 0, cap: pc.cap })), cur = pc.enh + pc.amp;
+    const stones = transferStones(pc.ilvl), stoneCost = stones * Math.max(0, Number(o.stone) || 0);
+    let heldCp = 0; for (const st of road) if (st.level <= cur) heldCp += st.cp;
+    const options = [];
+    let cp = 0, amp = 0;
+    for (const st of road) {
+      cp += st.cp; if (st.amp) amp += st.tries * attemptCost(st, prices);
+      if (st.level < Math.max(cur, 1)) continue;
+      const hone = enhanceBill(GOLD_ILVL, 0, st.level, prices), same = enhanceBill(pc.ilvl, 0, st.level, prices).cost;
+      for (const rule of rules) {
+        const buy = rule.pieces * o.price, lineCp = (rule.eGain + extra * one - o.held) * CP_UNIT, levelCp = cp - heldCp;
+        options.push({ rule, level: st.level, label: st.label, pieces: rule.pieces, buy, hone: hone.cost, honeKinah: hone.kinah, honeStones: hone.stones, amp, stones, stoneCost, same,
+          cost: buy + hone.cost + amp + stoneCost, cp: levelCp + lineCp, levelCp, lineCp });
+      }
+    }
+    return { slot, rules, options, stones, extra, est: road.some((st) => st.est) };
   }
 
   /* The cheapest way to add at least `need` Combat Power. groups: [{ options: [{ cost, cp, ... }] }]; at most one
@@ -909,7 +1005,7 @@
   const STONE_FEE = 500; // Kinah a slot for one engraving
   const stoneType = (slotKey) => (SLOT[slotKey] && (SLOT[slotKey].fam === 'jewel' || SLOT[slotKey].fam === 'bracelet') ? 'soul' : 'mana');
 
-  const api = { stoneMark, triesBy, STONE_PRICE, STONE_FEE, stoneType, STONES, stoneSetCp, stoneDist, stoneRules, XPOS, extraTrack, ILVLS, ENH_ODDS, AMP_ODDS, ENH_COST, AMP_COST, GAINS, SLOTS, SLOT, CPW, CPL, CPL_GUESS, tune, CP_UNIT, lineCp, metricOuts, freshLine, bestFresh,
+  const api = { TRANSFER_WORTH, transferStones, GOLD_ILVL, GOLD_LINES, GOLD_PRICE, goldKey, isGoldSlot, enhanceBill, pieceRules, goldPlan, stoneMark, triesBy, STONE_PRICE, STONE_FEE, stoneType, STONES, stoneSetCp, stoneDist, stoneRules, XPOS, extraTrack, ILVLS, ENH_ODDS, AMP_ODDS, ENH_COST, AMP_COST, GAINS, SLOTS, SLOT, CPW, CPL, CPL_GUESS, tune, CP_UNIT, lineCp, metricOuts, freshLine, bestFresh,
     BASE, baseOf, baseAt, heldAt, LINES_CRAFTED, LINES_DROPPED, CRAFT, RUNGS, WEAPONS, MATS, rungOf, rungBill, craftRoad, swap, cheapest, POOLS, POOL_NAMES, TIER, tierOf, LINE_KEYS, BIND_STEPS,
     tries, enhOdds, ampCap, table, nearestIlvl, piece, steps, attemptCost, track, stretches, plan, syncOutcomes, syncRules, bestSync, cheapestSync, syncAdvice, dropKeys, chased,
     STIGMA_CAP, STIGMA_SLOTS, STIGMA_POINTS, SHARD_KINAH, SHARDS_FOR_KINAH, stigmaPts, stigmaCost, skillStep, skillCp, stigmaPlan,

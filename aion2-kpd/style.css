@@ -222,3 +222,13 @@ details#syncOdds .ctrl-row { margin-top: 12px; }
 #titleBox details { margin-top: 10px; } #titleSum .sub { font-size: .72rem; color: var(--muted); }
 .ticks .bp { padding: 3px 8px; min-width: 0; grid-auto-flow: column; align-items: baseline; gap: 6px; }
 .ticks .bp b { font-family: var(--font-body); font-size: .8rem; font-weight: 500; }
+
+/* ---------- gold pieces and Transfer ---------- */
+#goldTbl td .sub { display: block; font-size: .72rem; color: var(--muted); font-weight: 400; }
+#goldTbl tbody tr[tabindex] { cursor: pointer; }
+#goldTbl tr.in td:first-child { box-shadow: inset 3px 0 0 var(--accent-fill); }
+#goldTbl td { vertical-align: top; }
+#goldTbl .do-roll { color: var(--accent); } #goldTbl .do-keep { color: var(--muted); }
+#goldTbl tr.gold-more td { padding-top: 0; }
+#goldTbl tr.gold-more .step-more { margin: 0 0 6px 8px; }
+.k-gold .tag, .k-gold .cost i { background: var(--warn, #e0b03a); }

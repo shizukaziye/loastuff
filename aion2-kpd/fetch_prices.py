@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Bake aion2-kpd/prices.json: the lowest listing of Amplify Stone (Unique) on every Global server.
+"""Bake aion2-kpd/prices.json: the lowest listing of Amplify Stone (Unique) on every Global server, with the four
+Manastones and the item level 36 gold pieces the page plans with.
 
     python aion2-kpd/fetch_prices.py
 
@@ -20,6 +21,12 @@ UA = "Mozilla/5.0 (compatible; loseii-kpd-bake/1.0; +https://www.loseii.com/aion
 STONE_CATEGORY = 50  # Manastones & soulstones
 STONES = {"Superior Manastone": "mana:superior", "Intermediate Manastone": "mana:intermediate",
           "Superior Soulstone": "soul:superior", "Intermediate Soulstone": "soul:intermediate"}
+# The item level 36 Unique sets a gold piece is bought from (kpd.js, goldPlan), and the page's key for each category.
+GOLD_SETS = ("Wisdom", "Fantasy")
+GOLD_KEYS = {"Guards": "guard", "Helms": "helm", "Pauldrons": "shoulders", "Breastplates": "chest", "Greaves": "legs",
+             "Gloves": "gloves", "Boots": "boots", "Cloaks": "cloak", "Greatswords": "greatsword",
+             "Longswords": "longsword", "Daggers": "dagger", "Maces": "mace", "Bows": "bow", "Staves": "staff",
+             "Orbs": "orb", "Spellbooks": "spellbook"}
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "prices.json")
 
 
@@ -54,6 +61,18 @@ def main():
                         out[str(s["game_server_key"])]["stones"] = stones
                 except Exception as e:
                     print(f"  {s['name']} ({s['region']}) stones: {e}", file=sys.stderr)
+                try:  # item level 36 gold pieces: the lowest listing per slot across the two sets
+                    gold = {}
+                    for name in GOLD_SETS:
+                        time.sleep(0.25)
+                        for it in get(f"/items?q={name}&server={s['server_id']}&limit=50").get("items", []):
+                            key = GOLD_KEYS.get((it.get("category") or {}).get("name"))
+                            if key and str(it.get("name", "")).startswith(name + " ") and it.get("listed") and it.get("price") and it["price"] > 0:
+                                gold[key] = min(gold.get(key, float("inf")), int(round(it["price"])))
+                    if gold:
+                        out[str(s["game_server_key"])]["gold"] = gold
+                except Exception as e:
+                    print(f"  {s['name']} ({s['region']}) gold pieces: {e}", file=sys.stderr)
         except Exception as e:  # one server failing must not sink the rest
             failed += 1
             print(f"  {s['name']} ({s['region']}): {e}", file=sys.stderr)
