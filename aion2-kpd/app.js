@@ -239,15 +239,19 @@
       // the extra line cannot repeat a stat the piece holds, nor the one a reroll of its other lines is after
       const sl = ((metric === st.metric ? c.sync : c.syncCp) || {})[pc.slot], full = sl && sl[0] ? (sl[0].keys || []).concat(sl[0].taken || []) : [];
       const extra = crafted ? 0 : K.LINES_CRAFTED - K.LINES_DROPPED; // lines read on a piece are its stat lines only; skill lines fill the rest
+      const heldLines = sl && sl[0] && sl[0].mine ? sl[0].mine.reduce((a, ln) => a + (ln.key ? ln.gain : 0), 0) : 0, rungs = [];
       for (let r = crafted ? cur + 1 : K.rungOf(pc.ilvl); r <= 5; r++) {
         const ilvl = K.ILVLS[r], road = K.craftRoad(pool, st.wtype, cur, r, st.mats);
         const sw = K.swap(A, c.s, c.p, pc, ilvl, c.prices, pc.enh + pc.amp), move = moveCost(ilvl); // the worn piece's levels move over by Transfer
         if (!road || !sw) continue;
-        let line = null;
-        if (extra > 0) line = K.bestFresh(K.freshLine(K.dropKeys(K.metricOuts(K.syncOutcomes(A, c.s, c.p, pool, { tier: ilvl, skill: st.skill / 100, skillCp: st.skillCp }), metric), full), st.prices.sync), lam);
+        let line = null, fresh = null;
+        if (extra > 0) { fresh = K.freshLine(K.dropKeys(K.metricOuts(K.syncOutcomes(A, c.s, c.p, pool, { tier: ilvl, skill: st.skill / 100, skillCp: st.skillCp }), metric), full), st.prices.sync); line = K.bestFresh(fresh, lam); }
         const lineCost = line ? extra * line.kinah : 0, lineGain = line ? extra * line.eGain : 0;
-        for (const row of sw.rows) opts.push({ rung: r, ilvl, road, row, from: sw.from, line, extra, mats: road.cost, hone: row.cost, lineCost, lineGain, move, stones: K.transferStones(ilvl),
-          cost: road.cost + row.cost + lineCost + move, gain: (metric === 'cp' ? row.cp / K.CP_UNIT : row.gain) + lineGain });
+        // a line reads at the item level of the piece it sits on, so the lines held are worth more on the new piece
+        const scale = pool === 'bracelet' ? 0 : heldLines * (K.tierOf(ilvl) / K.tierOf(pc.ilvl) - 1);
+        rungs.push({ rung: r, ilvl, road, fresh });
+        for (const row of sw.rows) opts.push({ rung: r, ilvl, road, row, from: sw.from, line, fresh, extra, mats: road.cost, hone: row.cost, lineCost, lineGain, scale, move, stones: K.transferStones(ilvl),
+          cost: road.cost + row.cost + lineCost + move, gain: (metric === 'cp' ? row.cp / K.CP_UNIT : row.gain) + lineGain + scale });
       }
       // The card's pick: each rung taken to the level the worn piece holds today, so the figure is what crafting adds
       // and not what the Enhance levels on top of it add. The target at the top weighs every level of every rung.
@@ -255,7 +259,7 @@
       for (let r = 0; r <= 5; r++) { let o = null; for (const x of opts) if (x.rung === r && x.row.level <= lvl) o = x; if (o) same.push(o); }
       let best = null;
       for (const o of same) if (o.gain > 0 && (!best || o.cost / o.gain < best.cost / best.gain)) best = o;
-      out[pc.slot] = { crafted, cur, extra, opts, same, best };
+      out[pc.slot] = { crafted, cur, extra, opts, same, best, rungs };
     }
     return out;
   }
@@ -302,21 +306,67 @@
   /* the cheapest road to any Combat Power: one level per piece (worn or crafted), one bar per line. A slot that can
      take a gold piece is one group: either a gold piece (its lines and levels replace the worn piece's), or a mix of
      the worn piece's own steps and Syncs, kept every 50 Combat Power. */
+  /* a list from pareto with the points closer than `gap` Combat Power to the one before dropped (the last is kept) */
+  const thin = (list, gap) => { let at = -Infinity; return list.filter((o, i) => (o.cp >= at + gap || i === list.length - 1) && ((at = o.cp), true)); };
+  /* a group's cheapest mixes, one kept every `step` Combat Power */
+  function frontier(groups, step) {
+    const sub = K.cheapest(groups, 60000, 10), out = [], top = Math.min(60000, sub.reach);
+    for (let need = step; need < top + step; need += step) { const r = sub.at(Math.min(need, top)); if (r.ok && r.cp > 0) out.push({ cost: r.cost, cp: r.cp, parts: r.picks.map((x) => x.option) }); }
+    return pareto(out);
+  }
+  /* Every way a gold piece can end up in a slot: on the worn piece or on any crafted rung (the Transfer lands there
+     and the worn piece's own Transfer is saved), settled by any rule, with any Syncs on the lines it is left with
+     and any bar for a crafted piece's fifth line, to any Amplify level. Lines read at the item level of the piece
+     they end on. Returns the options nothing beats. */
+  function goldRoads(c, tr, gp, cr) {
+    const pc = tr.piece, pool = tr.slot.pool, U = K.CP_UNIT, wornCrafted = gp.lines > K.GOLD_LINES;
+    const outs = K.metricOuts(K.syncOutcomes(A, c.s, c.p, pool, { tier: pc.ilvl, skill: st.skill / 100, skillCp: st.skillCp }), 'cp');
+    // a rule, then Syncs on what is left: cost and what the four lines are worth together (worn item level)
+    const rq = [];
+    for (const R of pareto(gp.rules.map((r) => ({ cost: r.pieces * gp.price, cp: r.eGain * U + 1, r }))).map((x) => x.r)) {
+      const after = frontier(K.leftoverSync(outs, R, K.GOLD_LINES, st.prices.sync).map((rules, i) => ({ options: rules.map((rule) => ({ rule, i, cost: rule.kinah, cp: rule.eGain * U })) })), 25);
+      for (const q of [{ cost: 0, cp: 0, parts: [] }].concat(after)) rq.push({ cost: R.pieces * gp.price + q.cost, cp: R.eGain * U + q.cp + 1, R, q });
+    }
+    const RQ = thin(pareto(rq), 40), hone = K.enhanceBill(K.GOLD_ILVL, 0, 15, c.prices), all = [];
+    const fifth = (ilvl) => pareto(K.freshLine(K.metricOuts(K.syncOutcomes(A, c.s, c.p, pool, { tier: ilvl, skill: st.skill / 100, skillCp: st.skillCp }), 'cp'), st.prices.sync).map((r) => ({ cost: r.kinah, cp: r.eGain * U + 1, r })));
+    const ends = [{ ilvl: pc.ilvl, road: null, five: wornCrafted }].concat(cr ? cr.rungs.map((x) => ({ ilvl: x.ilvl, rung: x.rung, road: x.road, five: true })) : []);
+    for (const P of ends) {
+      const sw = K.swap(A, c.s, c.p, pc, P.ilvl, c.prices, 15); if (!sw) continue;
+      const f = K.tierOf(P.ilvl) / K.tierOf(pc.ilvl), stones = K.transferStones(P.ilvl), fixed = hone.cost + stones * st.prices.transfer + (P.road ? P.road.cost : 0);
+      const Fs = P.five ? thin(fifth(P.ilvl), 30) : [null];
+      for (const row of sw.rows) for (const x of RQ) for (const F of Fs) {
+        all.push({ cost: fixed + row.cost + x.cost + (F ? F.cost : 0), cp: row.cp + (x.cp - 1) * f + (F ? F.cp - 1 : 0) - gp.held * U, P, row, x, F, f, stones });
+      }
+    }
+    return pareto(all).map((o) => {
+      const R = o.x.R, lineCp = o.cp - o.row.cp;
+      return { kind: 'gold', slot: tr.slot, track: tr, plan: gp, cost: o.cost, cp: o.cp,
+        gold: { rule: R, level: o.row.level, label: o.row.label, pieces: R.pieces, buy: R.pieces * gp.price, hone: hone.cost, same: K.enhanceBill(o.P.ilvl, 0, 15, c.prices).cost, amp: o.row.cost,
+          stones: o.stones, stoneCost: o.stones * st.prices.transfer, cost: o.cost, cp: o.cp, levelCp: o.row.cp, lineCp, end: o.P, after: o.x.q.parts, afterCost: o.x.q.cost, afterCp: o.x.q.cp * o.f, fifth: o.F ? o.F.r : null } };
+    });
+  }
+  /* the cheapest road to any Combat Power. Each piece ends on one level, worn or crafted, with any bar for a crafted
+     piece's fifth line; each line settles on one bar. A slot that can take a gold piece is one group: a gold road
+     (goldRoads), or a mix of the worn piece's own steps and Syncs kept every 50 Combat Power, so the two never
+     stack. */
   function solve(c) {
     const groups = []; c.front = {};
     for (const tr of c.tracks) {
       const key = tr.piece.slot, opts = tr.rows.map((r) => ({ kind: 'hone', slot: tr.slot, track: tr, row: r, cost: r.sumCost, cp: r.sumCp }));
       const cr = c.craftCp[key];
-      if (cr) for (const o of cr.opts) opts.push({ kind: 'craft', slot: tr.slot, track: tr, craft: o, cost: o.cost, cp: o.gain * K.CP_UNIT });
-      const own = [{ options: opts }];
+      if (cr) for (const o of cr.opts) {
+        // the fifth line can stop on any bar, not only the one that pays at your price: a far target wants the best line
+        const bars = o.extra > 0 && o.fresh ? o.fresh : [o.line];
+        for (const ln of bars) { const lineCost = ln ? o.extra * ln.kinah : 0, lineGain = ln ? o.extra * ln.eGain : 0, cost = o.cost - o.lineCost + lineCost, gain = o.gain - o.lineGain + lineGain;
+          opts.push({ kind: 'craft', slot: tr.slot, track: tr, craft: ln === o.line ? o : Object.assign({}, o, { line: ln, lineCost, lineGain, cost, gain }), cost, cp: gain * K.CP_UNIT }); }
+      }
+      const own = [{ options: pareto(opts) }];
       c.syncCp[key].forEach((a, i) => { if (a.known && a.rules.length) own.push({ options: a.rules.map((r) => ({ kind: 'sync', slot: tr.slot, track: tr, advice: a, rule: r, rank: i, cost: r.kinah, cp: r.eGain * K.CP_UNIT })) }); });
       const gp = c.gold[key];
       if (gp) {
-        const sub = K.cheapest(own, 60000, 10), combos = [], top = Math.min(60000, sub.reach);
-        for (let need = 50; need < top + 50; need += 50) { const r = sub.at(Math.min(need, top)); if (r.ok && r.cp > 0) combos.push({ kind: 'combo', parts: r.picks.map((x) => x.option), cost: r.cost, cp: r.cp }); }
-        const golds = pareto(gp.options.map((o) => ({ kind: 'gold', slot: tr.slot, track: tr, gold: o, plan: gp, cost: o.cost, cp: o.cp })));
-        c.front[key] = { combos: pareto(combos), golds };
-        groups.push({ options: pareto(combos.concat(golds)) });
+        const combos = frontier(own, 50).map((x) => Object.assign(x, { kind: 'combo' })), golds = goldRoads(c, tr, gp, cr);
+        c.front[key] = { combos, golds };
+        groups.push({ options: thin(pareto(combos.concat(golds)), 40) });
       } else for (const g of own) groups.push(g);
       const sa = c.stones[key];
       if (sa) { const so = []; for (const kind in sa.kinds) for (const rule of sa.kinds[kind].rules) if (rule.gain > 0) so.push({ kind: 'stone', slot: tr.slot, track: tr, stone: sa, grade: kind, rule, cost: rule.kinah, cp: rule.gain }); if (so.length) groups.push({ options: so }); }
@@ -636,7 +686,8 @@
     const pc = o.track.piece;
     if (o.kind === 'hone') return [levelText(pc.enh, pc.amp) + ' → ', h('b', { text: o.row.label })];
     if (o.kind === 'craft') return [h('b', { text: K.RUNGS[o.craft.rung] }), ` (item level ${o.craft.ilvl}) → `, h('b', { text: o.craft.row.label })];
-    if (o.kind === 'gold') return [h('b', { text: 'Item level 36 piece' }), ' with ', settleOn(o.gold.rule), ' → ', h('b', { text: '+15' }), ', Transfer', o.gold.level > 15 ? [', then ', h('b', { text: 'Amplify ' + (o.gold.level - 15) })] : null];
+    if (o.kind === 'gold') return [h('b', { text: 'Item level 36 piece' }), ' with ', settleOn(o.gold.rule), ' → ', h('b', { text: '+15' }), ', Transfer', o.gold.end && o.gold.end.road ? [' onto a crafted ', h('b', { text: `${K.RUNGS[o.gold.end.rung]} (${o.gold.end.ilvl})` })] : null,
+      o.gold.level > 15 ? [', then ', h('b', { text: 'Amplify ' + (o.gold.level - 15) })] : null, o.gold.after && o.gold.after.length ? h('span', { class: 'dim', text: `, and Sync ${o.gold.after.length} leftover line${o.gold.after.length > 1 ? 's' : ''}` }) : null];
     if (o.kind === 'stone') return [h('b', { text: stoneName(o.stone.type, o.grade) }), ` until the set is +${fmtN(o.rule.bar)} or more (now +${fmtN(o.stone.held)})`];
     const ls = ruleLines(o.rule);
     return [o.advice.give ? lineText(o.advice.give) : 'a dead line', ' → ', chips(ls.slice(0, 1), 1), ls.length > 1 ? h('span', { class: 'dim', text: ' or better: ' }) : null, ls.length > 1 ? chips(ls.slice(1).reverse(), 3) : null];
@@ -998,16 +1049,19 @@
   function settleOn(rule) {
     if (!rule.need) return h('span', { class: 'dim', text: 'any lines' });
     const ls = ruleLines(rule);
-    return [rule.need > 1 ? 'two lines at ' : null, chips(ls.slice(0, 1), 1), ls.length > 1 ? h('span', { class: 'dim', text: ' or better' }) : null];
+    return [rule.need > 1 ? ['', '', 'two', 'three', 'four'][rule.need] + ' lines at ' : null, chips(ls.slice(0, 1), 1), ls.length > 1 ? h('span', { class: 'dim', text: ' or better' }) : null];
   }
   function goldRows(o, plan, row) {
-    const pc = plan.track.piece;
-    row(`Buy ${trim(o.pieces, 1)} item level 36 piece${o.pieces > 1.05 ? 's' : ''}`, o.rule.need ? `${trim(o.rule.p * 100, 1)}% pass, 9 in 10 by ${fmtN(K.triesBy(o.rule.p, 0.9))}` : 'the first one', '', fmtK(o.buy));
-    row(`Enhance it to +${Math.min(15, o.level)}`, `${fmtK(o.same)} on item level ${pc.ilvl}`, '', fmtK(o.hone));
-    row('Transfer onto the worn piece', `${o.stones} Transfer Stones`, '', fmtK(o.stoneCost));
-    if (o.level > 15) row(`Amplify ${o.level - 15} on the worn piece`, 'after the Transfer', '', fmtK(o.amp));
+    const pc = plan.track.piece, end = o.end && o.end.road ? o.end : null, on = end ? 'the crafted piece' : 'the worn piece';
+    row(`Buy ${trim(o.pieces, 1)} item level 36 piece${o.pieces > 1.05 ? 's' : ''}`, o.rule.need ? `${trim(o.rule.p * 100, o.rule.p < 0.01 ? 2 : 1)}% pass, 9 in 10 by ${fmtN(K.triesBy(o.rule.p, 0.9))}` : 'the first one', '', fmtK(o.buy));
+    row('Enhance it to +15', `${fmtK(o.same)} on item level ${end ? end.ilvl : pc.ilvl}`, '', fmtK(o.hone));
+    if (end) row(`Craft ${K.RUNGS[end.rung]}`, `item level ${end.ilvl}`, '', fmtK(end.road.cost));
+    row('Transfer onto ' + on, `${o.stones} Transfer Stones`, '', fmtK(o.stoneCost));
+    if (o.level > 15) row(`Amplify ${o.level - 15} on ${on}`, 'after the Transfer', '', fmtK(o.amp));
+    for (const s of o.after || []) row(`Sync a leftover line to ${ruleLines(s.rule).length ? topText(ruleLines(s.rule)[0]) : 'anything'} or better`, `${trim(s.rule.syncs, 1)} Syncs`, '', fmtK(s.rule.kinah));
+    if (o.fifth && o.fifth.kinah > 0) row(`Sync its fifth line to ${ruleLines(o.fifth).length ? topText(ruleLines(o.fifth)[0]) : 'anything'} or better`, `${trim(o.fifth.syncs, 1)} Syncs`, '', fmtK(o.fifth.kinah));
     row('Lines', `held +${fmtN(plan.held * K.CP_UNIT)}, new +${fmtN(plan.held * K.CP_UNIT + o.lineCp)}`, fmtU('cp', o.lineCp / K.CP_UNIT), '');
-    row('Levels', `${levelText(pc.enh, pc.amp)} → ${o.label}`, fmtU('cp', o.levelCp / K.CP_UNIT), '');
+    row('Levels' + (end ? ' and item level' : ''), `${levelText(pc.enh, pc.amp)} → ${end ? end.ilvl + ', ' : ''}${o.label}`, fmtU('cp', o.levelCp / K.CP_UNIT), '');
   }
   let goldOpen = '';
   function renderGold(c) {
@@ -1043,7 +1097,7 @@
     }
     if (n > 1) body.append(h('tr', { class: 'best' }, h('td', { text: `Buy for ${n} slots` }), h('td'), h('td'), h('td'), h('td'), h('td', { class: 'r' }, fmtK(cost), h('span', { class: 'sub', text: fmtK(cost / cp * 100) + ' per 100' })), h('td', { class: 'r' }, h('b', { text: '+' + fmtN(cp) })), h('td')));
     if (!rows.length) body.append(h('tr', null, h('td', { colspan: 8, class: 'dim', text: 'Look up a character to read its lines: a gold piece replaces them, so the page has to know what is held.' })));
-    $('goldNote').textContent = `Buy when the row says so at your price (${fmtK(lam)} Kinah per 100 Combat Power): the gold piece then leaves more behind than the best Enhance and Sync on the worn piece. Keep buying until a piece passes “Settle on”, Enhance that one to +15, Transfer it, then Amplify on the worn piece. Its lines and levels replace the worn piece’s; Manastones stay. A Transfer Stone counts ${fmtK(st.prices.transfer)}. Assumed: a line reads at the worn piece’s item level after the Transfer, and lines count at the top of their range. Pick a row for the bill.`;
+    $('goldNote').textContent = `Buy when the row says so at your price (${fmtK(lam)} Kinah per 100 Combat Power): the gold piece then leaves more behind than the best Enhance and Sync on the worn piece. Keep buying until a piece passes “Settle on”, Enhance that one to +15, Transfer it, then Amplify on the worn piece. Its lines and levels replace the worn piece’s; Manastones stay. A Transfer Stone counts ${fmtK(st.prices.transfer)}. Assumed: a line reads at the worn piece’s item level after the Transfer, and lines count at the top of their range. The target at the top also weighs landing it on a crafted piece and Syncing its leftover lines. Pick a row for the bill.`;
   }
 
   /* ---------- crafting ---------- */
@@ -1059,7 +1113,7 @@
       else {
         const units = b.gain * 100, rate = b.cost / units;
         to = h('p', { class: 'to' }, h('b', { text: String(b.ilvl) }), ' ', h('span', { class: 'rung', text: K.RUNGS[b.rung] + ', to ' + b.row.label }));
-        row('Materials', fmtK(b.mats)); row(`Transfer (${b.stones} stones)`, fmtK(b.move)); if (b.hone > 0) row('Enhance and Amplify', fmtK(b.hone));
+        row('Materials', fmtK(b.mats)); row(`Transfer (${b.stones} stones)`, fmtK(b.move)); if (b.scale > 0) row(`Held lines at item level ${b.ilvl}`, fmtU(m, b.scale)); if (b.hone > 0) row('Enhance and Amplify', fmtK(b.hone));
         if (b.extra > 0 && b.line) row(`Sync ${b.extra > 1 ? b.extra + ' extra lines' : 'the extra line'}`, `${fmtK(b.lineCost)} (${fmtU(m, b.lineGain)})`);
         row('Whole road', fmtK(b.cost)); row('Adds', fmtU(m, b.gain)); row(M.short, fmtK(rate));
         verdict = h('p', { class: 'verdict' + (rate <= c.lam ? ' yes' : '') , text: rate <= c.lam ? 'Worth it at your price' : `Craft once your other steps cost more than ${fmtK(rate)} ${M.per}` });
