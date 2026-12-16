@@ -1,8 +1,8 @@
 # Aion 2 CP Planner
 
-Once called the KPD Chart; the folder and address keep that name so links and saved characters still work.
+Once called the KPD Chart, at `/aion2-kpd/`. That address redirects here (`_redirects`), and the saved state keeps its old `localStorage` keys so characters carry over.
 
-https://www.loseii.com/aion2-kpd/
+https://www.loseii.com/aion2-planner/
 
 The cheapest road to a Combat Power target, for PvE on the Global client. Every Enhance level, Amplify level, Sync and crafted Dragon Lord rung is priced on one scale for one character. A switch at the top sets what the whole page counts: Combat Power (the default) or damage, as Kinah per 100 Combat Power or per 1%.
 
@@ -15,12 +15,12 @@ No build. Each file loads with a `?v=` pin:
 - `index.html`: the markup and the static text (how it works, what is read and what is assumed, sources)
 - `style.css`: only what Damage Math's stylesheet lacks (tiles, piece cards, tabs, the ladder, the curve)
 - `kpd.js`: the game's numbers and the model (`A2K`). Pure functions, no DOM. Also runs under node.
-- `app.js`: everything on screen and the saved state (`localStorage` key `aion2-kpd-v1`)
+- `app.js`: everything on screen and the saved state (`localStorage` key `aion2-kpd-v1`, kept from the old address so saves carry over)
 - `collect.js`: the wings and titles lists (`A2C`), data only
 - `prices.json`: the lowest Amplify Stone (Unique) listing on each server, with the four stones and the item level 36 gold pieces, baked by `fetch_prices.py`
 - `fetch_prices.py`: writes `prices.json` from aion2.exchange; `refresh-data.yml` runs it every 6 hours
 - `/functions/api/aion2-lookup.js` (repo root): the Pages Function that reads a character's gear from NC's lookup for the page
-- `test.js`: `node test.js`; also `npm run check:aion2-kpd` at the repo root and a step in `checks.yml`
+- `test.js`: `node test.js`; also `npm run check:aion2-planner` at the repo root and a step in `checks.yml`
 
 The page also loads three files from `/aion2-damage-math/`: `style.css` (the look), `model.js` (the damage model, `A2`) and `presets.js` (the built-in sheets, `A2P`). **When one of those changes, bump its pin in this folder's `index.html` too.** `tools/check-cross-pins.mjs` fails until you do.
 
@@ -77,7 +77,7 @@ The lookup reads gear only. Damage per stat comes from a sheet picked for you: t
 ## Prices (`prices.json`)
 
 ```bash
-python3 aion2-kpd/fetch_prices.py
+python3 aion2-planner/fetch_prices.py
 ```
 
 One small request per server to aion2.exchange, a quarter of a second apart. A run that reads fewer than half the servers keeps the old file and exits 1. For a server the file lacks, the page uses 113,000 Kinah (Nezekan on the day this was written).

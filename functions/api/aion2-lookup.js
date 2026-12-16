@@ -1,4 +1,4 @@
-/* /api/aion2-lookup: the Pages Function behind the KPD Chart's "Read your gear" (aion2-kpd/).
+/* /api/aion2-lookup: the Pages Function behind the KPD Chart's "Read your gear" (aion2-planner/).
 
    GET /api/aion2-lookup?server=1102&name=Limerent
      -> { ok, character: { name, className, cp, serverId, serverName }, gear: [ one entry per worn piece ],
@@ -19,7 +19,7 @@
 const NC = 'https://aion2.plaync.com/api/character';
 const SEARCH = 'https://api-search.plaync.com/aion2global/search/v2/character';
 const REGIONS = { 1: 'nae', 2: 'naw', 3: 'eu', 4: 'la', 5: 'as' }; // the second digit of a server id
-const UA = 'Mozilla/5.0 (compatible; loseii-kpd/1.0; +https://www.loseii.com/aion2-kpd/)';
+const UA = 'Mozilla/5.0 (compatible; loseii-kpd/1.0; +https://www.loseii.com/aion2-planner/)';
 const TTL = 600;
 const EXTRA_POS = new Set([17, 22, 23, 24]); // Belt, Amulet, Rune 1, Rune 2
 
