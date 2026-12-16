@@ -216,6 +216,10 @@ check('the best Intermediate line is Attack +8, short of Superior Attack +10', M
 check('no stone call asks for more than STONE_MAX_TRIES engravings', si.rules.concat(sr.rules).every((r) => r.tries <= K.STONE_MAX_TRIES) ? 1 : 0, 1, 1);
 check('Superior reaches a higher set than Intermediate', sr.rules[sr.rules.length - 1].gain > si.rules[si.rules.length - 1].gain ? 1 : 0, 1, 1);
 check('Intermediate is the cheaper stone for a modest set', si.rules[3].kinah / si.rules[3].gain < sr.rules[0].kinah / sr.rules[0].gain ? 1 : 0, 1, 1);
+const dmgVal = (k, v) => (k === 'atk' ? 30 * v : k === 'db' ? 700 * v : 0);
+check('on a damage scale the defensive lines are worth nothing', K.stoneDist('intermediate', 1, dmgVal)[0][0], 0, 0);
+check('on a damage scale a Superior line can be a 1% Damage Boost', Math.max(...K.stoneDist('superior', 1, dmgVal).map((x) => x[0])), 700, 700);
+check('a held set is valued on the scale passed in', K.stoneSetCp([{ id: 'WeaponFixingDamage', value: '+8' }, { name: 'Damage Boost', value: '+10' }], dmgVal), 310, 310);
 check('Attack +10 is a strong stone and MP is a weak one', K.stoneMark({ id: 'WeaponFixingDamage', value: '+10' }).mark === 'strong' && K.stoneMark({ id: 'MPMax', value: '+15' }).mark === 'weak' ? 1 : 0, 1, 1);
 check('a 10% bar is cleared by 9 players in 10 within 22 engravings', K.triesBy(0.1, 0.9), 22, 22);
 const COLL = require('./collect.js');
