@@ -1226,14 +1226,15 @@
     tabNow = t;
     document.querySelectorAll('main.layout section[id]').forEach((sec) => { const mine = Object.keys(TABS).find((k) => TABS[k].indexOf(sec.id) >= 0); if (mine) sec.hidden = mine !== t; });
     document.querySelectorAll('#tabs a').forEach((a) => { const on = a.dataset.tab === t; a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    // the tab bar sits under the heading of whatever is showing
+    const head = $(TABS[t][0]).querySelector('.sec-head'); if (head) head.append($('tabs'));
     try { localStorage.setItem(TAB_KEY, t); } catch (e) { /* storage can be unavailable */ }
   }
   /* open the tab that holds `id`, then bring it into view */
   function reveal(id, smooth) {
     const el = $(id), t = tabOf(id); if (!el) return;
     if (t && t !== tabNow) showTab(t);
-    if (TABS[t] && TABS[t][0] === id) $('tabs').scrollIntoView({ behavior: smooth === false ? 'auto' : 'smooth', block: 'nearest' });
-    else el.scrollIntoView({ behavior: smooth === false ? 'auto' : 'smooth' });
+    el.scrollIntoView({ behavior: smooth === false ? 'auto' : 'smooth' });
   }
   function wireTabs() {
     $('tabs').addEventListener('click', (e) => { const a = e.target.closest('a[data-tab]'); if (!a) return; e.preventDefault(); showTab(a.dataset.tab); history.replaceState(null, '', a.getAttribute('href')); });
