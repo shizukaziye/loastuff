@@ -700,17 +700,22 @@
         h('span', { class: 'cpv', text: '+' + fmtN(x.cp) }), h('span', { class: 'cost' }, h('i', { style: 'width:2%', 'aria-hidden': 'true' }), h('span', { text: x.cost }))));
       // one section per kind of step, so every Sync sits together; one bar per step
       const line = (o) => h('span', { class: 'ln k-' + o.kind }, h('span', { class: 'tag', text: KIND[o.kind] }), h('span', null, stepWhat(o)));
+      // Kinah for one Combat Power, coloured against the price typed on the left: at or under it, up to twice, or more
+      const fair = st.lam.cp / 100, tier = (r) => (r <= fair ? 'good' : r <= 2 * fair ? 'mid' : 'bad');
+      const rate = (cost, cp) => (cp > 0 ? h('span', { class: 'rate r-' + tier(cost / cp), title: 'Kinah for one Combat Power' }, fmtK(cost / cp), h('small', { text: ' /CP' })) : h('span', { class: 'rate' }));
+      if (picks.length) list.append(h('div', { class: 'rate-key' }, 'Kinah per CP: ', h('span', { class: 'rate r-good', text: `up to ${fmtK(fair)}` }), ' your price · ',
+        h('span', { class: 'rate r-mid', text: `up to ${fmtK(2 * fair)}` }), ' · ', h('span', { class: 'rate r-bad', text: 'more' })));
       for (const kind of ['stone', 'hone', 'gold', 'sync', 'craft']) {
         const items = picks.filter((o) => o.kind === kind); if (!items.length) continue;
         list.append(h('div', { class: 'kind-h k-' + kind }, h('span', { class: 'tag', text: KIND[kind] }), h('b', { text: KIND_NAME[kind] }),
           h('span', { class: 'dim', text: `${items.length} step${items.length > 1 ? 's' : ''}` }),
-          h('span', { class: 'sum' }, h('b', { text: '+' + fmtN(items.reduce((x, o) => x + o.cp, 0)) }), ' · ' + fmtK(items.reduce((x, o) => x + o.cost, 0)))));
+          h('span', { class: 'sum' }, h('b', { text: '+' + fmtN(items.reduce((x, o) => x + o.cp, 0)) }), ' · ' + fmtK(items.reduce((x, o) => x + o.cost, 0)) + ' · ', rate(items.reduce((x, o) => x + o.cost, 0), items.reduce((x, o) => x + o.cp, 0)))));
         items.forEach((o, i) => {
           const key = kind + ':' + o.track.piece.slot + ':' + i, open = st.open === key;
           const toggle = () => { st.open = open ? '' : key; save(); render(); };
-          list.append(h('div', { class: 'step' + (open ? ' open' : ''), role: 'button', tabindex: 0, 'aria-expanded': open ? 'true' : 'false', onclick: toggle,
+          list.append(h('div', { class: 'step v5' + (open ? ' open' : ''), role: 'button', tabindex: 0, 'aria-expanded': open ? 'true' : 'false', onclick: toggle,
             onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } } },
-            h('span', { class: 'pc', text: o.slot.name }), h('span', { class: 'what' }, h('span', null, stepWhat(o))), h('span', { class: 'cpv', text: '+' + fmtN(o.cp) }),
+            h('span', { class: 'pc', text: o.slot.name }), h('span', { class: 'what' }, h('span', null, stepWhat(o))), h('span', { class: 'cpv', text: '+' + fmtN(o.cp) }), rate(o.cost, o.cp),
             h('span', { class: 'cost' }, h('i', { style: `width:${Math.max(2, 100 * o.cost / max).toFixed(0)}%`, 'aria-hidden': 'true' }), h('span', { text: fmtK(o.cost) }))));
           if (open) list.append(h('div', { class: 'step-more' }, h('p', { class: 'sm-h' }, line(o), h('span', { class: 'cpv', text: ` +${fmtN(o.cp)} for ${fmtK(o.cost)}` })), stepMore(o)));
         });
