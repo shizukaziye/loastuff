@@ -602,12 +602,12 @@
   function pieceRules(outs, n) {
     n = n || GOLD_LINES;
     const bars = [...new Set(outs.filter((x) => x.gain > 1e-12).map((x) => x.gain))].sort((a, b) => b - a);
-    const P = bars.map(() => [0, 0, 0]), S = bars.map(() => [0, 0, 0]), cnt = bars.map(() => 0);
+    const P = bars.map(() => [0, 0, 0, 0, 0]), S = bars.map(() => [0, 0, 0, 0, 0]), cnt = bars.map(() => 0);
     let all = 0;
     (function walk(left, prob, sum, taken) {
       if (!left) {
         all += prob * sum;
-        for (let j = 0; j < bars.length; j++) for (let m = 1; m <= Math.min(2, cnt[j]); m++) { P[j][m] += prob; S[j][m] += prob * sum; }
+        for (let j = 0; j < bars.length; j++) for (let m = 1; m <= Math.min(n, cnt[j]); m++) { P[j][m] += prob; S[j][m] += prob * sum; }
         return;
       }
       for (const x of dropKeys(outs, taken)) {
@@ -618,11 +618,29 @@
       }
     })(n, 1, 0, []);
     const rules = [{ need: 0, threshold: 0, accept: [], p: 1, pieces: 1, eGain: all }];
-    for (let m = 1; m <= 2; m++) bars.forEach((th, j) => {
-      const p = P[j][m]; if (!(p > 1e-9)) return;
+    for (let m = 1; m <= Math.min(4, n); m++) bars.forEach((th, j) => {
+      const p = P[j][m]; if (!(p > 1e-6)) return; // past a million pieces nobody is buying
       rules.push({ need: m, threshold: th, accept: outs.filter((x) => x.gain >= th - 1e-15), p, pieces: 1 / p, eGain: S[j][m] / p });
     });
     return rules;
+  }
+
+  /* The lines a bought piece is left with once it passes a rule, and what a Sync on each can add. A piece that
+     passes holds `need` lines at the bar; the other lines are taken as average for what is left, and each can be
+     rerolled like any line. A piece holds each stat once, so a later line is priced without the best stat the
+     earlier ones are after. Returns one list of Sync rules per leftover line (syncRules, against the average). */
+  function leftoverSync(outs, rule, n, cost) {
+    n = n || GOLD_LINES;
+    const m = rule.need, left = n - m; if (left <= 0) return [];
+    const pa = rule.accept.reduce((a, x) => a + x.prob, 0), kept = m && pa > 0 ? rule.accept.reduce((a, x) => a + x.prob * x.gain, 0) / pa : 0;
+    const avg = Math.max(0, (rule.eGain - m * kept) / left), top = (list) => { const x = list.filter((y) => y.k).sort((a, b) => b.gain - a.gain)[0]; return x ? x.k : null; };
+    const taken = m ? [top(rule.accept)].filter(Boolean) : [], out = [];
+    for (let i = 0; i < left; i++) {
+      const o = dropKeys(outs, taken), rules = syncRules(o, cost, avg);
+      if (rules.length) out.push(rules);
+      const k = top(o); if (k) taken.push(k);
+    }
+    return out;
   }
 
   /* Buy a gold piece, Enhance it, Transfer it onto the worn piece. Every level to stop on, with every rule to
@@ -1006,7 +1024,7 @@
   const STONE_FEE = 500; // Kinah a slot for one engraving
   const stoneType = (slotKey) => (SLOT[slotKey] && (SLOT[slotKey].fam === 'jewel' || SLOT[slotKey].fam === 'bracelet') ? 'soul' : 'mana');
 
-  const api = { TRANSFER_WORTH, transferStones, GOLD_ILVL, GOLD_LINES, GOLD_PRICE, goldKey, isGoldSlot, enhanceBill, pieceRules, goldPlan, stoneMark, triesBy, STONE_PRICE, STONE_FEE, stoneType, STONES, stoneSetCp, stoneDist, stoneRules, XPOS, extraTrack, ILVLS, ENH_ODDS, AMP_ODDS, ENH_COST, AMP_COST, GAINS, SLOTS, SLOT, CPW, CPL, CPL_GUESS, tune, CP_UNIT, lineCp, metricOuts, freshLine, bestFresh,
+  const api = { TRANSFER_WORTH, transferStones, GOLD_ILVL, GOLD_LINES, GOLD_PRICE, goldKey, isGoldSlot, enhanceBill, pieceRules, goldPlan, leftoverSync, stoneMark, triesBy, STONE_PRICE, STONE_FEE, stoneType, STONES, stoneSetCp, stoneDist, stoneRules, XPOS, extraTrack, ILVLS, ENH_ODDS, AMP_ODDS, ENH_COST, AMP_COST, GAINS, SLOTS, SLOT, CPW, CPL, CPL_GUESS, tune, CP_UNIT, lineCp, metricOuts, freshLine, bestFresh,
     BASE, baseOf, baseAt, heldAt, LINES_CRAFTED, LINES_DROPPED, CRAFT, RUNGS, WEAPONS, MATS, rungOf, rungBill, craftRoad, swap, cheapest, POOLS, POOL_NAMES, TIER, tierOf, LINE_KEYS, BIND_STEPS,
     tries, enhOdds, ampCap, table, nearestIlvl, piece, steps, attemptCost, track, stretches, plan, syncOutcomes, syncRules, bestSync, cheapestSync, syncAdvice, dropKeys, chased,
     STIGMA_CAP, STIGMA_SLOTS, STIGMA_POINTS, SHARD_KINAH, SHARDS_FOR_KINAH, stigmaPts, stigmaCost, skillStep, skillCp, stigmaPlan,
