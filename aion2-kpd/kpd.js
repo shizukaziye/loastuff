@@ -630,7 +630,8 @@
      held (what the worn piece's lines are worth together, same scale), lines (lines the worn piece holds: a fifth is
      added at random on arrival), price (one gold piece), stone (a Transfer Stone's worth), prices }.
      The worn piece's lines and levels are replaced, so the gain is counted against both; its Manastones stay.
-     A 36 piece cannot Amplify, so Amplify levels are bought on the worn piece after the Transfer, at the usual cost.
+     The bought piece is always Enhanced to +15 before it moves. A 36 piece cannot Amplify, so Amplify levels are
+     bought on the worn piece after the Transfer, at the usual cost.
      Each option: rule, level, label, the four costs (buy, hone, amp, stones), cost, cp (levelCp + lineCp), and `same`,
      what the same Enhance levels cost on the worn piece's own item level. */
   function goldPlan(o) {
@@ -645,7 +646,7 @@
     let cp = 0, amp = 0;
     for (const st of road) {
       cp += st.cp; if (st.amp) amp += st.tries * attemptCost(st, prices);
-      if (st.level < Math.max(cur, 1)) continue;
+      if (st.level < Math.max(cur, 15)) continue; // a bought piece always goes to +15: the tries are cheap there (Shizu, 2026-12-16)
       const hone = enhanceBill(GOLD_ILVL, 0, st.level, prices), same = enhanceBill(pc.ilvl, 0, st.level, prices).cost;
       for (const rule of rules) {
         const buy = rule.pieces * o.price, lineCp = (rule.eGain + extra * one - o.held) * CP_UNIT, levelCp = cp - heldCp;
