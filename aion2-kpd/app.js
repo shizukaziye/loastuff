@@ -628,13 +628,14 @@
   }
 
   /* ---------- the target ---------- */
+  const goldTo = (o) => (o.level > 15 ? '+15, then Amplify ' + (o.level - 15) : '+15');
   const KIND = { hone: 'Hone', sync: 'Sync', craft: 'Craft', stone: 'Stones', gold: 'Buy' };
   const stoneName = (type, kind) => K.STONE_PRICE[type][kind][0];
   function stepWhat(o) {
     const pc = o.track.piece;
     if (o.kind === 'hone') return [levelText(pc.enh, pc.amp) + ' → ', h('b', { text: o.row.label })];
     if (o.kind === 'craft') return [h('b', { text: K.RUNGS[o.craft.rung] }), ` (item level ${o.craft.ilvl}) → `, h('b', { text: o.craft.row.label })];
-    if (o.kind === 'gold') return [h('b', { text: 'Item level 36 piece' }), ' with ', settleOn(o.gold.rule), ' → ', h('b', { text: o.gold.label }), ', Transfer'];
+    if (o.kind === 'gold') return [h('b', { text: 'Item level 36 piece' }), ' with ', settleOn(o.gold.rule), ' → ', h('b', { text: '+15' }), ', Transfer', o.gold.level > 15 ? [', then ', h('b', { text: 'Amplify ' + (o.gold.level - 15) })] : null];
     if (o.kind === 'stone') return [h('b', { text: stoneName(o.stone.type, o.grade) }), ` until the set is +${fmtN(o.rule.bar)} or more (now +${fmtN(o.stone.held)})`];
     const ls = ruleLines(o.rule);
     return [o.advice.give ? lineText(o.advice.give) : 'a dead line', ' → ', chips(ls.slice(0, 1), 1), ls.length > 1 ? h('span', { class: 'dim', text: ' or better: ' }) : null, ls.length > 1 ? chips(ls.slice(1).reverse(), 3) : null];
@@ -1025,7 +1026,7 @@
       body.append(h('tr', { class: r.buy ? 'in' : null, tabindex: 0, 'aria-expanded': open ? 'true' : 'false', onclick: toggle, onkeydown: (e) => { if (e.key === 'Enter') toggle(); } },
         name, h('td', { class: 'nw' }, h('b', { class: r.buy ? 'do-roll' : 'do-keep', text: r.buy ? 'Buy' : 'Skip' }), r.buy ? null : h('span', { class: 'sub', text: net(o) > 0 ? 'worn piece first' : `buy past ${fmtK(o.cost / o.cp * 100)}` })), h('td', null, settleOn(o.rule)),
         h('td', { class: 'r' }, h('b', { text: 'about ' + fmtN(Math.max(1, o.pieces)) }), o.rule.need ? h('span', { class: 'sub', text: `9 in 10 by ${fmtN(K.triesBy(o.rule.p, 0.9))}` }) : null),
-        h('td', { class: 'r' }, h('b', { text: o.label }), h('span', { class: 'sub', text: `Enhance ${fmtK(o.hone)}, not ${fmtK(o.same)}` })),
+        h('td', { class: 'r' }, h('b', { text: goldTo(o) }), h('span', { class: 'sub', text: `Enhance ${fmtK(o.hone)}, not ${fmtK(o.same)}` })),
         h('td', { class: 'r' }, fmtK(o.cost), h('span', { class: 'sub', text: fmtK(o.cost / o.cp * 100) + ' per 100' })), h('td', { class: 'r' }, h('b', { text: '+' + fmtN(o.cp) }), h('span', { class: 'sub', text: `lines ${fmtU('cp', o.lineCp / K.CP_UNIT)}, levels ${fmtU('cp', o.levelCp / K.CP_UNIT)}` })),
         worn));
       if (open) { const tb = h('tbody'); goldRows(o, r.gp, (a, b2, cc, d) => tb.append(h('tr', null, h('td', { text: a }), h('td', { class: 'r dim', text: b2 }), h('td', { class: 'r', text: cc }), h('td', { class: 'r', text: d }))));
@@ -1033,7 +1034,7 @@
     }
     if (n > 1) body.append(h('tr', { class: 'best' }, h('td', { text: `Buy for ${n} slots` }), h('td'), h('td'), h('td'), h('td'), h('td', { class: 'r' }, fmtK(cost), h('span', { class: 'sub', text: fmtK(cost / cp * 100) + ' per 100' })), h('td', { class: 'r' }, h('b', { text: '+' + fmtN(cp) })), h('td')));
     if (!rows.length) body.append(h('tr', null, h('td', { colspan: 8, class: 'dim', text: 'Look up a character to read its lines: a gold piece replaces them, so the page has to know what is held.' })));
-    $('goldNote').textContent = `Buy when the row says so at your price (${fmtK(lam)} Kinah per 100 Combat Power): the gold piece then leaves more behind than the best Enhance and Sync on the worn piece. Keep buying until a piece passes “Settle on”, Enhance that one, Transfer it. Its lines and levels replace the worn piece’s; Manastones stay. A Transfer Stone counts ${fmtK(st.prices.transfer)}. Assumed: a line reads at the worn piece’s item level after the Transfer, and lines count at the top of their range. Pick a row for the bill.`;
+    $('goldNote').textContent = `Buy when the row says so at your price (${fmtK(lam)} Kinah per 100 Combat Power): the gold piece then leaves more behind than the best Enhance and Sync on the worn piece. Keep buying until a piece passes “Settle on”, Enhance that one to +15, Transfer it, then Amplify on the worn piece. Its lines and levels replace the worn piece’s; Manastones stay. A Transfer Stone counts ${fmtK(st.prices.transfer)}. Assumed: a line reads at the worn piece’s item level after the Transfer, and lines count at the top of their range. Pick a row for the bill.`;
   }
 
   /* ---------- crafting ---------- */
