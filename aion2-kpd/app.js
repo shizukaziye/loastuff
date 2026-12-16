@@ -702,17 +702,14 @@
       const line = (o) => h('span', { class: 'ln k-' + o.kind }, h('span', { class: 'tag', text: KIND[o.kind] }), h('span', null, stepWhat(o)));
       for (const g of rows) {
         const open = st.open === g.key, main = g.items.filter((o) => o.kind !== 'sync'), syncs = g.items.filter((o) => o.kind === 'sync');
-        // each step's own Combat Power and cost, when a piece has more than one
-        const each = (cp, cost) => (g.items.length > 1 ? h('span', { class: 'each' }, h('b', { text: '+' + fmtN(cp) }), ' · ' + fmtK(cost)) : null);
-        const row1 = (o) => { const el = line(o); el.append(each(o.cp, o.cost) || ''); return el; };
-        const rest = syncs.slice(1);
-        const what = h('span', { class: 'what' }, main.map(row1), syncs.length ? row1(syncs[0]) : null,
-          rest.length ? h('span', { class: 'ln dim' }, h('span', { text: `and ${rest.length} more line${rest.length > 1 ? 's' : ''} to Sync` }), each(rest.reduce((a, o) => a + o.cp, 0), rest.reduce((a, o) => a + o.cost, 0))) : null);
+        // one bar per step: its own Combat Power and cost, no piece total
+        const srow = (o) => h('span', { class: 'srow' }, line(o), h('span', { class: 'cpv', text: '+' + fmtN(o.cp) }),
+          h('span', { class: 'cost' }, h('i', { style: `width:${Math.max(2, 100 * o.cost / max).toFixed(0)}%`, 'aria-hidden': 'true' }), h('span', { text: fmtK(o.cost) })));
+        const what = h('span', { class: 'what' }, main.map(srow), syncs.map(srow));
         const toggle = () => { st.open = open ? '' : g.key; save(); render(); };
-        list.append(h('div', { class: 'step' + (open ? ' open' : ''), role: 'button', tabindex: 0, 'aria-expanded': open ? 'true' : 'false', onclick: toggle,
+        list.append(h('div', { class: 'step rows' + (open ? ' open' : ''), role: 'button', tabindex: 0, 'aria-expanded': open ? 'true' : 'false', onclick: toggle,
           onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } } },
-          h('span', { class: 'pc', text: g.slot.name }), what, h('span', { class: 'cpv', text: '+' + fmtN(g.cp) }),
-          h('span', { class: 'cost' }, h('i', { style: `width:${Math.max(2, 100 * g.cost / top).toFixed(0)}%`, 'aria-hidden': 'true' }), h('span', { text: fmtK(g.cost) }))));
+          h('span', { class: 'pc', text: g.slot.name }), what));
         if (open) for (const o of g.items) list.append(h('div', { class: 'step-more' }, h('p', { class: 'sm-h' }, line(o), h('span', { class: 'cpv', text: ` +${fmtN(o.cp)} for ${fmtK(o.cost)}` })), stepMore(o)));
       }
       if (!picks.length && !free.length) list.append(h('p', { class: 'dim', text: 'You are there already.' }));

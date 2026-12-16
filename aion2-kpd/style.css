@@ -117,6 +117,9 @@ tr.in .bar i { background: var(--accent-fill); }
 .ln .each { flex: none; margin-left: auto; padding-left: 10px; white-space: nowrap; font-size: .78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .step .what .each b { color: var(--accent); font-weight: 600; }
 .step .what { display: grid; gap: 4px; }
+.step.rows { grid-template-columns: 96px minmax(0, 1fr); }
+.step.rows .what { gap: 6px; }
+.srow { display: grid; grid-template-columns: minmax(0, 1fr) 70px 150px; gap: 10px; align-items: center; }
 .sm-h { margin: 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; font-size: .84rem; }
 .sm-h .cpv { color: var(--accent); font-variant-numeric: tabular-nums; }
 .k-hone .tag { background: var(--series-1); } .k-sync .tag { background: var(--series-3); } .k-craft .tag { background: var(--accent-fill); } .k-stone .tag { background: var(--series-4, #c59bff); }
@@ -154,6 +157,8 @@ details#syncOdds .ctrl-row { margin-top: 12px; }
 @media (max-width: 720px) {
   .step { grid-template-columns: minmax(0, 1fr) 70px 110px; }
   .step .what { grid-column: 1 / -1; order: 5; }
+  .step.rows { grid-template-columns: minmax(0, 1fr); }
+  .srow { grid-template-columns: minmax(0, 1fr) 56px 96px; }
   .tg-sum { margin-left: 0; text-align: left; width: 100%; }
   .step-more { margin-left: 8px; }
 }
