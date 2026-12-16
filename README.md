@@ -43,7 +43,7 @@ Tools (each folder is served at `/<folder>/`):
 - `aion2-ranger-guide/` — Ranger Point Guide, a mirror of tgustafsson's ranger.tgustafsson.se (offline Oct 2026) restored from the Internet Archive, credited
 - `aion2-damage-math/` — Aion 2 Damage Math (the damage formula, every stat priced for one character, upgrades in Kinah per 1% damage); see its [README](aion2-damage-math/README.md)
 - `aion2-genus/` — Aion 2 Genus Boards (the most Genus Insight damage for the fewest Soul Crystals: what to lock, when, and when to stop); loads Damage Math's model and stylesheet; see its [README](aion2-genus/README.md)
-- `aion2-kpd/` — Aion 2 KPD Chart (Kinah per 1% damage for every Enhance level, Amplify level and Sync, and where each piece should stop); loads Damage Math's model and stylesheet; its gear lookup is the Pages Function in `functions/` and its Amplify Stone prices are a baked file; see its [README](aion2-kpd/README.md)
+- `aion2-kpd/` — Aion 2 CP Planner, once called the KPD Chart (Kinah per 1% damage for every Enhance level, Amplify level and Sync, and where each piece should stop); loads Damage Math's model and stylesheet; its gear lookup is the Pages Function in `functions/` and its Amplify Stone prices are a baked file; see its [README](aion2-kpd/README.md)
 - `loa-tierlist/` — retired; redirect stub
 
 ## Market prices
@@ -78,7 +78,7 @@ Not run in CI: the astrogem `npm run eval-gate` (its OCR corpus lives only on th
 
 ## Deploy
 
-A push to `main` deploys the site and the Pages Functions under `functions/` (so far one: `/api/aion2-lookup`, the KPD Chart's gear lookup). **Worker edits ride the push but do not deploy**; run `npx wrangler deploy` for each Worker you touched (`npx.cmd` from PowerShell):
+A push to `main` deploys the site and the Pages Functions under `functions/` (so far one: `/api/aion2-lookup`, the CP Planner's gear lookup). **Worker edits ride the push but do not deploy**; run `npx wrangler deploy` for each Worker you touched (`npx.cmd` from PowerShell):
 
 | Worker | From | Command |
 |---|---|---|
@@ -120,7 +120,7 @@ To switch it on: Cloudflare dashboard → Workers & Pages → `loastuff` → Set
 - [Ranger Point Guide](https://www.loseii.com/aion2-ranger-guide/) — Daevanion nodes, skill ranks, traits and stigmas step by step to 45; tgustafsson's guide, mirrored with credit
 - [Damage Math](https://www.loseii.com/aion2-damage-math/) — what each damage stat is worth on your sheet, and any upgrade in Kinah per 1% damage
 - [Genus Boards](https://www.loseii.com/aion2-genus/) — the most Genus Insight damage for the fewest Soul Crystals: what to lock, when, and when to stop
-- [KPD Chart](https://www.loseii.com/aion2-kpd/) — Kinah per 1% damage for every Enhance level, Amplify level and Sync, and where each piece should stop
+- [CP Planner](https://www.loseii.com/aion2-kpd/) — Kinah per 1% damage for every Enhance level, Amplify level and Sync, and where each piece should stop
 
 **League of Legends**
 - [Champion Pool Coverage](https://shizukaziye.github.io/lol-pool-coverage/) — analyze your pool vs the live meta (own repo)
