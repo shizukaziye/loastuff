@@ -1581,7 +1581,8 @@
   function selPct(x) {
     if (!(x > 0)) return "0";
     if (x >= 0.1) return x.toFixed(2) + "%";
-    return Number(x.toPrecision(2)).toString() + "%";
+    if (x < 0.00001) return "<0.00001%";
+    return x.toPrecision(2) + "%";   // keeps the trailing zero: 0.010%, not 0.01%
   }
   function selOdds(p, n) {
     if (!(p > 0)) return "none in " + n.toLocaleString();
