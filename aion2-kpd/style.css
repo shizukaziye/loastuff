@@ -117,6 +117,10 @@ tr.in .bar i { background: var(--accent-fill); }
 .ln .each { flex: none; margin-left: auto; padding-left: 10px; white-space: nowrap; font-size: .78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .step .what .each b { color: var(--accent); font-weight: 600; }
 .step .what { display: grid; gap: 4px; }
+.kind-h { display: flex; align-items: baseline; gap: 8px; margin: 12px 0 2px; font-size: .86rem; }
+.kind-h:first-child { margin-top: 0; }
+.kind-h .sum { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--muted); }
+.kind-h .sum b { color: var(--accent); font-weight: 600; }
 .step.rows { grid-template-columns: 96px minmax(0, 1fr); }
 .step.rows .what { gap: 6px; }
 .srow { display: grid; grid-template-columns: minmax(0, 1fr) 70px 150px; gap: 10px; align-items: center; }

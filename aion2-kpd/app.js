@@ -629,6 +629,7 @@
 
   /* ---------- the target ---------- */
   const KIND = { hone: 'Hone', sync: 'Sync', craft: 'Craft', stone: 'Stones', gold: 'Buy' };
+  const KIND_NAME = { stone: 'Manastones and Soulstones', hone: 'Honing', gold: 'Buying gold gear', sync: 'Sync', craft: 'Crafting' };
   const stoneName = (type, kind) => K.STONE_PRICE[type][kind][0];
   function stepWhat(o) {
     const pc = o.track.piece;
@@ -696,28 +697,29 @@
       for (const x of free) list.append(h('div', { class: 'step k-grow', role: 'button', tabindex: 0, onclick: () => $('grow').scrollIntoView({ behavior: 'smooth' }) },
         h('span', { class: 'pc', text: x.name }), h('span', { class: 'what' }, h('span', { class: 'ln' }, h('span', { class: 'tag', text: 'Free' }), h('span', null, x.what.map((w, i) => [i ? ', ' : '', w])))),
         h('span', { class: 'cpv', text: '+' + fmtN(x.cp) }), h('span', { class: 'cost' }, h('i', { style: 'width:2%', 'aria-hidden': 'true' }), h('span', { text: x.cost }))));
-      const by = new Map();
-      for (const o of picks) { const k = o.track.piece.slot; if (!by.has(k)) by.set(k, { slot: o.slot, key: k, items: [], cost: 0, cp: 0 }); const g = by.get(k); g.items.push(o); g.cost += o.cost; g.cp += o.cp; }
-      const rows = [...by.values()].sort((x, y) => x.cost / x.cp - y.cost / y.cp), top = rows.reduce((mx, g) => Math.max(mx, g.cost), 1);
+      // one section per kind of step, so every Sync sits together; one bar per step
       const line = (o) => h('span', { class: 'ln k-' + o.kind }, h('span', { class: 'tag', text: KIND[o.kind] }), h('span', null, stepWhat(o)));
-      for (const g of rows) {
-        const open = st.open === g.key, main = g.items.filter((o) => o.kind !== 'sync'), syncs = g.items.filter((o) => o.kind === 'sync');
-        // one bar per step: its own Combat Power and cost, no piece total
-        const srow = (o) => h('span', { class: 'srow' }, line(o), h('span', { class: 'cpv', text: '+' + fmtN(o.cp) }),
-          h('span', { class: 'cost' }, h('i', { style: `width:${Math.max(2, 100 * o.cost / max).toFixed(0)}%`, 'aria-hidden': 'true' }), h('span', { text: fmtK(o.cost) })));
-        const what = h('span', { class: 'what' }, main.map(srow), syncs.map(srow));
-        const toggle = () => { st.open = open ? '' : g.key; save(); render(); };
-        list.append(h('div', { class: 'step rows' + (open ? ' open' : ''), role: 'button', tabindex: 0, 'aria-expanded': open ? 'true' : 'false', onclick: toggle,
-          onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } } },
-          h('span', { class: 'pc', text: g.slot.name }), what));
-        if (open) for (const o of g.items) list.append(h('div', { class: 'step-more' }, h('p', { class: 'sm-h' }, line(o), h('span', { class: 'cpv', text: ` +${fmtN(o.cp)} for ${fmtK(o.cost)}` })), stepMore(o)));
+      for (const kind of ['stone', 'hone', 'gold', 'sync', 'craft']) {
+        const items = picks.filter((o) => o.kind === kind); if (!items.length) continue;
+        list.append(h('div', { class: 'kind-h k-' + kind }, h('span', { class: 'tag', text: KIND[kind] }), h('b', { text: KIND_NAME[kind] }),
+          h('span', { class: 'dim', text: `${items.length} step${items.length > 1 ? 's' : ''}` }),
+          h('span', { class: 'sum' }, h('b', { text: '+' + fmtN(items.reduce((x, o) => x + o.cp, 0)) }), ' · ' + fmtK(items.reduce((x, o) => x + o.cost, 0)))));
+        items.forEach((o, i) => {
+          const key = kind + ':' + o.track.piece.slot + ':' + i, open = st.open === key;
+          const toggle = () => { st.open = open ? '' : key; save(); render(); };
+          list.append(h('div', { class: 'step' + (open ? ' open' : ''), role: 'button', tabindex: 0, 'aria-expanded': open ? 'true' : 'false', onclick: toggle,
+            onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } } },
+            h('span', { class: 'pc', text: o.slot.name }), h('span', { class: 'what' }, h('span', null, stepWhat(o))), h('span', { class: 'cpv', text: '+' + fmtN(o.cp) }),
+            h('span', { class: 'cost' }, h('i', { style: `width:${Math.max(2, 100 * o.cost / max).toFixed(0)}%`, 'aria-hidden': 'true' }), h('span', { text: fmtK(o.cost) }))));
+          if (open) list.append(h('div', { class: 'step-more' }, h('p', { class: 'sm-h' }, line(o), h('span', { class: 'cpv', text: ` +${fmtN(o.cp)} for ${fmtK(o.cost)}` })), stepMore(o)));
+        });
       }
       if (!picks.length && !free.length) list.append(h('p', { class: 'dim', text: 'You are there already.' }));
     }
     const P = c.plan, SP = c.syncPlan, effCp = st.metric === 'cp' ? P.cp + SP.gain * K.CP_UNIT : P.cp;
     $('tgNote').textContent = (now ? '' : 'Type your Combat Power, or look your character up, to plan against real breakpoints. ')
       + `At your price (${fmtK(c.lam)} Kinah ${c.M.per}) the plan below ends at ${now ? fmtN(now + effCp) : '+' + fmtN(effCp)} for ${fmtK(P.cost + (st.metric === 'cp' ? SP.cost : 0))}. `
-      + 'The road here is the cheapest mix of Enhance, Amplify, Sync, crafting and bought gold pieces that reaches the target; costs are averages, and a Sync’s Combat Power is what it lands on average. Pick a piece to open it.';
+      + 'The road here is the cheapest mix of Enhance, Amplify, Sync, crafting and bought gold pieces that reaches the target; costs are averages, and a Sync’s Combat Power is what it lands on average. Pick a step to open it.';
     $('heroK').textContent = `To reach ${fmtN(target)} Combat Power`;
     const hv = clear($('heroV'));
     if (res.ok) hv.append(h('b', { text: fmtK(res.cost) }), ' Kinah for ', h('b', { text: '+' + fmtN(res.cp) })); else hv.append('Out of reach of what is charted');
