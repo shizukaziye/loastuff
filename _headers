@@ -28,6 +28,6 @@
 # without a pin; the deal finder and crafting calculator fetch it at runtime.
 /market/*
   Cache-Control: no-cache
-# KPD chart Amplify Stone prices: the same refresh rewrites this in place too.
-/aion2-kpd/prices.json
+# CP Planner Amplify Stone prices: the same refresh rewrites this in place too.
+/aion2-planner/prices.json
   Cache-Control: no-cache

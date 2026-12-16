@@ -1,6 +1,10 @@
 /astrogem-calculator/* /loa-astrogem-calc/:splat 301
 /astrogem-calculator /loa-astrogem-calc/ 301
 
+# The CP Planner moved from /aion2-kpd/ (2026-12-16). Old links keep working; browsers carry the #tab over.
+/aion2-kpd /aion2-planner/ 301
+/aion2-kpd/* /aion2-planner/:splat 301
+
 # Files that moved to /shared/ (2026-09-25), still served at their old addresses for
 # code that loads them there and is owned elsewhere: profile/index.html loads the
 # tooltip from the bracelet folder, and the bracelet app.js and bible-import.js and

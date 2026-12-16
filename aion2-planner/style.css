@@ -1,4 +1,4 @@
-/* Aion 2 KPD Chart (www.loseii.com/aion2-kpd/)
+/* Aion 2 KPD Chart (www.loseii.com/aion2-planner/)
    The page wears Damage Math's stylesheet (/aion2-damage-math/style.css). This file only adds what that one lacks:
    the result tiles, the piece cards, the tabs, the price slider and the ladder's cut line. */
 .quick { display: flex; flex-wrap: wrap; gap: 6px; }

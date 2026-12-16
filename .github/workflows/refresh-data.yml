@@ -57,12 +57,12 @@ jobs:
         id: aion2kpd
         continue-on-error: true
         timeout-minutes: 5
-        run: python3 aion2-kpd/fetch_prices.py
+        run: python3 aion2-planner/fetch_prices.py
 
       - name: Commit whatever changed
         if: always()
         run: |
-          git add -- market/prices.json loa-hell-key-calc/prices.js loa-gpd/prices.js aion2-kpd/prices.json
+          git add -- market/prices.json loa-hell-key-calc/prices.js loa-gpd/prices.js aion2-planner/prices.json
           if git diff --cached --quiet; then
             echo "No data changes."
             exit 0

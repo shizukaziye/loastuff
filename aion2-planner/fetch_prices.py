@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Bake aion2-kpd/prices.json: the lowest listing of Amplify Stone (Unique) on every Global server, with the four
+"""Bake aion2-planner/prices.json: the lowest listing of Amplify Stone (Unique) on every Global server, with the four
 Manastones and the item level 36 gold pieces the page plans with.
 
-    python aion2-kpd/fetch_prices.py
+    python aion2-planner/fetch_prices.py
 
 Source: aion2.exchange's public JSON (one small request per server, spaced out). The site sends no CORS headers,
 so the page cannot ask it directly; this file is the page's copy. A run that reads fewer than half the servers
@@ -17,7 +17,7 @@ from datetime import datetime, timezone
 
 BASE = "https://aion2.exchange/api"
 ITEM = 516530001  # Amplify Stone (Unique)
-UA = "Mozilla/5.0 (compatible; loseii-kpd-bake/1.0; +https://www.loseii.com/aion2-kpd/)"
+UA = "Mozilla/5.0 (compatible; loseii-kpd-bake/1.0; +https://www.loseii.com/aion2-planner/)"
 STONE_CATEGORY = 50  # Manastones & soulstones
 STONES = {"Superior Manastone": "mana:superior", "Intermediate Manastone": "mana:intermediate",
           "Superior Soulstone": "soul:superior", "Intermediate Soulstone": "soul:intermediate"}
