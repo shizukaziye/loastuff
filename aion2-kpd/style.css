@@ -247,3 +247,10 @@ details#syncOdds .ctrl-row { margin-top: 12px; }
 #goldTbl tr.gold-more td { padding-top: 0; }
 #goldTbl tr.gold-more .step-more { margin: 0 0 6px 8px; }
 .k-gold .tag, .k-gold .cost i { background: var(--warn, #e0b03a); }
+
+/* tabs: the section links in the masthead show one feature at a time */
+.toc.tabs { gap: 6px; }
+.toc.tabs a { padding: 5px 11px; border: 1px solid var(--mast-line); border-radius: 999px; }
+.toc.tabs a:hover { border-color: var(--mast-accent); }
+.toc.tabs a.on { background: var(--mast-accent); border-color: var(--mast-accent); color: #14161c; font-weight: 600; }
+main.layout section[hidden] { display: none; }

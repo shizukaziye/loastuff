@@ -468,7 +468,7 @@
       h('div', { class: 'card-top' }, h('h3', { text: tr.slot.name }), g.name ? h('span', { class: 'nm', title: g.name, text: g.name }) : null),
       now, to, flat ? null : dl,
       !flat && tr.rows.some((r) => r.est) ? h('p', { class: 'est', text: 'Attack per level is an estimate at this item level.' }) : null,
-      done || flat ? null : h('button', { class: 'btn sm open', type: 'button', onclick: () => { st.tab = key; save(); render(); $('piece').scrollIntoView({ behavior: 'smooth' }); } }, 'Level by level'));
+      done || flat ? null : h('button', { class: 'btn sm open', type: 'button', onclick: () => { st.tab = key; save(); render(); reveal('piece'); } }, 'Level by level'));
   }
   function offCard(sl) {
     const g = st.gear[sl.key];
@@ -613,7 +613,7 @@
   function openOdds(tr, a) {
     st.pool = tr.slot.pool; if (K.TIER[tr.piece.ilvl]) st.tier = tr.piece.ilvl;
     if (st.metric === 'dmg') st.held = Math.round(a.held * 10000) / 100;
-    save(); fillRail(); render(); $('syncOdds').open = true; $('syncOdds').scrollIntoView({ behavior: 'smooth' });
+    save(); fillRail(); render(); $('syncOdds').open = true; reveal('syncOdds');
   }
   function renderSyncPieces(c) {
     const M = c.M, body = clear($('syncPieces').tBodies[0]);
@@ -699,7 +699,7 @@
     const ls = ruleLines(o.rule);
     return [o.advice.give ? lineText(o.advice.give) : 'a dead line', ' → ', chips(ls.slice(0, 1), 1), ls.length > 1 ? h('span', { class: 'dim', text: ' or better: ' }) : null, ls.length > 1 ? chips(ls.slice(1).reverse(), 3) : null];
   }
-  function goTo(id, fn) { return h('button', { class: 'btn sm', type: 'button', onclick: (e) => { e.stopPropagation(); if (fn) fn(); save(); render(); $(id).scrollIntoView({ behavior: 'smooth' }); } }, 'Full breakdown'); }
+  function goTo(id, fn) { return h('button', { class: 'btn sm', type: 'button', onclick: (e) => { e.stopPropagation(); if (fn) fn(); save(); render(); reveal(id); } }, 'Full breakdown'); }
   function stepMore(o) {
     const box = h('div', { class: 'step-more' }), tb = h('tbody'), row = (a, b, cc, d) => tb.append(h('tr', null, h('td', { text: a }), h('td', { class: 'r dim', text: b }), h('td', { class: 'r', text: cc }), h('td', { class: 'r', text: d })));
     if (o.kind === 'hone') {
@@ -753,7 +753,7 @@
     } else {
       const picks = res.picks.flatMap((x) => x.option.parts || [x.option]).sort((a, b) => a.cost / a.cp - b.cost / b.cp), max = picks.reduce((m, o) => Math.max(m, o.cost), 1);
       sum.append(h('p', { class: 'v' }, h('b', { text: fmtK(res.cost) }), ' Kinah'), h('p', { class: 's', text: `+${fmtN(res.cp)} Combat Power in ${picks.length} step${picks.length === 1 ? '' : 's'}, on average` + (freeCp ? `, after +${fmtN(freeCp)} from ${free.map((x) => x.name).join(', ')}` : '') }));
-      for (const x of free) list.append(h('div', { class: 'step k-grow', role: 'button', tabindex: 0, onclick: () => $('grow').scrollIntoView({ behavior: 'smooth' }) },
+      for (const x of free) list.append(h('div', { class: 'step k-grow', role: 'button', tabindex: 0, onclick: () => reveal('grow') },
         h('span', { class: 'pc', text: x.name }), h('span', { class: 'what' }, h('span', { class: 'ln' }, h('span', { class: 'tag', text: 'Free' }), h('span', null, x.what.map((w, i) => [i ? ', ' : '', w])))),
         h('span', { class: 'cpv', text: '+' + fmtN(x.cp) }), h('span', { class: 'cost' }, h('i', { style: 'width:2%', 'aria-hidden': 'true' }), h('span', { text: x.cost }))));
       // one section per kind of step, so every Sync sits together; one bar per step
@@ -1198,6 +1198,33 @@
     const c = C = ctx();
     renderTarget(c); renderGrow(c); renderPlan(c); renderPiece(c); renderSyncPieces(c); renderSync(c); renderGold(c); renderUp(c); renderCraft(c); renderStones(c); renderExtra(); renderFuse(c); renderArcana(); renderWings(); renderTitles(); renderLadder(c);
   }
+  /* ---------- tabs: one feature on screen at a time. Every section keeps its id, so old #links still land. ---------- */
+  const TABS = { target: ['target'], hone: ['plan', 'piece', 'ladder'], sync: ['syncs'], stones: ['stones'], gold: ['gold'], craft: ['upgrade', 'craft'],
+    grow: ['grow'], other: ['extra', 'fuse', 'arcana', 'wings', 'titles'], about: ['how', 'sources'] };
+  const TAB_KEY = 'aion2-kpd-tab';
+  let tabNow = '';
+  const tabOf = (id) => { const el = id && $(id), sec = el && el.closest('main section'); return sec ? Object.keys(TABS).find((t) => TABS[t].indexOf(sec.id) >= 0) || '' : ''; };
+  function showTab(t) {
+    if (!TABS[t]) t = 'target';
+    tabNow = t;
+    document.querySelectorAll('main.layout section[id]').forEach((sec) => { const mine = Object.keys(TABS).find((k) => TABS[k].indexOf(sec.id) >= 0); if (mine) sec.hidden = mine !== t; });
+    document.querySelectorAll('#tabs a').forEach((a) => { const on = a.dataset.tab === t; a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    try { localStorage.setItem(TAB_KEY, t); } catch (e) { /* storage can be unavailable */ }
+  }
+  /* open the tab that holds `id`, then bring it into view */
+  function reveal(id, smooth) {
+    const el = $(id), t = tabOf(id); if (!el) return;
+    if (t && t !== tabNow) showTab(t);
+    if (TABS[t] && TABS[t][0] === id) $('tabs').scrollIntoView({ behavior: smooth === false ? 'auto' : 'smooth', block: 'nearest' });
+    else el.scrollIntoView({ behavior: smooth === false ? 'auto' : 'smooth' });
+  }
+  function wireTabs() {
+    $('tabs').addEventListener('click', (e) => { const a = e.target.closest('a[data-tab]'); if (!a) return; e.preventDefault(); showTab(a.dataset.tab); history.replaceState(null, '', a.getAttribute('href')); });
+    const fromHash = () => { const id = decodeURIComponent(location.hash.slice(1)); if (tabOf(id)) { reveal(id, false); return true; } return false; };
+    window.addEventListener('hashchange', fromHash);
+    let saved = ''; try { saved = localStorage.getItem(TAB_KEY) || ''; } catch (e) { /* storage can be unavailable */ }
+    if (!fromHash()) showTab(saved);
+  }
   function bindNum(id, set) {
     $(id).addEventListener('input', (e) => { set(e.target.value === '' ? null : Math.max(0, num(e.target.value))); save(); render(); });
   }
@@ -1229,7 +1256,7 @@
     $('f-tier').addEventListener('change', (e) => { st.tier = Number(e.target.value); save(); render(); });
   }
 
-  fillRail(); wire(); render();
+  fillRail(); wire(); render(); wireTabs();
   if (st.who) $('lookupNote').textContent = 'Last read: ' + st.who;
   fetch('prices.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).then((d) => {
     if (!d || !d.servers) return;
