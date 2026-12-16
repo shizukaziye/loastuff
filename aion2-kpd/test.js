@@ -211,6 +211,11 @@ near('a Superior engraving beats it about 80 times in 100', sr.beats, 0.8, 0.05,
 check('bars rise and get rarer', sr.rules.every((r, i, a) => !i || (r.bar > a[i - 1].bar && r.p < a[i - 1].p)) ? 1 : 0, 1, 1);
 near('a bar costs one engraving over its chance', sr.rules[3].kinah, 692000 / sr.rules[3].p, 1e-6, 0);
 check('an Intermediate engraving is worth less on average', K.stoneRules({ kind: 'intermediate', slots: 4, held: 66, cost: 1 }).mean < sr.mean ? 1 : 0, 1, 1);
+const si = K.stoneRules({ kind: 'intermediate', slots: 4, held: 66, cost: 40000 });
+check('the best Intermediate line is Attack +8, short of Superior Attack +10', Math.max(...K.stoneDist('intermediate', 1).map((x) => x[0])) < Math.max(...K.stoneDist('superior', 1).map((x) => x[0])) ? 1 : 0, 1, 1);
+check('no stone call asks for more than STONE_MAX_TRIES engravings', si.rules.concat(sr.rules).every((r) => r.tries <= K.STONE_MAX_TRIES) ? 1 : 0, 1, 1);
+check('Superior reaches a higher set than Intermediate', sr.rules[sr.rules.length - 1].gain > si.rules[si.rules.length - 1].gain ? 1 : 0, 1, 1);
+check('Intermediate is the cheaper stone for a modest set', si.rules[3].kinah / si.rules[3].gain < sr.rules[0].kinah / sr.rules[0].gain ? 1 : 0, 1, 1);
 check('Attack +10 is a strong stone and MP is a weak one', K.stoneMark({ id: 'WeaponFixingDamage', value: '+10' }).mark === 'strong' && K.stoneMark({ id: 'MPMax', value: '+15' }).mark === 'weak' ? 1 : 0, 1, 1);
 check('a 10% bar is cleared by 9 players in 10 within 22 engravings', K.triesBy(0.1, 0.9), 22, 22);
 const COLL = require('./collect.js');

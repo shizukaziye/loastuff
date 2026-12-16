@@ -963,13 +963,19 @@
      Superior (Aion 2 Maps' read of the Asian client): tiers 50/35/15%; Attack 3/5/10 and Critical Hit, Accuracy and
      Evasion 7/10/15 at 10% a stat; five damage lines (Damage Boost, Weapon, Critical, Front, Back) at 0.5% each for
      10/30/100 Boost, where 100 Boost is 1%.
-     Intermediate has no damage lines; its tier odds are NOT published. 70/25/5 is fitted to the Build Analyzer's
-     figures for one piece on a 114,000 Ranger (a try worth +43 and a 1-in-100 set +206; this gives +45 and +200).
+     Intermediate is a weaker stone, not the same stone with worse luck: it rolls Attack 2/4/8 and Critical Hit,
+     Accuracy and Evasion 6/9/13, and has no damage lines. Those values are read off the stones 14 public characters
+     wear (Attack shows up as 1, 2, 3, 4, 5, 8 and 10: Lesser 1/3, Intermediate 2/4/8, Superior 3/5/10). Its tier
+     odds are NOT published; the Superior 50/35/15 fits the Build Analyzer's figures for one piece on a 114,000
+     Ranger (Intermediate against Superior: 0.68 of the gain a try and 0.80 of the 1-in-100 set; this gives 0.71
+     and 0.78).
      The lines left over (HP, MP, Defense, Block, resists) are lumped as `other` at half a point of Attack each, and
-     Evasion counts 0.2 of Attack a point: both fitted to the same page's Superior figures on two pieces (80% of
-     tries beat the set, +63 a try, +256 at 1 in 100; this gives 81%, +61, +259). */
-  const STONES = { superior: { name: 'Superior', tiers: [0.5, 0.35, 0.15], dmg: true }, intermediate: { name: 'Intermediate', tiers: [0.8, 0.17, 0.03], dmg: false, guess: true } };
-  const STONE_LINES = [{ k: 'atk', p: 0.1, v: [3, 5, 10] }, { k: 'critHit', p: 0.1, v: [7, 10, 15] }, { k: 'acc', p: 0.1, v: [7, 10, 15] }, { k: 'eva', p: 0.1, v: [7, 10, 15] }]
+     Evasion counts 0.2 of Attack a point: both fitted to the same page's Superior figures.
+     STONE_MAX_TRIES: a bar that takes more engravings than this on average is not offered, because nobody clicks
+     through thousands of cheap stones; past it the better stone is the way up. */
+  const STONES = { superior: { name: 'Superior', tiers: [0.5, 0.35, 0.15], dmg: true, v: 'v' }, intermediate: { name: 'Intermediate', tiers: [0.5, 0.35, 0.15], dmg: false, v: 'vi', guess: true } };
+  const STONE_MAX_TRIES = 500;
+  const STONE_LINES = [{ k: 'atk', p: 0.1, v: [3, 5, 10], vi: [2, 4, 8] }, { k: 'critHit', p: 0.1, v: [7, 10, 15], vi: [6, 9, 13] }, { k: 'acc', p: 0.1, v: [7, 10, 15], vi: [6, 9, 13] }, { k: 'eva', p: 0.1, v: [7, 10, 15], vi: [6, 9, 13] }]
     .concat(['db', 'wdb', 'critDmg', 'posDb', 'posDb'].map((k) => ({ k, p: 0.005, v: [0.1, 0.3, 1], dmg: true })));
   const stoneW = (k) => ({ atk: CPW.atk, critHit: CPL.critHit, acc: CPL.acc, eva: 0.2 * CPW.atk, db: CPW.db, wdb: CPL.wdb, critDmg: CPL.critDmg, posDb: CPL.posDb, hp: CPW.hp, def: CPW.def, other: 0.5 * CPW.atk })[k] || 0;
   const STONE_IDS = { WeaponFixingDamage: 'atk', Critical: 'critHit', Accuracy: 'acc', HPMax: 'hp', ArmorDefense: 'def' };
@@ -987,7 +993,7 @@
   function stoneDist(kind, slots) {
     const S = STONES[kind], line = new Map(); let left = 1;
     const put = (m, cp, p) => { const key = Math.round(cp); m.set(key, (m.get(key) || 0) + p); };
-    for (const L of STONE_LINES) { if (L.dmg && !S.dmg) continue; L.v.forEach((v, i) => { put(line, v * stoneW(L.k), L.p * S.tiers[i]); left -= L.p * S.tiers[i]; }); }
+    for (const L of STONE_LINES) { if (L.dmg && !S.dmg) continue; L[S.v].forEach((v, i) => { put(line, v * stoneW(L.k), L.p * S.tiers[i]); left -= L.p * S.tiers[i]; }); }
     put(line, stoneW('other'), left);
     let d = new Map([[0, 1]]);
     for (let i = 0; i < slots; i++) { const n = new Map(); for (const [a, pa] of d) for (const [b, pb] of line) n.set(a + b, (n.get(a + b) || 0) + pa * pb); d = n; }
@@ -1002,7 +1008,7 @@
     for (let i = d.length - 1; i >= 0; i--) { p += d[i][1]; pv += d[i][0] * d[i][1]; tail[i] = [p, pv]; mean += d[i][0] * d[i][1]; if (d[i][0] > held) beats += d[i][1]; }
     let lastP = 2;
     for (let i = 0; i < d.length; i++) {
-      const [tp, tpv] = tail[i]; if (d[i][0] <= held || tp < 1e-4 || tp > lastP * 0.8) continue;
+      const [tp, tpv] = tail[i]; if (d[i][0] <= held || tp < 1 / STONE_MAX_TRIES || tp > lastP * 0.8) continue;
       lastP = tp; rules.push({ bar: d[i][0], p: tp, tries: 1 / tp, kinah: o.cost / tp, value: tpv / tp, gain: tpv / tp - held });
     }
     return { mean, beats, rules };
@@ -1024,7 +1030,7 @@
   const STONE_FEE = 500; // Kinah a slot for one engraving
   const stoneType = (slotKey) => (SLOT[slotKey] && (SLOT[slotKey].fam === 'jewel' || SLOT[slotKey].fam === 'bracelet') ? 'soul' : 'mana');
 
-  const api = { TRANSFER_WORTH, transferStones, GOLD_ILVL, GOLD_LINES, GOLD_PRICE, goldKey, isGoldSlot, enhanceBill, pieceRules, goldPlan, leftoverSync, stoneMark, triesBy, STONE_PRICE, STONE_FEE, stoneType, STONES, stoneSetCp, stoneDist, stoneRules, XPOS, extraTrack, ILVLS, ENH_ODDS, AMP_ODDS, ENH_COST, AMP_COST, GAINS, SLOTS, SLOT, CPW, CPL, CPL_GUESS, tune, CP_UNIT, lineCp, metricOuts, freshLine, bestFresh,
+  const api = { TRANSFER_WORTH, transferStones, GOLD_ILVL, GOLD_LINES, GOLD_PRICE, goldKey, isGoldSlot, enhanceBill, pieceRules, goldPlan, leftoverSync, stoneMark, triesBy, STONE_PRICE, STONE_FEE, stoneType, STONES, STONE_MAX_TRIES, stoneSetCp, stoneDist, stoneRules, XPOS, extraTrack, ILVLS, ENH_ODDS, AMP_ODDS, ENH_COST, AMP_COST, GAINS, SLOTS, SLOT, CPW, CPL, CPL_GUESS, tune, CP_UNIT, lineCp, metricOuts, freshLine, bestFresh,
     BASE, baseOf, baseAt, heldAt, LINES_CRAFTED, LINES_DROPPED, CRAFT, RUNGS, WEAPONS, MATS, rungOf, rungBill, craftRoad, swap, cheapest, POOLS, POOL_NAMES, TIER, tierOf, LINE_KEYS, BIND_STEPS,
     tries, enhOdds, ampCap, table, nearestIlvl, piece, steps, attemptCost, track, stretches, plan, syncOutcomes, syncRules, bestSync, cheapestSync, syncAdvice, dropKeys, chased,
     STIGMA_CAP, STIGMA_SLOTS, STIGMA_POINTS, SHARD_KINAH, SHARDS_FOR_KINAH, stigmaPts, stigmaCost, skillStep, skillCp, stigmaPlan,

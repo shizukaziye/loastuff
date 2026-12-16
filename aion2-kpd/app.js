@@ -992,6 +992,8 @@
   function renderStones(c) {
     const head = clear($('stTbl').tHead), body = clear($('stTbl').tBodies[0]);
     head.append(h('tr', null, h('th', { text: 'Piece' }), h('th', { text: 'Stones held' }), h('th', { text: 'Do' }), h('th', { text: 'Roll with' }), h('th', { class: 'r', text: 'Engravings' }), h('th', { class: 'r', text: 'Settle at' }), h('th', { class: 'r', text: 'Kinah' }), h('th', { class: 'r', text: 'Combat Power' })));
+    const top = (a, kind) => { const r = a.kinds[kind].rules; return r.length ? r[r.length - 1] : null; };
+    const ceil = (a) => ['intermediate', 'superior'].map((k) => { const t = top(a, k); return h('span', { class: 'sub nw', title: `The best set ${K.STONES[k].name} reaches within about ${K.STONE_MAX_TRIES} engravings, and its cost`, text: `${K.STONES[k].name} tops at ${t ? '+' + fmtN(t.gain) + ', ' + fmtK(t.kinah) : 'nothing'}` }); });
     const rows = Object.values(c.stones).sort((x, y) => (y.best ? y.best.net : -1) - (x.best ? x.best.net : -1));
     let cost = 0, gain = 0, n = 0;
     for (const a of rows) {
@@ -1000,11 +1002,11 @@
       for (let i = g.stones.length; i < a.slots; i++) held.append(h('span', { class: 'chip sm-weak', text: 'empty' }));
       const tr = h('tr', { class: b ? 'in' : '' }, h('td', { class: 'nw' }, h('b', { text: a.sl.name }), h('span', { class: 'sub', text: `+${fmtN(a.held)} now` })), h('td', null, held));
       if (b) { cost += b.rule.kinah; gain += b.rule.gain; n++;
-        tr.append(h('td', null, h('b', { class: 'do-roll', text: 'Roll' })), h('td', { title: stoneName(a.type, b.kind) }, K.STONES[b.kind].name, h('span', { class: 'sub', text: a.type === 'soul' ? 'Soulstone' : 'Manastone' })),
+        tr.append(h('td', null, h('b', { class: 'do-roll', text: 'Roll' })), h('td', { title: stoneName(a.type, b.kind) }, h('b', { text: stoneName(a.type, b.kind) }), ...ceil(a)),
           h('td', { class: 'r' }, h('b', { text: 'about ' + fmtN(Math.max(1, b.rule.tries)) }), h('span', { class: 'sub', text: `9 in 10 by ${fmtN(K.triesBy(b.rule.p, 0.9))}` })),
           h('td', { class: 'r' }, h('b', { text: '+' + fmtN(b.rule.bar) }), h('span', { class: 'sub', text: `like Attack +${fmtN(b.rule.bar / K.CPW.atk)}` })),
           h('td', { class: 'r' }, fmtK(b.rule.kinah), h('span', { class: 'sub', text: fmtK(b.rule.kinah / b.rule.gain * 100) + ' per 100' })), h('td', { class: 'r' }, h('b', { text: '+' + fmtN(b.rule.gain) })));
-      } else tr.append(h('td', null, h('b', { class: 'do-keep', text: 'Settle' })), h('td', { colspan: 5, class: 'dim', text: 'No stone pays at your price.' }));
+      } else tr.append(h('td', null, h('b', { class: 'do-keep', text: 'Settle' })), h('td', { colspan: 5, class: 'dim' }, 'No stone pays at your price.', ...ceil(a)));
       body.append(tr);
     }
     if (n > 1) body.append(h('tr', { class: 'best' }, h('td', { text: `Roll ${n} pieces` }), h('td'), h('td'), h('td'), h('td'), h('td'), h('td', { class: 'r' }, fmtK(cost), h('span', { class: 'sub', text: fmtK(cost / gain * 100) + ' per 100' })), h('td', { class: 'r' }, h('b', { text: '+' + fmtN(gain) }))));
@@ -1015,7 +1017,7 @@
         onchange: (e) => { if (e.target.value === '') delete st.stonePrice[key]; else st.stonePrice[key] = Math.max(0, num(e.target.value)); save(); render(); } })));
     }
     const sv = serverInfo(st.server);
-    $('stNote').textContent = `Green stones are strong, grey are weak. An engraving rerolls every slot at once, so the marks show what carries the set and the call is per piece: roll until the set reaches “Settle at”, then stop. Stone prices are ${sv && sv.stones ? sv.name + '’s lowest listings' : 'Nezekan’s on 15 Dec 2026'}; your price is ${fmtK(st.metric === 'cp' ? c.lam : st.lam.cp)} Kinah per 100 Combat Power. Intermediate odds are fitted, not published.`;
+    $('stNote').textContent = `Green stones are strong, grey are weak. An engraving rerolls every slot at once, so the marks show what carries the set and the call is per piece: roll until the set reaches “Settle at”, then stop. Stone prices are ${sv && sv.stones ? sv.name + '’s lowest listings' : 'Nezekan’s on 15 Dec 2026'}; your price is ${fmtK(st.metric === 'cp' ? c.lam : st.lam.cp)} Kinah per 100 Combat Power. Intermediate stones roll smaller lines (Attack 2, 4 or 8 against 3, 5 or 10; Critical Hit and Accuracy 6, 9 or 13 against 7, 10 or 15) and never a Damage Boost line, so they are the cheap way to a decent set and Superior is the only way past it. No call asks for more than about ${fmtN(K.STONE_MAX_TRIES)} engravings on a piece. Intermediate tier odds are fitted, not published.`;
   }
 
   /* ---------- Runes, Amulet, Belt: Combat Power at each Enhance level, counted from today ---------- */
