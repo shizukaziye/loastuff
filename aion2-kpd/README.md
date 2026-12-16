@@ -1,4 +1,6 @@
-# Aion 2 KPD Chart
+# Aion 2 CP Planner
+
+Once called the KPD Chart; the folder and address keep that name so links and saved characters still work.
 
 https://www.loseii.com/aion2-kpd/
 
