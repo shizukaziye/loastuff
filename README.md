@@ -44,6 +44,7 @@ Tools (each folder is served at `/<folder>/`):
 - `aion2-damage-math/` — Aion 2 Damage Math (the damage formula, every stat priced for one character, upgrades in Kinah per 1% damage); see its [README](aion2-damage-math/README.md)
 - `aion2-genus/` — Aion 2 Genus Boards (the most Genus Insight damage for the fewest Soul Crystals: what to lock, when, and when to stop); loads Damage Math's model and stylesheet; see its [README](aion2-genus/README.md)
 - `aion2-kpd/` — Aion 2 CP Planner, once called the KPD Chart (Kinah per 1% damage for every Enhance level, Amplify level and Sync, and where each piece should stop); loads Damage Math's model and stylesheet; its gear lookup is the Pages Function in `functions/` and its Amplify Stone prices are a baked file; see its [README](aion2-kpd/README.md)
+- `aion2-season2-growth/` — Season 2 Growth Support recap: every reward and the runs to max all 3 tracks (one static page, no script; item icons in `icons/`)
 - `loa-tierlist/` — retired; redirect stub
 
 ## Market prices
@@ -121,6 +122,7 @@ To switch it on: Cloudflare dashboard → Workers & Pages → `loastuff` → Set
 - [Damage Math](https://www.loseii.com/aion2-damage-math/) — what each damage stat is worth on your sheet, and any upgrade in Kinah per 1% damage
 - [Genus Boards](https://www.loseii.com/aion2-genus/) — the most Genus Insight damage for the fewest Soul Crystals: what to lock, when, and when to stop
 - [CP Planner](https://www.loseii.com/aion2-kpd/) — Kinah per 1% damage for every Enhance level, Amplify level and Sync, and where each piece should stop
+- [Season 2 Growth Support](https://www.loseii.com/aion2-season2-growth/) — every reward for maxing all 3 tracks with Premium on, and the runs it takes (a page, not a tool)
 
 **League of Legends**
 - [Champion Pool Coverage](https://shizukaziye.github.io/lol-pool-coverage/) — analyze your pool vs the live meta (own repo)

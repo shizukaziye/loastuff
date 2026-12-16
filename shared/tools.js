@@ -67,7 +67,9 @@
           { name: "Genus Boards", url: "https://www.loseii.com/aion2-genus/", kind: "calculator", keyword: "genus boards",
             blurb: "The most Genus Insight damage for the fewest Soul Crystals: which lines to lock on each board, when to lock them and when to stop.", live: true },
           { name: "CP Planner", url: "https://www.loseii.com/aion2-kpd/", kind: "calculator", keyword: "CP planner",
-            blurb: "The cheapest way to a Combat Power target on your gear: what each Enhance level, Amplify level, Sync, stone and craft costs in Kinah and what it adds.", live: true }
+            blurb: "The cheapest way to a Combat Power target on your gear: what each Enhance level, Amplify level, Sync, stone and craft costs in Kinah and what it adds.", live: true },
+          { name: "Season 2 Growth Support", url: "https://www.loseii.com/aion2-season2-growth/", kind: "recap", keyword: "",
+            blurb: "Every reward for maxing all 3 Season 2 Growth Support tracks with Premium on, and the runs it takes.", live: false }
         ]
       },
       {
