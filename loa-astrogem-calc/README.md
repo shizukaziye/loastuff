@@ -16,6 +16,16 @@ model/nested.js     Nested Monte Carlo evaluator (evaluateActions). Depends on a
 model/dp.js         EXACT Bellman DP for optimal cut decisions (topLevelAdvice /
                     evaluateActionsDP). The Advisor's default engine; the MC is the
                     cross-check. Depends on astrogem.js + nested.js.
+model/cut-engine.js The "cut one epic gem the way the Advisor would" rollout (DP decisions,
+                    Advisor Reset rule). Shared by the study tools (tools/lib/cut-engine.js
+                    re-exports it) and the selector advice.
+model/selector.js   Epic-selector advice: for each of the 6 selector choices (Order/Chaos ×
+                    8/9/10-cost) cut thousands of simulated epic gems with cut-engine.js and
+                    drop each into the best willpower-feasible slot of the character's grid;
+                    ranks the choices by average grid-damage gain per selector.
+model/selector-worker.js
+                    Runs selector.js off the main thread for the Grader (~9 s cold DP solve
+                    per base cost; solvers cached per baseline/gpd/binding).
 refs.json           Captured-reference battery (generated FROM the JS core).
 tools/gen-refs.js   Regenerates refs.json.
 verify.js           Recomputes refs.json with astrogem.js, asserts equality. PASS/FAIL.
@@ -31,7 +41,9 @@ index.html          App shell: header + tab bar (Grader / Pipeline / Advisor / L
 styles.css          Shared dark theme + tab styling.
 grader.js           Grader tab: pull a character (lostark.bible / lopec.kr via the
                     worker), drop a screenshot, or enter gems by hand; 0-100 grades
-                    + ranks + grid totals. Under the loadout: the cut/reset/fuse/
+                    + ranks + grid totals. Under Weakest 3: "Epic selector: which
+                    astrogem to pick" (model/selector-worker.js, cached per loadout in
+                    localStorage). Under the loadout: the cut/reset/fuse/
                     dismantle plan and the "Processed (finished) gems" card, which
                     prices all 10 three-gem fuse recipes (three shown, the rest
                     behind "Show all recipes").

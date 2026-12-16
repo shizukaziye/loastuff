@@ -106,7 +106,7 @@ To switch it on: Cloudflare dashboard → Workers & Pages → `loastuff` → Set
 **Lost Ark**
 - [Character Profiles](https://www.loseii.com/#find) — any NA or EU character at `/NA/Name`: bracelet and astrogem grades, board ranks
 - [Accessory Value Calculator](https://www.loseii.com/lost-ark-accessories/) — score any accessory by its real % damage gain
-- [Astrogem Calculator](https://www.loseii.com/loa-astrogem-calc/) — cut/fuse/throw pipeline tables, screenshot advisor, leaderboard
+- [Astrogem Calculator](https://www.loseii.com/loa-astrogem-calc/) — cut/fuse/throw pipeline tables, which epic selector gem to pick for your grid, screenshot advisor, leaderboard
 - [Bracelet Calculator](https://www.loseii.com/loa-bracelet-calc/) — score bracelets in % damage and solve the reroll decision
 - [Stronghold Crafting Profit](https://www.loseii.com/loa-crafting-calculator/) — every craft ranked by net gold, gold/hr, ROI
 - [Deal Finder](https://www.loseii.com/loa-deal-finder/) — market items ranked vs a robust 14-day fair price

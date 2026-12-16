@@ -37,15 +37,19 @@ Object.keys(SELF_REPORTING).forEach(function (file) {
   }
 });
 
-// dp-worker importScripts must match the model pins index.html uses
-var dpw = fs.readFileSync(path.join(ROOT, "model/dp-worker.js"), "utf8");
-["astrogem.js", "nested.js", "dp.js"].forEach(function (m) {
-  var inWorker = dpw.match(new RegExp(m.replace(".", "\\.") + "\\?v=(\\d+)"));
-  var inHtml = html.match(new RegExp("model/" + m.replace(".", "\\.") + "\\?v=(\\d+)"));
-  if (inWorker && inHtml && inWorker[1] !== inHtml[1]) {
-    problems.push("model/dp-worker.js imports " + m + "?v=" + inWorker[1] +
-      " but index.html pins v" + inHtml[1] + " — the worker would run a stale model");
-  }
+// Both workers' importScripts must match the model pins index.html uses
+// (model/selector-worker.js — the Grader's epic-selector advice — since 2026-12-16).
+["model/dp-worker.js", "model/selector-worker.js"].forEach(function (wf) {
+  var src = fs.readFileSync(path.join(ROOT, wf), "utf8");
+  ["astrogem.js", "nested.js", "dp.js"].forEach(function (m) {
+    var inWorker = src.match(new RegExp(m.replace(".", "\\.") + "\\?v=(\\d+)"));
+    var inHtml = html.match(new RegExp("model/" + m.replace(".", "\\.") + "\\?v=(\\d+)"));
+    if (!inWorker) { problems.push(wf + ": does not import " + m + " with a ?v= pin"); return; }
+    if (inHtml && inWorker[1] !== inHtml[1]) {
+      problems.push(wf + " imports " + m + "?v=" + inWorker[1] +
+        " but index.html pins v" + inHtml[1] + " — the worker would run a stale model");
+    }
+  });
 });
 
 // The Grader's screenshot mode injects its OCR files at runtime. gemlist.js reads

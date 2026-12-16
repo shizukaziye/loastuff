@@ -658,6 +658,39 @@
 '  #tab-grader .bktgrid .bkt{display:inline-flex;align-items:center;gap:5px}' +
 '  #tab-grader .bktgrid .bkt .bk{font-size:9.5px;font-weight:800;color:var(--dim);width:24px;text-align:right;flex:0 0 auto}' +
 '  #tab-grader .bktgrid .vpill{font-size:10px;padding:1px 8px}' +
+// ---- epic selector advice ----
+'  #tab-grader .gr-sel{margin:4px 0 18px}' +
+'  #tab-grader .gr-sel > h2{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:8px}' +
+'  #tab-grader .gr-sel .pl-sub{font-size:12px;color:var(--dim);font-weight:400;text-transform:none;letter-spacing:0}' +
+'  #tab-grader .gr-sel-wait{padding:14px;border:1px dashed var(--border);border-radius:10px;font-size:12.5px;color:var(--dim)}' +
+'  #tab-grader .gr-sel-wait.err{color:#ef9a9a;border-style:solid}' +
+'  #tab-grader .gr-sel-prog{display:flex;align-items:center;gap:10px;margin:0 0 10px;font-size:12px;color:var(--dim)}' +
+'  #tab-grader .gr-sel-prog .bar{flex:0 0 160px;height:7px;border-radius:4px;background:var(--panel2);border:1px solid var(--border);overflow:hidden}' +
+'  #tab-grader .gr-sel-prog .bar i{display:block;height:100%;background:var(--axis,var(--accent));transition:width .3s}' +
+'  #tab-grader .gr-sel-pick{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:0 0 10px;padding:12px 14px;border-radius:10px;border:1px solid var(--axis,var(--accent));background:var(--panel2);font-size:13px}' +
+'  #tab-grader .gr-sel-pick.none{border-color:var(--border);display:block;color:var(--dim)}' +
+'  #tab-grader .gr-sel-pick.none b{color:var(--text)}' +
+'  #tab-grader .gr-sel-pick .lab{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--dim);font-weight:700}' +
+'  #tab-grader .gr-sel-pick .gem{font-size:16px}' +
+'  #tab-grader .gr-sel-pick .why{color:var(--dim)}' +
+'  #tab-grader .gr-sel-pick .why b{color:var(--text)}' +
+'  #tab-grader .gr-sel-pick .tie{flex-basis:100%;font-size:12px;color:var(--dim)}' +
+'  #tab-grader .gr-sel .gem{font-weight:800;white-space:nowrap}' +
+'  #tab-grader .gr-sel .gem.order{color:var(--accent)}' +
+'  #tab-grader .gr-sel .gem.chaos{color:var(--mid)}' +
+'  #tab-grader .gr-sel .nm{margin-left:6px;font-size:11px;font-weight:600;color:var(--dim)}' +
+'  #tab-grader .gr-sel .dim{color:var(--dim)}' +
+'  #tab-grader table.gr-seltab td{white-space:nowrap}' +
+'  #tab-grader table.gr-seltab td.rk{color:var(--dim);font-weight:700;font-variant-numeric:tabular-nums;width:1%}' +
+'  #tab-grader table.gr-seltab tr.top td{background:rgba(127,127,127,.08)}' +
+'  #tab-grader table.gr-seltab td.gn{display:flex;align-items:center;gap:8px;font-variant-numeric:tabular-nums}' +
+'  #tab-grader table.gr-seltab .gbar{flex:0 0 70px;height:7px;border-radius:4px;background:var(--panel);overflow:hidden}' +
+'  #tab-grader table.gr-seltab .gbar i{display:block;height:100%}' +
+'  #tab-grader table.gr-seltab .gbar i.order{background:var(--accent)}' +
+'  #tab-grader table.gr-seltab .gbar i.chaos{background:var(--mid)}' +
+'  #tab-grader table.gr-seltab td.r{font-variant-numeric:tabular-nums}' +
+'  #tab-grader table.gr-seltab .rank-badge.sm{font-size:10.5px;padding:0 7px;vertical-align:1px}' +
+'  #tab-grader .gr-sel-note{margin-top:8px;font-size:11px;line-height:1.55;color:var(--dim)}' +
 '</style>' +
 
 // ---- INPUT panel ----
@@ -1341,6 +1374,9 @@
   // Recompute just the plan table + baseline header (gpd change / arrow nudge /
   // pipeline-ready) without re-rendering the whole loadout. Reads the cached loadout.
   function refreshPlanCards() {
+    // The selector advice reads the same baseline / gpd / binding: re-run it (a no-op
+    // when nothing it depends on changed — its key is unchanged and cached).
+    scheduleSelector(400);
     var host = document.getElementById("gr-plan-cards");
     if (!host) return;
     var gems = activeGems(lastLoadout);   // honor the raid/chaos preset, like renderLoadout
@@ -1392,6 +1428,260 @@
     grBaseShift += (clamped - base.baseIdx);
     refreshPlanCards();
   };
+
+  // ---- "which epic selector astrogem should I pick?" ----
+  // For each of the six selector choices (Order/Chaos × 8/9/10-cost) the worker
+  // cuts thousands of simulated epic gems the way the Advisor would (this page's
+  // baseline, gpd and binding) and drops each finished gem into the best slot of
+  // THIS grid its core's willpower can hold (model/selector.js). The answer is the
+  // average grid-damage gain per selector. Each base cost needs a cold DP solve
+  // (~9 s), so the run starts only once the section is on screen, reports each
+  // option as it lands, and is cached per (loadout, baseline, gpd, binding) in
+  // memory and localStorage.
+  var SEL_SAMPLES = 6000;
+  var SEL_STORE = "loseii.astrogem.selector.v1";
+  var SEL_STORE_MAX = 12;
+  var SEL_NAMES = {
+    order: { 8: "Stability", 9: "Solidity", 10: "Immutability" },
+    chaos: { 8: "Corrosion", 9: "Distortion", 10: "Collapse" }
+  };
+  var selWorker = null;
+  var selCur = null;        // { id, key, params, partial: [] } — the run in flight
+  var selSeq = 0;
+  var selArmed = false;     // section seen since the last loadout render
+  var selObserver = null;
+  var selTimer = null;
+  var selMem = {};          // key -> { results }
+
+  function selectorSectionHtml() {
+    return '<div class="gr-sel" id="gr-sel">'
+      + '<h2>Epic selector: which astrogem to pick '
+      + '<span class="pl-sub">expected gain to <i>your</i> grid from one epic gem of each kind</span></h2>'
+      + '<div id="gr-sel-body"><div class="gr-sel-wait">Scroll here to work it out…</div></div>'
+      + '</div>';
+  }
+
+  function selParams() {
+    if (!lastLoadout || !A || !A.gridDamage) return null;
+    var gems = activeGems(lastLoadout).filter(function (x) { return validateConfig(x).valid; });
+    if (!gems.length) return null;
+    var base = blanketBaseline(gems);
+    if (!base) return null;
+    var axis = isSupport() ? "support" : "dps";
+    var baseline = (axis === "support" && A.supportGradeToScore) ? A.supportGradeToScore(base.baseGrade) : A.gradeToScore(base.baseGrade);
+    var rb = planRegion(lastLoadout.region) !== "kr" && grRoster === "rb";
+    var plain = gems.map(function (g) {
+      return { slot: g.slot || null, coreBase: g.coreBase != null ? g.coreBase : null,
+        baseCost: g.baseCost, gemType: g.gemType, willpowerLevel: g.willpowerLevel, orderLevel: g.orderLevel,
+        effect1: g.effect1, effect1Level: g.effect1Level, effect2: g.effect2, effect2Level: g.effect2Level };
+    });
+    var sig = plain.map(function (g) {
+      return [A.coreKeyOf(g), g.baseCost, g.gemType, g.willpowerLevel, g.orderLevel,
+        g.effect1, g.effect1Level, g.effect2, g.effect2Level].join(",");
+    }).join(";");
+    var key = [A.MODEL_SIG || 0, axis, base.baseGrade, grGpd, rb ? "rb" : "nrb", SEL_SAMPLES, sig].join("|");
+    return { key: key, gems: plain, axis: axis, baseline: baseline, baseRank: base.baseRank,
+      gpd: grGpd, rb: rb };
+  }
+
+  function selStoreGet(key) {
+    if (selMem[key]) return selMem[key];
+    try {
+      var all = JSON.parse(localStorage.getItem(SEL_STORE) || "{}");
+      if (all[key]) { selMem[key] = all[key]; return all[key]; }
+    } catch (e) {}
+    return null;
+  }
+  function selStorePut(key, val) {
+    selMem[key] = val;
+    try {
+      var all = JSON.parse(localStorage.getItem(SEL_STORE) || "{}");
+      all[key] = { t: Date.now(), results: val.results };
+      var keys = Object.keys(all).sort(function (a, b) { return (all[b].t || 0) - (all[a].t || 0); });
+      keys.slice(SEL_STORE_MAX).forEach(function (k) { delete all[k]; });
+      localStorage.setItem(SEL_STORE, JSON.stringify(all));
+    } catch (e) {}
+  }
+
+  // Start (or re-use) the run once #gr-sel is on screen. Called after every loadout render.
+  function armSelector() {
+    selArmed = false;
+    if (selObserver) { selObserver.disconnect(); selObserver = null; }
+    var el = $("gr-sel");
+    if (!el) return;
+    var p = selParams();
+    if (p && selStoreGet(p.key)) { selArmed = true; selPaint(); return; }   // answered before: show it now
+    if (typeof IntersectionObserver === "undefined") { selArmed = true; runSelector(); return; }
+    selObserver = new IntersectionObserver(function (entries) {
+      if (!entries.some(function (en) { return en.isIntersecting; })) return;
+      selObserver.disconnect(); selObserver = null;
+      selArmed = true;
+      runSelector();
+    }, { rootMargin: "200px" });
+    selObserver.observe(el);
+  }
+  function scheduleSelector(ms) {
+    if (!selArmed) return;
+    clearTimeout(selTimer);
+    selTimer = setTimeout(runSelector, ms || 0);
+  }
+
+  function selOnMessage(e) {
+    var m = e.data || {};
+    if (!selCur || m.id !== selCur.id) return;
+    if (m.partial) {
+      selCur.partial.push(m.partial);
+      selPaint();
+      return;
+    }
+    var run = selCur;
+    selCur = null;
+    if (m.ok) {
+      selStorePut(run.key, { results: m.results });
+      selPaint();
+    } else {
+      var body = $("gr-sel-body");
+      if (body) body.innerHTML = '<div class="gr-sel-wait err">'
+        + (m.error === "model-skew"
+          ? 'The calculator updated while this page was open — hard-refresh (Ctrl-Shift-R / Cmd-Shift-R) to use the new version.'
+          : 'Could not work this out: ' + esc(m.error || "unknown error")) + '</div>';
+    }
+  }
+
+  function runSelector() {
+    var p = selParams();
+    var body = $("gr-sel-body");
+    if (!body) return;
+    if (!p) { body.innerHTML = '<div class="gr-sel-wait">No gems to work from.</div>'; return; }
+    if (selStoreGet(p.key)) { selPaint(); return; }
+    if (selCur && selCur.key === p.key) { selPaint(); return; }   // already running for this
+    if (selCur && selWorker) { selWorker.terminate(); selWorker = null; }   // stale run: drop it
+    if (!selWorker) {
+      try {
+        selWorker = new Worker("model/selector-worker.js?v=1");
+        selWorker.onmessage = selOnMessage;
+        selWorker.onerror = function () {
+          selCur = null;
+          if (selWorker) { selWorker.terminate(); selWorker = null; }
+          var b = $("gr-sel-body");
+          if (b) b.innerHTML = '<div class="gr-sel-wait err">The calculation failed to load — hard-refresh to try again.</div>';
+        };
+      } catch (err) {
+        body.innerHTML = '<div class="gr-sel-wait err">This browser can’t run the calculation (no Web Worker support).</div>';
+        return;
+      }
+    }
+    selCur = { id: ++selSeq, key: p.key, params: p, partial: [] };
+    selWorker.postMessage({ id: selCur.id, gems: p.gems, axis: p.axis, baseline: p.baseline,
+      gpd: p.gpd, rb: p.rb, samples: SEL_SAMPLES, expectSig: A.MODEL_SIG || null });
+    selPaint();
+  }
+
+  // Significant-figure % for gains that run from ~0.0005 to ~0.1.
+  function selPct(x) {
+    if (!(x > 0)) return "0";
+    if (x >= 0.1) return x.toFixed(2) + "%";
+    return Number(x.toPrecision(2)).toString() + "%";
+  }
+  function selOdds(p, n) {
+    if (!(p > 0)) return "none in " + n.toLocaleString();
+    var k = 1 / p;
+    if (k < 1.5) return "most gems";
+    return "1 in " + (k < 10 ? k.toFixed(1).replace(/\.0$/, "") : Math.round(k).toLocaleString());
+  }
+  function selList(a) {
+    return a.length < 2 ? (a[0] || "") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
+  }
+  function selGemLabel(r) {
+    return (r.type === "chaos" ? "Chaos" : "Order") + " " + r.baseCost + "-cost";
+  }
+  function selReplaces(r) {
+    var x = r.replaces;
+    if (!x) return '<span class="dim">—</span>';
+    if (x.empty) return 'an empty slot in ' + esc(coreShortName(x.core || "a core"));
+    var rk = gRankFromGrade(x.grade);
+    return esc(coreShortName(x.core || "")) + ' ' + x.baseCost + '-cost ' + rankBadge(rk, "sm", x.grade)
+      + (x.share < 0.995 ? ' <span class="dim">(' + Math.round(100 * x.share) + '% of upgrades)</span>' : '');
+  }
+
+  function selPaint() {
+    var body = $("gr-sel-body");
+    if (!body) return;
+    var p = selParams();
+    if (!p) return;
+    var done = selStoreGet(p.key);
+    var running = !done && selCur && selCur.key === p.key;
+    var list = done ? done.results : (running ? selCur.partial.slice() : null);
+    if (!list) { body.innerHTML = '<div class="gr-sel-wait">Scroll here to work it out…</div>'; return; }
+    if (!done) list.sort(function (a, b) { return b.meanGain - a.meanGain; });
+
+    var unit = isSupport() ? "party damage (per ally)" : "damage";
+    var best = list[0];
+    var maxGain = 0;
+    list.forEach(function (r) { if (r.meanGain > maxGain) maxGain = r.meanGain; });
+
+    var head = "";
+    if (running) {
+      var n = selCur.partial.length;
+      head = '<div class="gr-sel-prog"><div class="bar"><i style="width:' + Math.round(100 * n / 6) + '%"></i></div>'
+        + '<span>Cutting ' + SEL_SAMPLES.toLocaleString() + ' simulated gems per option… ' + n + ' of 6 done'
+        + (n === 0 ? ' (usually under a minute; the page stays usable)' : '') + '</span></div>';
+    } else if (!best || !(best.meanGain > 0)) {
+      head = '<div class="gr-sel-pick none"><b>No epic cut is likely to improve this grid.</b> '
+        + 'Across ' + SEL_SAMPLES.toLocaleString() + ' simulated cuts of each kind, none beat what you have equipped.</div>';
+    } else {
+      var ties = list.filter(function (r) { return r !== best && r.tieWithBest; });
+      var nm = SEL_NAMES[best.type] && SEL_NAMES[best.type][best.baseCost];
+      head = '<div class="gr-sel-pick"><span class="lab">Best pick</span>'
+        + '<span class="gem ' + best.type + '">' + selGemLabel(best) + (nm ? ' <span class="nm">' + esc(nm) + '</span>' : '') + '</span>'
+        + '<span class="why">about <b>+' + selPct(best.meanGain) + '</b> ' + unit + ' per selector on average'
+        + ' · lands an upgrade ' + selOdds(best.pUpgrade, best.samples) + '</span>'
+        + (ties.length ? '<div class="tie">' + selList(ties.map(selGemLabel))
+          + (ties.length > 1 ? ' are all' : ' is') + ' within the simulation’s margin of it, so '
+          + (ties.length > 1 ? 'any of them' : 'either') + ' is a fine pick.</div>' : '')
+        + '</div>';
+    }
+
+    var rows = list.map(function (r, i) {
+      var w = maxGain > 0 ? Math.max(2, Math.round(100 * r.meanGain / maxGain)) : 0;
+      var nm = SEL_NAMES[r.type] && SEL_NAMES[r.type][r.baseCost];
+      var cls = (done && i === 0 && r.meanGain > 0) ? ' class="top"' : '';
+      var gainCell = r.noSlots
+        ? '<span class="dim">no ' + r.type + ' cores</span>'
+        : '<div class="gbar"><i class="' + r.type + '" style="width:' + w + '%"></i></div><b>'
+          + (r.meanGain > 0 ? '+' + selPct(r.meanGain) : '0') + '</b>';
+      return '<tr' + cls + '>'
+        + '<td class="rk">' + (done ? '#' + (i + 1) : '') + '</td>'
+        + '<td class="gm"><span class="gem ' + r.type + '">' + selGemLabel(r) + '</span>'
+        + (nm ? '<span class="nm">' + esc(nm) + '</span>' : '') + '</td>'
+        + '<td class="gn">' + gainCell + '</td>'
+        + '<td class="r">' + (r.noSlots ? '—' : selOdds(r.pUpgrade, r.samples)) + '</td>'
+        + '<td class="r">' + (r.pUpgrade > 0 ? '+' + selPct(r.gainIfUp) : '—') + '</td>'
+        + '<td class="rp">' + (r.noSlots ? '—' : selReplaces(r)) + '</td>'
+        + '<td class="r ov">' + (r.noSlots ? '—' : fmtGoldShort(r.goldPerGem)) + '</td>'
+        + '</tr>';
+    }).join("");
+
+    var bindLbl = p.rb ? "roster-bound (free processing)" : "non-roster-bound";
+    var note = '<div class="gr-sel-note">'
+      + 'Each option cuts ' + SEL_SAMPLES.toLocaleString() + ' simulated epic gems with random effect pairs, '
+      + 'processing, rerolling, resetting or dismantling the way the Advisor would at this page’s baseline ('
+      + esc(p.baseRank) + '), gold per 1% damage (' + gpdLabel(p.gpd) + ') and binding (' + bindLbl + '), '
+      + 'all set in the plan below. Each finished gem then goes into the best slot of your grid on its side that '
+      + 'its core’s willpower can hold, and the gain is the change in your whole grid’s damage, '
+      + 'core points included. A gem that upgrades nothing counts as 0, so the average already '
+      + 'includes the misses. Replacing your lowest-grade gem is not always the best move: a 10-cost needs '
+      + 'a slot whose core has the willpower for it, and a high grade on a cheap gem can still be easy to beat. '
+      + 'Cores using more than 15 willpower are taken as 17-willpower cores, the rest as 15.'
+      + '</div>';
+
+    body.innerHTML = head
+      + '<div class="gr-plan-card"><table class="gr-ptab gr-seltab"><thead><tr>'
+      + '<th></th><th>Selector gem</th><th>Avg gain per selector</th><th class="r">Upgrade chance</th>'
+      + '<th class="r">Gain when it lands</th><th>Usually replaces</th><th class="r">Cutting gold / gem</th>'
+      + '</tr></thead><tbody>' + rows + '</tbody></table></div>'
+      + note;
+  }
 
   // ---- "where does this loadout sit?" — rank vs every cached character ----
   // Fetched once per session (compact fmt=2 snapshot; same endpoint the leaderboard uses)
@@ -1518,6 +1808,10 @@ presetToggleHtml(data) +
     // upgrade priorities: weakest 3 Order + weakest 3 Chaos, side by side, at the top
     html += weakestSectionHtml(gems);
 
+    // "which epic selector gem to pick": per-option expected gain to THIS grid,
+    // computed in model/selector-worker.js once the section scrolls into view.
+    html += selectorSectionHtml();
+
     // "what to do with your astrogems": ONE blanket-baseline action plan (per effect
     // pair) + boxes. Baseline = one rank above the stronger of the two types' 3rd-lowest
     // gems, nudgeable ±1 rank with ◀▶. Numbers come from window.pipelineAdvice; the
@@ -1544,6 +1838,7 @@ presetToggleHtml(data) +
     });
 
     fillFieldRank(data, sup, rankDmg); // async: fills #gr-fieldrank once the field snapshot arrives
+    armSelector();                     // starts the selector advice when its section is on screen
     renderOAuthRundown(data);          // async: appends the OAuth panel for your own characters
 
     // Weakest-3 rows scroll to + flash their gem card
