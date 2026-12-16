@@ -981,20 +981,22 @@
   const STONE_IDS = { WeaponFixingDamage: 'atk', Critical: 'critHit', Accuracy: 'acc', HPMax: 'hp', ArmorDefense: 'def' };
   const STONE_NAMES = { 'damage boost': 'db', 'weapon damage boost': 'wdb', 'critical damage boost': 'critDmg', 'front attack damage boost': 'posDb', 'back attack damage boost': 'posDb' };
   /* Combat Power of the stones a piece holds: [{ id, name, value }] as NC's lookup lists them */
-  function stoneSetCp(stones) {
-    let cp = 0;
+  /* `val(k, v)`, where given, values v of stat k on another scale (the page passes damage: 1,000 points = 1%). */
+  const stoneVal = (k, v) => v * stoneW(k);
+  function stoneSetCp(stones, val) {
+    const f = val || stoneVal; let cp = 0;
     for (const x of stones || []) {
       const v = parseFloat(x.value) || 0, k = STONE_IDS[x.id] || STONE_NAMES[String(x.name || '').toLowerCase()];
-      cp += k ? stoneW(k) * (STONE_NAMES[String(x.name || '').toLowerCase()] ? v / 100 : v) : 0;
+      cp += k ? f(k, STONE_NAMES[String(x.name || '').toLowerCase()] ? v / 100 : v) : 0;
     }
     return cp;
   }
   /* every set an engraving of `slots` lines can leave, as [[Combat Power, chance]] sorted low to high */
-  function stoneDist(kind, slots) {
-    const S = STONES[kind], line = new Map(); let left = 1;
+  function stoneDist(kind, slots, val) {
+    const S = STONES[kind], line = new Map(), f = val || stoneVal; let left = 1;
     const put = (m, cp, p) => { const key = Math.round(cp); m.set(key, (m.get(key) || 0) + p); };
-    for (const L of STONE_LINES) { if (L.dmg && !S.dmg) continue; L[S.v].forEach((v, i) => { put(line, v * stoneW(L.k), L.p * S.tiers[i]); left -= L.p * S.tiers[i]; }); }
-    put(line, stoneW('other'), left);
+    for (const L of STONE_LINES) { if (L.dmg && !S.dmg) continue; L[S.v].forEach((v, i) => { put(line, f(L.k, v), L.p * S.tiers[i]); left -= L.p * S.tiers[i]; }); }
+    put(line, f('other', 1), left);
     let d = new Map([[0, 1]]);
     for (let i = 0; i < slots; i++) { const n = new Map(); for (const [a, pa] of d) for (const [b, pb] of line) n.set(a + b, (n.get(a + b) || 0) + pa * pb); d = n; }
     return [...d].sort((x, y) => x[0] - y[0]);
@@ -1003,7 +1005,7 @@
      o: { kind, slots, held (Combat Power of the set today), cost (Kinah for one engraving: the stone and the fee) }
      Returns { mean, beats, rules: [{ bar, p, tries, kinah, value (the set you stop on, on average), gain }] }. */
   function stoneRules(o) {
-    const d = stoneDist(o.kind, o.slots), held = o.held || 0, rules = [];
+    const d = stoneDist(o.kind, o.slots, o.val), held = o.held || 0, rules = [];
     let p = 0, pv = 0, mean = 0, beats = 0; const tail = [];
     for (let i = d.length - 1; i >= 0; i--) { p += d[i][1]; pv += d[i][0] * d[i][1]; tail[i] = [p, pv]; mean += d[i][0] * d[i][1]; if (d[i][0] > held) beats += d[i][1]; }
     let lastP = 2;

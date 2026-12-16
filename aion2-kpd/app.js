@@ -203,7 +203,8 @@
     c.sync = syncAll(c, st.metric); c.craft = craftAll(c, st.metric);
     // the target planner always counts Combat Power
     c.syncCp = st.metric === 'cp' ? c.sync : syncAll(c, 'cp'); c.craftCp = st.metric === 'cp' ? c.craft : craftAll(c, 'cp');
-    c.stones = stoneAll(lam, st.metric);
+    // the target planner counts Combat Power; the Manastone table follows the scale switch
+    c.stones = stoneAll(st.lam.cp, 'cp', c); c.stoneView = st.metric === 'dmg' ? stoneAll(lam, 'dmg', c) : c.stones;
     c.gold = goldAll(c);
     c.sol = solve(c);
     c.grow = growCalc(); c.extras = growExtras(c.grow);
@@ -267,15 +268,19 @@
      Always in Combat Power; `best` is the bar that leaves the most behind at your price when the page counts it. */
   const marketStone = (type, kind) => { const sv = serverInfo(st.server), v = sv && sv.stones && sv.stones[stoneKey(type, kind)]; return v > 0 ? v : K.STONE_PRICE[type][kind][1]; };
   const stonePrice = (type, kind) => { const v = st.stonePrice[stoneKey(type, kind)]; return v != null ? v : marketStone(type, kind); };
-  function stoneAll(lam, metric) {
-    const out = {}, perCp = metric === 'cp' ? lam / 100 : st.lam.cp / 100;
+  /* In damage, a line is worth what the damage model says it adds, in points of 0.001% (1,000 = 1%); Accuracy,
+     Evasion and the defensive lines add none. */
+  const DMG_PT = 1000;
+  function stoneAll(lam, metric, c) {
+    const out = {}, dmg = metric === 'dmg', per = dmg ? lam / DMG_PT : lam / 100, base = dmg ? A.dmg(c.s, c.p) : 0, memo = {};
+    const val = dmg ? (k, v) => { if (!A.STATS[k]) return 0; const id = k + ':' + v; return id in memo ? memo[id] : (memo[id] = Math.max(0, A.gain1(c.s, c.p, k, v, base)) * 100 * DMG_PT); } : null;
     for (const sl of K.SLOTS) {
       const g = st.gear[sl.key]; if (!g || !g.stones || !(g.stoneSlots > 0)) continue;
-      const type = K.stoneType(sl.key), held = K.stoneSetCp(g.stones), a = { sl, type, held, slots: g.stoneSlots, kinds: {}, best: null };
+      const type = K.stoneType(sl.key), held = K.stoneSetCp(g.stones, val), a = { sl, type, held, slots: g.stoneSlots, kinds: {}, best: null, dmg, atk1: dmg ? val('atk', 10) / 10 : K.CPW.atk };
       for (const kind in K.STONES) {
-        const cost = stonePrice(type, kind) + K.STONE_FEE * g.stoneSlots, r = K.stoneRules({ kind, slots: g.stoneSlots, held, cost });
+        const cost = stonePrice(type, kind) + K.STONE_FEE * g.stoneSlots, r = K.stoneRules({ kind, slots: g.stoneSlots, held, cost, val });
         a.kinds[kind] = Object.assign(r, { kind, cost });
-        for (const rule of r.rules) { const net = rule.gain - rule.kinah / perCp; if (net > 0 && (!a.best || net > a.best.net)) a.best = { kind, rule, net }; }
+        for (const rule of r.rules) { const net = rule.gain - rule.kinah / per; if (net > 0 && (!a.best || net > a.best.net)) a.best = { kind, rule, net }; }
       }
       out[sl.key] = a;
     }
@@ -992,26 +997,27 @@
   /* ---------- Manastones ---------- */
   const STONE_UNIT = { 'damage boost': 1, 'weapon damage boost': 1, 'critical damage boost': 1, 'front attack damage boost': 1, 'back attack damage boost': 1 };
   function renderStones(c) {
-    const head = clear($('stTbl').tHead), body = clear($('stTbl').tBodies[0]);
-    head.append(h('tr', null, h('th', { text: 'Piece' }), h('th', { text: 'Stones held' }), h('th', { text: 'Do' }), h('th', { text: 'Roll with' }), h('th', { class: 'r', text: 'Engravings' }), h('th', { class: 'r', text: 'Settle at' }), h('th', { class: 'r', text: 'Kinah' }), h('th', { class: 'r', text: 'Combat Power' })));
+    const head = clear($('stTbl').tHead), body = clear($('stTbl').tBodies[0]), dmgView = st.metric === 'dmg';
+    const fv = (x) => (dmgView ? trim(x / DMG_PT, 2) + '%' : fmtN(x)), unit = dmgView ? DMG_PT : 100, per = dmgView ? ' per 1%' : ' per 100';
+    head.append(h('tr', null, h('th', { text: 'Piece' }), h('th', { text: 'Stones held' }), h('th', { text: 'Do' }), h('th', { text: 'Roll with' }), h('th', { class: 'r', text: 'Engravings' }), h('th', { class: 'r', text: 'Settle at' }), h('th', { class: 'r', text: 'Kinah' }), h('th', { class: 'r', text: dmgView ? 'Damage' : 'Combat Power' })));
     const top = (a, kind) => { const r = a.kinds[kind].rules; return r.length ? r[r.length - 1] : null; };
-    const ceil = (a) => ['intermediate', 'superior'].map((k) => { const t = top(a, k); return h('span', { class: 'sub nw', title: `The best set ${K.STONES[k].name} reaches within about ${K.STONE_MAX_TRIES} engravings, and its cost`, text: `${K.STONES[k].name} tops at ${t ? '+' + fmtN(t.gain) + ', ' + fmtK(t.kinah) : 'nothing'}` }); });
-    const rows = Object.values(c.stones).sort((x, y) => (y.best ? y.best.net : -1) - (x.best ? x.best.net : -1));
+    const ceil = (a) => ['intermediate', 'superior'].map((k) => { const t = top(a, k); return h('span', { class: 'sub nw', title: `The best set ${K.STONES[k].name} reaches within about ${K.STONE_MAX_TRIES} engravings, and its cost`, text: `${K.STONES[k].name} tops at ${t ? '+' + fv(t.gain) + ', ' + fmtK(t.kinah) : 'nothing'}` }); });
+    const rows = Object.values(c.stoneView).sort((x, y) => (y.best ? y.best.net : -1) - (x.best ? x.best.net : -1));
     let cost = 0, gain = 0, n = 0;
     for (const a of rows) {
       const b = a.best, g = st.gear[a.sl.key], held = h('span', { class: 'chips' });
       for (const x of g.stones) { const m = K.stoneMark(x); held.append(h('span', { class: 'chip sm-' + m.mark, title: `${m.mark === 'strong' ? 'Strong' : m.mark === 'weak' ? 'Weak' : 'Fine'}: +${fmtN(m.cp)} Combat Power`, text: `${x.name} +${trim(STONE_UNIT[x.name.toLowerCase()] ? x.value / 100 : x.value)}${STONE_UNIT[x.name.toLowerCase()] ? '%' : ''}` })); }
       for (let i = g.stones.length; i < a.slots; i++) held.append(h('span', { class: 'chip sm-weak', text: 'empty' }));
-      const tr = h('tr', { class: b ? 'in' : '' }, h('td', { class: 'nw' }, h('b', { text: a.sl.name }), h('span', { class: 'sub', text: `+${fmtN(a.held)} now` })), h('td', null, held));
+      const tr = h('tr', { class: b ? 'in' : '' }, h('td', { class: 'nw' }, h('b', { text: a.sl.name }), h('span', { class: 'sub', text: `+${fv(a.held)} now` })), h('td', null, held));
       if (b) { cost += b.rule.kinah; gain += b.rule.gain; n++;
         tr.append(h('td', null, h('b', { class: 'do-roll', text: 'Roll' })), h('td', { title: stoneName(a.type, b.kind) }, h('b', { text: stoneName(a.type, b.kind) }), ...ceil(a)),
           h('td', { class: 'r' }, h('b', { text: 'about ' + fmtN(Math.max(1, b.rule.tries)) }), h('span', { class: 'sub', text: `9 in 10 by ${fmtN(K.triesBy(b.rule.p, 0.9))}` })),
-          h('td', { class: 'r' }, h('b', { text: '+' + fmtN(b.rule.bar) }), h('span', { class: 'sub', text: `like Attack +${fmtN(b.rule.bar / K.CPW.atk)}` })),
-          h('td', { class: 'r' }, fmtK(b.rule.kinah), h('span', { class: 'sub', text: fmtK(b.rule.kinah / b.rule.gain * 100) + ' per 100' })), h('td', { class: 'r' }, h('b', { text: '+' + fmtN(b.rule.gain) })));
+          h('td', { class: 'r' }, h('b', { text: '+' + fv(b.rule.bar) }), h('span', { class: 'sub', text: `like Attack +${fmtN(b.rule.bar / a.atk1)}` })),
+          h('td', { class: 'r' }, fmtK(b.rule.kinah), h('span', { class: 'sub', text: fmtK(b.rule.kinah / b.rule.gain * unit) + per })), h('td', { class: 'r' }, h('b', { text: '+' + fv(b.rule.gain) })));
       } else tr.append(h('td', null, h('b', { class: 'do-keep', text: 'Settle' })), h('td', { colspan: 5, class: 'dim' }, 'No stone pays at your price.', ...ceil(a)));
       body.append(tr);
     }
-    if (n > 1) body.append(h('tr', { class: 'best' }, h('td', { text: `Roll ${n} pieces` }), h('td'), h('td'), h('td'), h('td'), h('td'), h('td', { class: 'r' }, fmtK(cost), h('span', { class: 'sub', text: fmtK(cost / gain * 100) + ' per 100' })), h('td', { class: 'r' }, h('b', { text: '+' + fmtN(gain) }))));
+    if (n > 1) body.append(h('tr', { class: 'best' }, h('td', { text: `Roll ${n} pieces` }), h('td'), h('td'), h('td'), h('td'), h('td'), h('td', { class: 'r' }, fmtK(cost), h('span', { class: 'sub', text: fmtK(cost / gain * unit) + per })), h('td', { class: 'r' }, h('b', { text: '+' + fv(gain) }))));
     if (!rows.length) body.append(h('tr', null, h('td', { colspan: 8, class: 'dim', text: 'Look up a character to read its stones.' })));
     const pb = clear($('stPrices'));
     for (const t in K.STONE_PRICE) for (const k in K.STONE_PRICE[t]) { const key = stoneKey(t, k);
@@ -1019,7 +1025,7 @@
         onchange: (e) => { if (e.target.value === '') delete st.stonePrice[key]; else st.stonePrice[key] = Math.max(0, num(e.target.value)); save(); render(); } })));
     }
     const sv = serverInfo(st.server);
-    $('stNote').textContent = `Green stones are strong, grey are weak. An engraving rerolls every slot at once, so the marks show what carries the set and the call is per piece: roll until the set reaches “Settle at”, then stop. Stone prices are ${sv && sv.stones ? sv.name + '’s lowest listings' : 'Nezekan’s on 15 Dec 2026'}; your price is ${fmtK(st.metric === 'cp' ? c.lam : st.lam.cp)} Kinah per 100 Combat Power. Intermediate stones roll smaller lines (Attack 2, 4 or 8 against 3, 5 or 10; Critical Hit and Accuracy 6, 9 or 13 against 7, 10 or 15) and never a Damage Boost line, so they are the cheap way to a decent set and Superior is the only way past it. No call asks for more than about ${fmtN(K.STONE_MAX_TRIES)} engravings on a piece. Intermediate tier odds are fitted, not published.`;
+    $('stNote').textContent = `Green stones are strong, grey are weak. An engraving rerolls every slot at once, so the marks show what carries the set and the call is per piece: roll until the set reaches “Settle at”, then stop. Stone prices are ${sv && sv.stones ? sv.name + '’s lowest listings' : 'Nezekan’s on 15 Dec 2026'}; your price is ${dmgView ? fmtK(c.lam) + ' Kinah per 1% damage' : fmtK(c.lam) + ' Kinah per 100 Combat Power'}. ${dmgView ? 'On damage only Attack, Critical Hit and the Damage Boost lines count; Accuracy, Evasion and the defensive lines add nothing. ' : ''}Intermediate stones roll smaller lines (Attack 2, 4 or 8 against 3, 5 or 10; Critical Hit and Accuracy 6, 9 or 13 against 7, 10 or 15) and never a Damage Boost line, so they are the cheap way to a decent set and Superior is the only way past it. No call asks for more than about ${fmtN(K.STONE_MAX_TRIES)} engravings on a piece. Intermediate tier odds are fitted, not published.`;
   }
 
   /* ---------- Runes, Amulet, Belt: Combat Power at each Enhance level, counted from today ---------- */
