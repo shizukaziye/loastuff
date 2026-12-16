@@ -371,7 +371,9 @@
       const sa = c.stones[key];
       if (sa) { const so = []; for (const kind in sa.kinds) for (const rule of sa.kinds[kind].rules) if (rule.gain > 0) so.push({ kind: 'stone', slot: tr.slot, track: tr, stone: sa, grade: kind, rule, cost: rule.kinah, cp: rule.gain }); if (so.length) groups.push({ options: so }); }
     }
-    return K.cheapest(groups, 60000, 10);
+    // no ceiling: everything charted is in reach. Past 60,000 the step widens (20, 30 ... Combat Power) so the sum stays as quick.
+    const reach = groups.reduce((a, g) => a + g.options.reduce((m, o) => Math.max(m, o.cp), 0), 0);
+    return K.cheapest(groups, Infinity, 10 * Math.max(1, Math.ceil(reach / 60000)));
   }
   const stretchName = (x) => (x.from === x.to ? x.to.label : x.from.label + ' to ' + x.to.label);
 
@@ -734,7 +736,7 @@
       h('b', { text: x.name }), h('span', { text: x.cp >= 1 ? `+${fmtN(x.cp)} · ${x.cost}` : 'nothing left' })));
     // every 10,000 from here
     const cb = clear($('tgChips'));
-    for (let t = first, n = 0; n < 6; t += 10000, n++) {
+    for (let t = first, n = 0; n < 12; t += 10000, n++) {
       const r = sol.at(t - now - freeCp);
       cb.append(h('button', { class: 'bp' + (t === target ? ' on' : '') + (r.ok ? '' : ' off'), type: 'button', onclick: () => { st.target = t; st.open = ''; save(); render(); } },
         h('b', { text: fmtN(t / 1000) + 'k' }), h('span', { text: r.ok ? fmtK(r.cost) : 'out of reach' })));
@@ -742,7 +744,7 @@
     }
     const sum = clear($('tgSum')), list = clear($('tgSteps'));
     if (!res.ok) {
-      sum.append(h('p', { class: 'v', text: 'Out of reach' }), h('p', { class: 's', text: `Everything charted adds ${fmtN(sol.reach >= 60000 ? 60000 : sol.reach)}${sol.reach >= 60000 ? ' or more' : ''}: up to ${fmtN(now + Math.min(60000, sol.reach))}.` }));
+      sum.append(h('p', { class: 'v', text: 'Out of reach' }), h('p', { class: 's', text: `Everything charted adds ${fmtN(sol.reach)}: up to ${fmtN(now + sol.reach)}.` }));
     } else {
       const picks = res.picks.flatMap((x) => x.option.parts || [x.option]).sort((a, b) => a.cost / a.cp - b.cost / b.cp), max = picks.reduce((m, o) => Math.max(m, o.cost), 1);
       sum.append(h('p', { class: 'v' }, h('b', { text: fmtK(res.cost) }), ' Kinah'), h('p', { class: 's', text: `+${fmtN(res.cp)} Combat Power in ${picks.length} step${picks.length === 1 ? '' : 's'}, on average` + (freeCp ? `, after +${fmtN(freeCp)} from ${free.map((x) => x.name).join(', ')}` : '') }));
