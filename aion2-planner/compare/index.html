@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aion 2 CP Compare — Loseii</title>
+<meta name="description" content="Type two Aion 2 characters and see where their Combat Power differs: item level, Enhance, Amplify, Sync lines, Manastones, skill levels, Stigma, Daevanion, Runes, Arcana and titles, side by side.">
+<meta property="og:title" content="Aion 2 CP Compare">
+<meta property="og:description" content="Two characters side by side: which source of Combat Power puts one ahead of the other.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://www.loseii.com/aion2-planner/compare/">
+<link rel="canonical" href="https://www.loseii.com/aion2-planner/compare/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<!-- No build. Bump a file's ?v= pin whenever that file changes. kpd.js is the planner's model: keep its pin equal to
+     the one in ../index.html. -->
+<link rel="stylesheet" href="/shared/tokens.css?v=1">
+<link rel="preload" href="/aion2-damage-math/fonts/marcellus-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/aion2-damage-math/style.css?v=1">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+
+<header class="mast">
+  <div class="mast-in cmp-mast">
+    <div>
+      <p class="eyebrow">Combat Power · two characters · Global client</p>
+      <h1>Aion 2 CP Compare</h1>
+      <p class="lede">Type two characters. The page reads both from NC's lookup and shows which source of Combat Power puts one ahead.</p>
+    </div>
+  </div>
+</header>
+
+<main class="cmp-wrap">
+  <form class="panel cmp-form" id="form" autocomplete="off">
+    <div class="who who-a">
+      <label for="a-name">Character A</label>
+      <input type="text" id="a-name" spellcheck="false" maxlength="24" placeholder="Name">
+      <label class="sr" for="a-server">Server of character A</label>
+      <select id="a-server"></select>
+    </div>
+    <button class="btn sm" type="button" id="swap" title="Swap the two" aria-label="Swap the two characters">⇄</button>
+    <div class="who who-b">
+      <label for="b-name">Character B</label>
+      <input type="text" id="b-name" spellcheck="false" maxlength="24" placeholder="Name">
+      <label class="sr" for="b-server">Server of character B</label>
+      <select id="b-server"></select>
+    </div>
+    <button class="btn go" type="submit" id="go">Compare</button>
+    <p class="cmp-note" id="note" role="status"></p>
+  </form>
+
+  <section id="out" hidden>
+    <div class="vs" id="vs"></div>
+    <div class="panel">
+      <div class="chart-head">
+        <span class="lead-a" id="headA"></span>
+        <span class="mid">Combat Power ahead, by source</span>
+        <span class="lead-b" id="headB"></span>
+      </div>
+      <div id="chart"></div>
+      <p class="cmp-foot" id="foot"></p>
+    </div>
+  </section>
+
+  <p class="cmp-back"><a href="../">Aion 2 CP Planner</a></p>
+</main>
+
+<footer>
+  <p>Built for PvE on the Global client. Numbers are as read in December 2026; a patch can change them.</p>
+  <p>By Shizukaziye. Unofficial fan tool, not affiliated with or endorsed by NCSOFT Corporation. AION is a registered trademark of NCSOFT Corporation.</p>
+</footer>
+
+<script src="../kpd.js?v=19" defer></script>
+<script src="model.js?v=1" defer></script>
+<script src="page.js?v=1" defer></script>
+<script src="https://www.loseii.com/nav.js" defer></script>
+<script src="https://www.loseii.com/social-bar.js" defer></script>
+</body>
+</html>
