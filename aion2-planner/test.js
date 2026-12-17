@@ -342,7 +342,7 @@ near('Stigma points for one to 20', K.stigmaCost(0, 20), 75, 0);
   // start is not.  [Atk] [start] [MP open] [CHR] [Atk]
   K.tune(0);
   const nd = (c, e, o) => ({ id: c, r: 1, c, g: 'Common', t: 'Stat', o, e: [e] });
-  const boards = [{ id: 71, name: 'T', nodes: [nd(1, 'Attack Bonus +3', 0), { id: 2, r: 1, c: 2, g: 'None', t: 'Start', o: 0, e: [] }, nd(3, 'MP +50', 1), nd(4, 'Critical Hit Resist +5', 0), nd(5, 'Attack Bonus +3', 0)] }];
+  const boards = [{ id: 71, name: 'Nezekan', nodes: [nd(1, 'Attack Bonus +3', 0), { id: 2, r: 1, c: 2, g: 'None', t: 'Start', o: 0, e: [] }, nd(3, 'MP +50', 1), nd(4, 'Critical Hit Resist +5', 0), nd(5, 'Attack Bonus +3', 0)] }];
   const p = K.boardPlan(boards, [], 'stat', 1);
   near('board: crystals spent', p.spent, 1, 0);
   near('board: crystals to fill', p.total, 4, 0);
@@ -351,9 +351,16 @@ near('Stigma points for one to 20', K.stigmaCost(0, 20), 75, 0);
   near('board: the best single buy is the Attack by the start', p.buys[0].cost, 1, 0);
   near('board: every node', p.full.gain, 2 * K.effectCp('Attack Bonus +3').cp + K.effectCp('Critical Hit Resist +5').cp, 0.01, 2);
   // a skill node is worth the level it adds
-  const sb = [{ id: 71, name: 'T', nodes: [{ id: 1, r: 1, c: 1, g: 'None', t: 'Start', o: 0, e: [] }, { id: 2, r: 1, c: 2, g: 'Legend', t: 'SkillLevel', o: 0, e: ['Bolt +1'] }] }];
+  const sb = [{ id: 71, name: 'Nezekan', nodes: [{ id: 1, r: 1, c: 1, g: 'None', t: 'Start', o: 0, e: [] }, { id: 2, r: 1, c: 2, g: 'Legend', t: 'SkillLevel', o: 0, e: ['Bolt +1'] }] }];
   near('board: a node that takes an Active to 20', K.boardPlan(sb, [{ name: 'Bolt', kind: 'active', level: 19 }], 'stat', 3).full.gain, 1000, 0);
   near('board: PvP stats add nothing', K.effectCp('PvP Attack +3').cp, 0, 0);
+  // board ids differ by class: the same line under a Ranger's id is still a stat board, and Marchutan is its own pool
+  const rb = [{ id: 31, name: 'Nezekan', nodes: boards[0].nodes }, { id: 37, name: 'Marchutan', nodes: [{ id: 1, r: 1, c: 1, g: 'None', t: 'Start', o: 0, e: [] }, { id: 2, r: 1, c: 2, g: 'Unique', t: 'Stat', o: 0, e: ['Weapon Damage Boost +1.5%'] }, { id: 3, r: 1, c: 3, g: 'Legend', t: 'Stat', o: 0, e: ['Endurance +1%'] }] }];
+  near('board: a Ranger\'s Nezekan is a stat board', K.boardPlan(rb, [], 'stat', 1).total, 4, 0);
+  const mp = K.boardPlan(rb, [], 'marchutan', 4);
+  near('board: Marchutan is its own pool', mp.total, 7, 0);
+  near('board: 4 Marchutan crystals buy the Weapon Damage Boost', mp.best.gain, K.effectCp('Weapon Damage Boost +1.5%').cp, 0.01, 2);
+  check('board: Weapon Damage Tolerance is a marked guess', K.effectCp('Weapon Damage Tolerance +1.5%').guess ? 1 : 0, 1, 1);
 }
 
 // a piece holds each stat once: the second reroll cannot be priced on the stat the first is after
