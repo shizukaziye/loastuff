@@ -17,7 +17,7 @@
 <link rel="stylesheet" href="/shared/tokens.css?v=1">
 <link rel="preload" href="/aion2-damage-math/fonts/marcellus-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/aion2-damage-math/style.css?v=1">
-<link rel="stylesheet" href="style.css?v=19">
+<link rel="stylesheet" href="style.css?v=20">
 </head>
 <body>
 
@@ -347,24 +347,21 @@
     <section id="stones">
       <div class="sec-head">
         <h2>Manastones and Soulstones</h2>
-        <p>Which pieces to roll, with which stone, and when to settle.</p>
+        <p>What each line is worth, and what to aim for on every piece.</p>
       </div>
       <div class="panel">
-        <div class="tbl-wrap">
-          <table id="stTbl">
-            <thead></thead>
-            <tbody></tbody>
-          </table>
-        </div>
-        <div class="mats" id="stPrices"></div>
-        <h3 class="sub-h">What one slot can roll, and what it is worth</h3>
+        <div class="tiles" id="stTiles"></div>
+        <h3 class="sub-h">What each line gives</h3>
+        <div class="st-legend"><span class="chip sv-want">Roll for these</span><span class="chip sv-ok">Fine as filler</span><span class="chip sv-dead">Dead</span><span class="dim" id="stLegend"></span></div>
         <div class="tbl-wrap">
           <table id="stLines">
             <thead></thead>
             <tbody></tbody>
           </table>
         </div>
-        <p class="note" id="stLinesNote"></p>
+        <h3 class="sub-h">Your pieces</h3>
+        <div class="st-cards" id="stCards"></div>
+        <div class="mats" id="stPrices"></div>
         <p class="note" id="stNote"></p>
       </div>
     </section>
@@ -532,9 +529,9 @@
 
 <script src="/aion2-damage-math/model.js?v=2" defer></script>
 <script src="/aion2-damage-math/presets.js?v=2" defer></script>
-<script src="kpd.js?v=21" defer></script>
+<script src="kpd.js?v=22" defer></script>
 <script src="collect.js?v=1" defer></script>
-<script src="app.js?v=26" defer></script>
+<script src="app.js?v=27" defer></script>
 <script src="https://www.loseii.com/nav.js" defer></script>
 <script src="https://www.loseii.com/social-bar.js" defer></script>
 </body>

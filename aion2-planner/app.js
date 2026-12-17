@@ -1052,53 +1052,78 @@
 
   /* ---------- Manastones ---------- */
   const STONE_UNIT = { 'damage boost': 1, 'weapon damage boost': 1, 'critical damage boost': 1, 'front attack damage boost': 1, 'back attack damage boost': 1 };
+  const STONE_LABEL = { atk: 'Attack', critHit: 'Critical Hit', acc: 'Accuracy', eva: 'Evasion', db: 'Damage Boost', wdb: 'Weapon Damage Boost', critDmg: 'Critical Damage Boost', posDb: 'Front or Back Damage Boost' };
+  /* every line one slot can roll on a stone grade: [{ text, cp, p }], the leftovers lumped as one */
+  function stoneOuts(kind, val) {
+    const S = K.STONES[kind], out = []; let left = 1;
+    for (const L of K.STONE_LINES) { if (L.dmg && !S.dmg) continue; L[S.v].forEach((v, i) => { const p = L.p * S.tiers[i]; left -= p; out.push({ text: `${STONE_LABEL[L.k]} +${L.dmg ? trim(v) + '%' : v}`, cp: Math.round(val(L.k, v)), p }); }); }
+    out.push({ text: 'anything', cp: Math.round(val('other', 1)), p: left, any: true });
+    return out;
+  }
+  /* the likeliest set of `slots` lines worth at least `bar`: what a roll to keep usually looks like */
+  function stoneExample(kind, slots, bar, val) {
+    const outs = stoneOuts(kind, val); let best = null;
+    (function walk(i, left, sum, p, pick) {
+      if (!left) { if (sum >= bar && (!best || p > best.p)) best = { p, pick: pick.slice() }; return; }
+      for (let j = i; j < outs.length; j++) { let run = 0; for (let k = pick.length - 1; k >= 0 && pick[k] === outs[j]; k--) run++; pick.push(outs[j]); walk(j, left - 1, sum + outs[j].cp, p * outs[j].p * (slots - left + 1) / (run + 1), pick); pick.pop(); }
+    })(0, slots, 0, 1, []);
+    return best ? best.pick.sort((x, y) => y.cp - x.cp) : null;
+  }
   function renderStones(c) {
-    const head = clear($('stTbl').tHead), body = clear($('stTbl').tBodies[0]), dmgView = st.metric === 'dmg';
-    const fv = (x) => (dmgView ? trim(x / DMG_PT, 2) + '%' : fmtN(x)), unit = dmgView ? DMG_PT : 1, per = dmgView ? ' per 1%' : ' per CP';
-    head.append(h('tr', null, h('th', { text: 'Piece' }), h('th', { text: 'Stones held' }), h('th', { text: 'Do' }), h('th', { text: 'Roll with' }), h('th', { class: 'r', text: 'Stones needed', title: 'One engraving uses one stone and rerolls every slot on the piece' }), h('th', { class: 'r', text: 'Settle at' }), h('th', { class: 'r', text: 'Kinah' }), h('th', { class: 'r', text: dmgView ? 'Damage' : 'Combat Power' })));
-    const top = (a, kind) => { const r = a.kinds[kind].rules; return r.length ? r[r.length - 1] : null; };
-    const ceil = (a) => ['intermediate', 'superior'].map((k) => { const t = top(a, k); return h('span', { class: 'sub nw', title: `The best set ${K.STONES[k].name} reaches within about ${K.STONE_MAX_TRIES} engravings, and its cost`, text: `${K.STONES[k].name} tops at ${t ? '+' + fv(t.gain) + ', ' + fmtN(t.tries) + ' stones, ' + fmtK(t.kinah) : 'nothing'}` }); });
-    const rows = Object.values(c.stoneView).sort((x, y) => (y.best ? y.best.net : -1) - (x.best ? x.best.net : -1));
-    let cost = 0, gain = 0, n = 0; const need = {};
-    for (const a of rows) {
-      const b = a.best, g = st.gear[a.sl.key], held = h('span', { class: 'chips' });
-      for (const x of g.stones) { const m = K.stoneMark(x); held.append(h('span', { class: 'chip sm-' + m.mark, title: `${m.mark === 'strong' ? 'Strong' : m.mark === 'weak' ? 'Weak' : 'Fine'}: +${fmtN(m.cp)} Combat Power`, text: `${x.name} +${trim(STONE_UNIT[x.name.toLowerCase()] ? x.value / 100 : x.value)}${STONE_UNIT[x.name.toLowerCase()] ? '%' : ''}` })); }
-      for (let i = g.stones.length; i < a.slots; i++) held.append(h('span', { class: 'chip sm-weak', text: 'empty' }));
-      const tr = h('tr', { class: b ? 'in' : '' }, h('td', { class: 'nw' }, h('b', { text: a.sl.name }), h('span', { class: 'sub', text: `+${fv(a.held)} now` })), h('td', null, held));
-      if (b) { cost += b.rule.kinah; gain += b.rule.gain; n++; const nk = stoneName(a.type, b.kind); need[nk] = (need[nk] || 0) + Math.max(1, b.rule.tries);
-        tr.append(h('td', null, h('b', { class: 'do-roll', text: 'Roll' })), h('td', { title: stoneName(a.type, b.kind) }, h('b', { text: stoneName(a.type, b.kind) }), ...ceil(a)),
-          h('td', { class: 'r' }, h('b', { text: 'about ' + fmtN(Math.max(1, b.rule.tries)) }), h('span', { class: 'sub', text: `9 in 10 by ${fmtN(K.triesBy(b.rule.p, 0.9))}` })),
-          h('td', { class: 'r' }, h('b', { text: '+' + fv(b.rule.bar) }), h('span', { class: 'sub', text: `like Attack +${fmtN(b.rule.bar / a.atk1)}` })),
-          h('td', { class: 'r' }, fmtK(b.rule.kinah), h('span', { class: 'sub', text: fmtK(b.rule.kinah / b.rule.gain * unit) + per })), h('td', { class: 'r' }, h('b', { text: '+' + fv(b.rule.gain) })));
-      } else tr.append(h('td', null, h('b', { class: 'do-keep', text: 'Settle' })), h('td', { colspan: 5, class: 'dim' }, 'No stone pays at your price.', ...ceil(a)));
-      body.append(tr);
-    }
-    if (n > 1) body.append(h('tr', { class: 'best' }, h('td', { text: `Roll ${n} pieces` }), h('td', { colspan: 4, class: 'r' }, h('b', { text: 'Stones to buy, on average' }), ...Object.keys(need).map((k) => h('span', { class: 'sub', text: `about ${fmtN(need[k])} ${k}${need[k] >= 1.5 ? 's' : ''}` }))), h('td'), h('td', { class: 'r' }, fmtK(cost), h('span', { class: 'sub', text: fmtK(cost / gain * unit) + per })), h('td', { class: 'r' }, h('b', { text: '+' + fv(gain) }))));
-    if (!rows.length) body.append(h('tr', null, h('td', { colspan: 8, class: 'dim', text: 'Look up a character to read its stones.' })));
-    // what one line can be, and what each value is worth on the scale shown
-    const lh = clear($('stLines').tHead), lb = clear($('stLines').tBodies[0]), val = dmgView ? (rows[0] && rows[0].val) : K.stoneVal;
+    const dmgView = st.metric === 'dmg', rows = Object.values(c.stoneView).sort((x, y) => (y.best ? y.best.net : -1) - (x.best ? x.best.net : -1));
+    const fv = (x) => (dmgView ? trim(x / DMG_PT, 2) + '%' : fmtN(x)), unit = dmgView ? DMG_PT : 1, per = dmgView ? ' per 1%' : ' per CP', what = dmgView ? 'damage' : 'CP';
+    const val = dmgView ? (rows[0] && rows[0].val) : K.stoneVal;
+    // one colour scale for the whole tab: a line is judged against the best ordinary line a Superior stone rolls
+    const ref = val ? Math.max(...K.STONE_LINES.filter((L) => !L.dmg).map((L) => val(L.k, L.v[2]))) : 1;
+    const cls = (cp) => (cp >= 0.45 * ref ? 'sv-want' : cp >= 0.18 * ref ? 'sv-ok' : 'sv-dead');
+    // what each line gives
+    const lh = clear($('stLines').tHead), lb = clear($('stLines').tBodies[0]);
     if (val) {
-      const T = K.STONES.superior.tiers, pc = (x) => trim(x * 100, 2) + '%', cells = (L, g) => h('td', { class: 'r nw' }, h('b', { text: L[g].map((v) => '+' + fv(val(L.k, v))).join('  /  ') }), h('span', { class: 'sub', text: 'stone shows ' + L[g].map((v) => (L.dmg ? trim(v * 100) : v)).join(' / ') + (L.dmg ? ' Boost' : '') }));
-      lh.append(h('tr', null, h('th', { text: 'A slot can roll' }), h('th', { class: 'r', text: 'Chance a slot' }), ...['Intermediate', 'Superior'].map((g) => h('th', { class: 'r', text: `${g}: basic / high / top` }))));
-      const NAME = { atk: 'Attack', critHit: 'Critical Hit', acc: 'Accuracy', eva: 'Evasion', db: 'Damage Boost', wdb: 'Weapon Damage Boost', critDmg: 'Critical Damage Boost', posDb: 'Front Attack Damage Boost' }; let seenPos = 0; const avg = { vi: 0, v: 0 };
+      const T = K.STONES.superior.tiers, pc = (x) => trim(x * 100, 2) + '%', oneIn = (p) => `1 slot in ${fmtN(1 / p)}`;
+      lh.append(h('tr', null, h('th', { rowspan: 2, text: 'Line' }), h('th', { colspan: 3, class: 'c', text: 'Intermediate' }), h('th', { colspan: 3, class: 'c', text: 'Superior' })),
+        h('tr', null, ...[0, 1].flatMap(() => ['Basic', 'High', 'Top'].map((t, i) => h('th', { class: 'c', text: `${t} ${pc(T[i])}` })))));
+      const cell = (L, v) => { const cp = val(L.k, v); return h('td', { class: 'c' }, h('span', { class: 'sv ' + cls(cp) }, h('b', { text: '+' + fv(cp) }), h('i', { text: L.dmg ? `+${trim(v)}%` : `+${v}` }))); };
+      let seenPos = 0;
       for (const L of K.STONE_LINES) {
-        const name = L.k === 'posDb' && seenPos++ ? 'Back Attack Damage Boost' : NAME[L.k];
-        for (const g of ['vi', 'v']) if (L[g]) L[g].forEach((v, i) => { avg[g] += L.p * T[i] * val(L.k, v); });
-        lb.append(h('tr', null, h('td', null, h('b', { text: name })), h('td', { class: 'r', text: pc(L.p) }), L.vi ? cells(L, 'vi') : h('td', { class: 'dim r', text: 'never' }), cells(L, 'v')));
+        if (L.k === 'posDb' && seenPos++) continue;
+        lb.append(h('tr', null, h('td', null, h('b', { text: STONE_LABEL[L.k] }), h('span', { class: 'sub', text: oneIn(L.k === 'posDb' ? 2 * L.p : L.p) })),
+          ...(L.vi ? L.vi.map((v) => cell(L, v)) : [h('td', { colspan: 3, class: 'c dim', text: 'cannot roll' })]), ...L.v.map((v) => cell(L, v))));
       }
-      const usedI = K.STONE_LINES.reduce((t, L) => t + (L.vi ? L.p : 0), 0), usedS = K.STONE_LINES.reduce((t, L) => t + L.p, 0), o = val('other', 1);
-      avg.vi += (1 - usedI) * o; avg.v += (1 - usedS) * o;
-      lb.append(h('tr', null, h('td', null, h('b', { text: 'Anything else' }), h('span', { class: 'sub', text: 'HP, MP, Defense, Block, resists' })), h('td', { class: 'r', text: `${pc(1 - usedI)} / ${pc(1 - usedS)}` }), h('td', { class: 'r', text: '+' + fv(o) }), h('td', { class: 'r', text: '+' + fv(o) })));
-      lb.append(h('tr', { class: 'best' }, h('td', { text: 'Average slot' }), h('td'), h('td', { class: 'r' }, h('b', { text: '+' + fv(avg.vi) })), h('td', { class: 'r' }, h('b', { text: '+' + fv(avg.v) }))));
-      $('stLinesNote').textContent = `Every slot rolls one line, then a tier: basic ${pc(T[0])}, high ${pc(T[1])}, top ${pc(T[2])}. The bold figures are what the line adds in ${dmgView ? 'damage, from the stats typed into this page' : 'Combat Power for this character'}; under them is the value the stone shows. A four-slot piece rolls four of these each engraving.`;
-    } else $('stLinesNote').textContent = 'Look up a character to see what each line adds in damage.';
+      const o = val('other', 1), dead = () => h('td', { colspan: 3, class: 'c' }, h('span', { class: 'sv sv-dead' }, h('b', { text: '+' + fv(o) }), h('i', { text: 'any value' })));
+      lb.append(h('tr', null, h('td', null, h('b', { text: 'HP, MP, Defense, Block, resists' }), h('span', { class: 'sub', text: 'about 6 slots in 10' })), dead(), dead()));
+      $('stLegend').textContent = `Big number: ${what} the line adds. Small: what the stone shows.`;
+    } else { lb.append(h('tr', null, h('td', { class: 'dim', text: 'Look up a character to see what each line adds.' }))); $('stLegend').textContent = ''; }
+    // your pieces
+    const cards = clear($('stCards')), need = {}; let cost = 0, gain = 0, n = 0;
+    for (const a of rows) {
+      const b = a.best, g = st.gear[a.sl.key], held = h('div', { class: 'chips' });
+      for (const x of g.stones) { const cp = K.stoneSetCp([x], a.val || undefined), u = STONE_UNIT[x.name.toLowerCase()]; held.append(h('span', { class: 'chip ' + cls(cp) }, `${x.name} +${trim(u ? x.value / 100 : x.value)}${u ? '%' : ''} `, h('b', { text: '+' + fv(cp) }))); }
+      for (let i = g.stones.length; i < a.slots; i++) held.append(h('span', { class: 'chip sv-dead', text: 'empty' }));
+      const tops = ['intermediate', 'superior'].map((k) => { const r = a.kinds[k].rules; return r.length ? r[r.length - 1] : null; });
+      const max = Math.max(a.held, ...tops.map((t) => (t ? t.value : 0)), b ? b.rule.value : 0) || 1, pos = (x) => Math.max(0, Math.min(100, x / max * 100)) + '%';
+      const bar = h('div', { class: 'st-bar', title: tops.map((t, i) => `${i ? 'Superior' : 'Intermediate'} tops out near +${t ? fv(t.value) : fv(a.held)}${t ? ` (${fmtN(t.tries)} stones, ${fmtK(t.kinah)})` : ''}`).join('; ') }, h('span', { class: 'now', style: `width:${pos(a.held)}` }));
+      if (b) bar.append(h('span', { class: 'aim', style: `left:${pos(b.rule.bar)}` }));
+      const card = h('div', { class: 'st-card' + (b ? ' roll' : '') }, h('div', { class: 'st-top' }, h('b', { text: a.sl.name }), h('span', { class: b ? 'do-roll' : 'do-keep', text: b ? 'Roll' : 'Keep' })), held, bar,
+        h('div', { class: 'st-ends' }, h('span', { text: `Now +${fv(a.held)}` }), h('b', { text: b ? `Keep at +${fv(b.rule.bar)} or more` : 'Nothing pays at your price' })));
+      if (b) { cost += b.rule.kinah; gain += b.rule.gain; n++; const nk = stoneName(a.type, b.kind); need[nk] = (need[nk] || 0) + Math.max(1, b.rule.tries);
+        const ex = stoneExample(b.kind, a.slots, b.rule.bar, a.val || K.stoneVal), eg = h('div', { class: 'chips' }, h('span', { class: 'dim', text: 'Looks like' }));
+        for (const x of ex || []) eg.append(h('span', { class: 'chip ' + (x.any ? 'sv-dead' : cls(x.cp)), text: x.text }));
+        card.append(eg, h('div', { class: 'st-buy' }, h('span', null, h('b', { text: `about ${fmtN(Math.max(1, b.rule.tries))}` }), ` ${stoneName(a.type, b.kind)}${b.rule.tries >= 1.5 ? 's' : ''}`), h('span', { text: fmtK(b.rule.kinah) }), h('b', { class: 'gain', text: '+' + fv(b.rule.gain) })));
+      }
+      cards.append(card);
+    }
+    if (!rows.length) cards.append(h('p', { class: 'dim', text: 'Look up a character to read its stones.' }));
+    const tiles = clear($('stTiles')), tile = (k, v, s) => tiles.append(h('div', { class: 'tile' }, h('p', { class: 'k', text: k }), h('p', { class: 'v', text: v }), h('p', { class: 's', text: s })));
+    if (n) { tile(`Roll ${n} of ${rows.length} pieces`, '+' + fv(gain), dmgView ? 'damage, on average' : 'Combat Power, on average'); tile('Kinah', fmtK(cost), fmtK(cost / gain * unit) + per);
+      tile('Stones to buy', fmtN(Object.values(need).reduce((x, y) => x + y, 0)), Object.keys(need).map((k) => `${fmtN(need[k])} ${k.replace('stone', 'stones')}`).join(', ')); }
+    else if (rows.length) tile('Stones', 'Keep all', 'No roll pays at your price');
     const pb = clear($('stPrices'));
     for (const t in K.STONE_PRICE) for (const k in K.STONE_PRICE[t]) { const key = stoneKey(t, k);
       pb.append(h('label', { class: 'mat' }, h('span', { text: K.STONE_PRICE[t][k][0] }), h('input', { type: 'text', inputmode: 'numeric', placeholder: fmtN(marketStone(t, k)), value: st.stonePrice[key] != null ? fmtN(st.stonePrice[key]) : null,
         onchange: (e) => { if (e.target.value === '') delete st.stonePrice[key]; else st.stonePrice[key] = Math.max(0, num(e.target.value)); save(); render(); } })));
     }
     const sv = serverInfo(st.server);
-    $('stNote').textContent = `Green stones are strong, grey are weak. An engraving rerolls every slot at once, so the marks show what carries the set and the call is per piece: roll until the set reaches “Settle at”, then stop. Stone prices are ${sv && sv.stones ? sv.name + '’s lowest listings' : 'Nezekan’s on 15 Dec 2026'}; your price is ${dmgView ? fmtR(c.lam) + ' Kinah per 1% damage' : fmtR(c.lam) + ' Kinah per Combat Power'}. ${dmgView ? 'On damage only Attack, Critical Hit and the Damage Boost lines count; Accuracy, Evasion and the defensive lines add nothing. ' : ''}Intermediate stones roll smaller lines (Attack 2, 4 or 8 against 3, 5 or 10; Critical Hit and Accuracy 6, 9 or 13 against 7, 10 or 15) and never a Damage Boost line, so they are the cheap way to a decent set and Superior is the only way past it. No call asks for more than about ${fmtN(K.STONE_MAX_TRIES)} engravings on a piece. Intermediate tier odds are fitted, not published.`;
+    $('stNote').textContent = `One stone rerolls every slot on the piece, so judge the whole set: add up the lines and keep the roll once it reaches the mark on the bar. ${dmgView ? 'On damage only Attack, Critical Hit and the Damage Boost lines count. ' : ''}Prices: ${sv && sv.stones ? sv.name + '’s lowest listings' : 'Nezekan, 15 Dec 2026'}. Your price: ${fmtR(c.lam)} Kinah per ${dmgView ? '1% damage' : 'Combat Power'}. Hover a bar for where each stone tops out. Intermediate values are read from worn stones; its tier odds are assumed.`;
   }
 
   /* ---------- Runes, Amulet, Belt: Combat Power at each Enhance level, counted from today ---------- */

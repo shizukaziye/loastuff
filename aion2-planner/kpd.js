@@ -1079,7 +1079,7 @@
     const f = val || stoneVal; let cp = 0;
     for (const x of stones || []) {
       const v = parseFloat(x.value) || 0, k = STONE_IDS[x.id] || STONE_NAMES[String(x.name || '').toLowerCase()];
-      cp += k ? f(k, STONE_NAMES[String(x.name || '').toLowerCase()] ? v / 100 : v) : 0;
+      cp += k ? f(k, STONE_NAMES[String(x.name || '').toLowerCase()] ? v / 100 : v) : /evasion/i.test(x.name || '') ? f('eva', v) : f('other', 1); // a line with no weight of its own counts as the leftover lump, as stoneDist rolls it
     }
     return cp;
   }

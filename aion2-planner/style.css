@@ -254,3 +254,24 @@ details#syncOdds .ctrl-row { margin-top: 12px; }
 .tabs a:hover { border-color: var(--accent); color: var(--ink); }
 .tabs a.on { background: var(--accent); border-color: var(--accent); color: #14161c; font-weight: 600; }
 main.layout section[hidden] { display: none; }
+
+/* Manastones: one colour scale for line worth, used by the table, the held stones and the examples */
+.sv-want { border-color: var(--good) !important; color: var(--good); }
+.sv-ok { color: var(--ink); }
+.sv-dead { color: var(--muted); border-style: dashed !important; }
+.st-legend { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: 0 0 8px; font-size: .78rem; }
+#stLines th.c, #stLines td.c { text-align: center; }
+#stLines .sv { display: inline-flex; flex-direction: column; align-items: center; min-width: 62px; padding: 3px 8px; border: 1px solid var(--line-strong); border-radius: 6px; line-height: 1.2; }
+#stLines .sv b { font-variant-numeric: tabular-nums; } #stLines .sv i { font-style: normal; font-size: .7rem; color: var(--muted); }
+#stLines .sv-want { background: color-mix(in srgb, var(--good) 14%, transparent); }
+.st-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; margin: 0 0 14px; }
+.st-card { background: var(--surface-2); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+.st-card.roll { border-color: var(--line-strong); }
+.st-card .chips { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: .76rem; }
+.st-card .chip { white-space: normal; }
+.st-top, .st-ends, .st-buy { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.st-top .do-roll { color: var(--accent); font-weight: 700; } .st-top .do-keep { color: var(--good); font-weight: 700; }
+.st-ends { font-size: .76rem; color: var(--ink-2); } .st-buy { font-size: .8rem; border-top: 1px solid var(--line); padding-top: 6px; } .st-buy .gain { color: var(--good); }
+.st-bar { position: relative; height: 8px; border-radius: 99px; background: var(--line); }
+.st-bar .now { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px; background: var(--ink-2); }
+.st-bar .aim { position: absolute; top: -4px; bottom: -4px; width: 3px; margin-left: -1px; border-radius: 2px; background: var(--accent); }
