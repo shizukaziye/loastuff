@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Bake aion2-planner/prices.json: the lowest listing of Amplify Stone (Unique) on every Global server, with the four
-Manastones and the item level 36 gold pieces the page plans with.
+Manastones, the item level 36 gold pieces, the Heroic Amplify Stone and the crafting materials the page plans with.
 
     python aion2-planner/fetch_prices.py
 
@@ -27,6 +27,16 @@ GOLD_KEYS = {"Guards": "guard", "Helms": "helm", "Pauldrons": "shoulders", "Brea
              "Gloves": "gloves", "Boots": "boots", "Cloaks": "cloak", "Greatswords": "greatsword",
              "Longswords": "longsword", "Daggers": "dagger", "Maces": "mace", "Bows": "bow", "Staves": "staff",
              "Orbs": "orb", "Spellbooks": "spellbook"}
+# Season 2: Amplify Stone (Heroic), and the crafting materials the Dragon Lord recipes take (kpd.js MATS keys)
+AMP_CATEGORY = 46
+AMP_HEROIC = "Amplify Stone (Heroic)"
+MAT_CATEGORY = 54  # Crafting materials
+MAT_KEYS = {"Artisan's Ultimate Refining Stone": "stone", "Wrathful Mind": "mind", "Wrathful Will": "will", "Wrathful Ego": "ego",
+            "Maddened Wrathful Curse": "curse", "Rampaging Fearsome Mind": "fmind"}
+for _i, _g in enumerate(("Thick", "Hard", "Durable", "Robust")):
+    MAT_KEYS[f"Fine {_g} Balaur Horn"] = f"horn{_i}"
+    MAT_KEYS[f"Tanned {_g} Balaur Leather"] = f"leather{_i}"
+    MAT_KEYS[f"Enhanced {_g} Balaur Scale"] = f"scale{_i}"
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "prices.json")
 
 
@@ -61,6 +71,22 @@ def main():
                         out[str(s["game_server_key"])]["stones"] = stones
                 except Exception as e:
                     print(f"  {s['name']} ({s['region']}) stones: {e}", file=sys.stderr)
+                try:  # Season 2: the Heroic Amplify Stone and the crafting materials; a miss leaves the page on its built-in prices
+                    time.sleep(0.25)
+                    for it in get(f"/items?category={AMP_CATEGORY}&server={s['server_id']}&limit=20").get("items", []):
+                        if it.get("name") == AMP_HEROIC and it.get("listed") and it.get("price") and it["price"] > 0:
+                            out[str(s["game_server_key"])]["ampH"] = int(round(it["price"]))
+                    time.sleep(0.25)
+                    mats = {}
+                    for it in get(f"/items?category={MAT_CATEGORY}&server={s['server_id']}&limit=100").get("items", []):
+                        key = MAT_KEYS.get(it.get("name"))
+                        # one or two listings are often a stray low one
+                        if key and it.get("listed") and it.get("price") and it["price"] > 0 and (it.get("listings") or 0) >= 3:
+                            mats[key] = int(round(it["price"]))
+                    if mats:
+                        out[str(s["game_server_key"])]["mats"] = mats
+                except Exception as e:
+                    print(f"  {s['name']} ({s['region']}) Season 2 prices: {e}", file=sys.stderr)
                 try:  # item level 36 gold pieces: the lowest listing per slot across the two sets
                     gold = {}
                     for name in GOLD_SETS:

@@ -4,7 +4,7 @@ Once called the KPD Chart, at `/aion2-kpd/`. That address redirects here (`_redi
 
 https://www.loseii.com/aion2-planner/
 
-The cheapest road to a Combat Power target, for PvE on the Global client. Every Enhance level, Amplify level, Sync and crafted Dragon Lord rung is priced on one scale for one character. A switch at the top sets what the whole page counts: Combat Power (the default) or damage, as Kinah per 100 Combat Power or per 1%.
+The cheapest road to a Combat Power target, for PvE on the Global client. Every Enhance level, Amplify level, Sync and crafted Dragon Lord rung, Season 2's Heroic gear included, is priced on one scale for one character. A switch at the top sets what the whole page counts: Combat Power (the default) or damage, as Kinah per 100 Combat Power or per 1%.
 
 Page order (Shizu, 2026-12-15): the target and a compact breakdown by piece; Stigma and Daevanion; honing per piece; Sync per line with the line to settle for and every better one; crafting per slot.
 
@@ -71,6 +71,33 @@ Amplify adds 1% Damage Boost a level on a weapon or guard and 0.5% on a necklace
 - **Gold pieces.** `goldPlan` prices buying an item level 36 Unique piece (the Wisdom and Fantasy sets, `GOLD_PRICE`, or the server's listing in `prices.json` under `gold`), Enhancing it on `ENH_COST[36]` and Transferring it onto the worn piece. `pieceRules` walks every way four lines can land (a piece holds each stat once) and prices "keep buying until the piece holds one, or two, lines at least this good". The bought piece's lines and levels replace the worn piece's, so an option's Combat Power is counted against both; Amplify is bought after the Transfer because a 36 piece cannot Amplify. Weapon, guard and armour only. In `solve`, a slot that can take a gold piece is one group: a gold option, or a mix of the worn piece's own steps and Syncs (the slot's own `cheapest`, kept every 50 Combat Power), so the two never stack. In the target, `goldRoads` (app.js) also lets the bought piece land on any crafted rung (the worn piece's own Transfer is then saved), settle on up to four good lines, and have its leftover lines Synced (`leftoverSync`); a crafted piece's fifth line can stop on any bar, not only the one that pays at your price; and the lines held read at the new piece's item level (`scale` on a craft option). Option lists are thinned to one every 40 Combat Power for speed. The section says Buy when the best gold option leaves more behind at your price than the best worn-piece mix.
 - **Sync.** One Sync swaps one line for a random one from the slot's list; one roll in five is a +1 skill line (bracelets roll none). `syncOutcomes` values each line at the top of its range on the sheet. `syncRules` prices "keep syncing until the line is worth at least this" for each bar, and `bestSync` picks the bar that leaves the most behind at your price. No Kinah fee for a Sync is known; the default cost of 1,000,000 is the price of the piece or stone it eats, and you can change it. A piece holds each stat once: a reroll cannot land a stat on the piece's other lines, and when several lines of one piece are rerolled, each later line is priced without the stat the earlier one is after (so two lines never both count Combat Speed).
 - **The Sync plan for a line.** `o.rank` picks the line (0 the weakest). `syncAdvice` takes the lines the lookup read on a piece (`LINE_KEYS` maps NC's names to Damage Math's stats; any other name counts as no damage), offers up the stat line worth least, takes the stats on the kept lines off the slot's list, and runs `syncRules` and `bestSync` against that. Its rating is `high` when the best bar costs half your price or less for 1%, `medium` when a bar pays, `low` when the cheapest bar costs up to four times your price, and `none` past that or when nothing beats what you hold. +1 skill lines are never offered up. Both sides count at the top of the range: a piece's Soul Binding Rate looks to be the average of how high each line sits in its range, so 100% is every line at its top.
+
+## Season 2: Heroic gear (2026-12-17)
+
+Season 2 opened on 16 December 2026. What the page now holds, and where each figure comes from:
+
+| What | Value | From |
+|---|---|---|
+| Item levels | 98 Unique drop (Afflicted Bakarma: weapons, accessories), 110 Heroic drop (Ancient Spirit), 118 and 126 crafted Heroic (Noble and Splendent Noble Dragon Lord; Asmodian: Horned Dragon) | NC's patch notes, 16 December |
+| Heroic caps | Enhance to +20, then Amplify 5; five Manastone slots | NC's lookup (`maxEnchantLevel`, `maxExceedEnchantLevel`) on worn pieces |
+| Stats per level | `GAINS`: weapon 118 and 126, armour 102 and 110 | NC's lookup, level by level, on a Noble and a Splendent Noble longsword, a Splendent Wise breastplate and Ancient Spirit armour |
+| Base stats | the 94 to 102 line carried up (`baseAt`) | NC shows a 110 breastplate at 817 Defense (815 here) and 440 HP (exact); longswords 525, 608, 650 at 102, 118, 126, one straight line |
+| Enhance cost | `ENH_COST` 98 is the Asian release's row; 110, 118, 126 are a line through the Asian rows either side (`COST_EST`); a +16 to +20 try costs what +15 does | Aion 2 Maps' Enhancement calculator data (`/guides/tool-enhancement/`, the JSON in the page) |
+| +16 to +20 chances | 5, 4, 3, 2, 1%, each fail adds 2% | **assumed**: the same calculator's `uniqueHigh` rows, from the Asian release |
+| Heroic Amplify | Unique's Kinah, stone counts and chances, paid in Amplify Stone (Heroic) (`ampH`) | **assumed**; NC confirms only the stone and that 2 Unique transmute into 1 |
+| Superior Transfer | Unique onto Heroic for 1 Transfer Stone (Heroic); Amplify 5 becomes +20, Amplify 1 becomes +16 | NC's patch notes |
+| Line ranges | `TIER` 98: 1.028, 110 and 118: 1.2, 126: 1.27 | a few worn pieces and their Soul Binding Rate; estimates |
+| Line counts | dropped Heroic 5, crafted Heroic 5 (`linesOf`) | NC's lookup (`subStatCount`) |
+
+**One level number.** A piece's level runs 1 to 15 + cap on Unique and 1 to 20 + cap on Heroic (`enhMax(ilvl)`). The same number carries across a Superior Transfer or a Transfer craft, so `swap(pc, toIlvl, prices, pc.enh + pc.amp)` is right for both grades: a Unique Amplify 5 piece (20) arrives as Heroic +20. It leaves its Amplify Damage Boost behind until the Heroic piece Amplifies, which is why a like-for-like move can lose Combat Power at first.
+
+**The Heroic rungs.** `RUNG_ILVL` is the ladder (rungs 6 and 7 are 118 and 126); `ILVLS` is every item level the page charts. NC's notes say Noble is a Transfer craft made from the Wise piece plus Wrathful Curse and Rampaging Fearsome Mind, and Splendent Noble also takes an Artisan's Splendent piece. `craftRoad` to rung 6 or 7 bills the Wise rung first when the slot holds less (`via: 4`, one Transfer onto it), then each Heroic craft; no Transfer Stone after that, and no great success. **The amounts in `HERO_CRAFT` are guesses** (so is the Robust Balaur part): no source read lists them. Each crafting card has fields for the real ones (`st.heroQty[pool][rung] = [curse, mind, part]`), and a typed row stops being flagged `guess`.
+
+**Seen, not modelled.** A Noble longsword read at +20 held a 102 piece's top lines at a 13.6% Soul Binding Rate: a Transfer craft keeps a line's value, not its place in the range. The page still counts moved lines at the top of the new range (Shizu, 2026-12-15), so the gain needs the piece bound back up. The fifth Manastone slot and a dropped Heroic piece's fifth line are not counted in the drops table.
+
+**Prices.** `fetch_prices.py` now also bakes `ampH` (Amplify Stone (Heroic)) and `mats` (Wrathful materials, the refining stone, Balaur parts; three listings or more) per server. The page uses a typed price, then the server's, then `MATS`. A Heroic Amplify Stone is never priced above two Unique ones. Transfer Stone (Heroic) does not trade; `TRANSFER_HEROIC_WORTH` (3M) is a placeholder.
+
+MetaBot answered 403 from the cloud environment on 2026-12-17, so nothing here is from it.
 
 ## The lookup (`/functions/api/aion2-lookup.js`)
 

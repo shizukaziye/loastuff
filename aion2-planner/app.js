@@ -77,14 +77,20 @@
   /* an item level 36 gold piece for a slot: the server's lowest listing, else Nezekan's on the day it was read */
   const marketGold = (pool) => { const k = K.goldKey(pool, st.wtype), s = serverInfo(st.server), v = s && s.gold && s.gold[k]; return v > 0 ? v : K.GOLD_PRICE[k]; };
   const goldPrice = (pool) => (st.prices.gold != null ? st.prices.gold : marketGold(pool));
-  const moveCost = (ilvl) => K.transferStones(ilvl) * st.prices.transfer;
+  const moveCost = (ilvl) => K.transferCost(ilvl, st.prices);
+  /* Amplify Stone (Heroic): the server's lowest listing, never more than two Unique stones (they transmute 2 to 1) */
+  const marketAmpH = () => { const s = serverInfo(st.server), two = 2 * (st.prices.amp == null ? marketAmp() : st.prices.amp); return s && s.ampH > 0 ? Math.min(s.ampH, two) : two; };
+  /* crafting materials: what you typed, else the server's lowest listing, else the built-in Nezekan figure */
+  const serverMats = () => { const s = serverInfo(st.server); return (s && s.mats) || {}; };
+  const matsNow = () => Object.assign({}, serverMats(), st.mats);
+  const lvLabel = (ilvl, L) => (L > K.enhMax(ilvl) ? 'Amplify ' + (L - K.enhMax(ilvl)) : '+' + L);
 
   /* ---------- state ---------- */
   function defaults() {
     const gear = {};
     for (const s of K.SLOTS) gear[s.key] = { ilvl: 86, enh: 10, amp: 0, cap: 5, name: '', off: '', lines: null, crafted: null };
     return { v: 1, mv: 2, pv: 2, sheet: DEFAULT, metric: 'cp', cp: 0, target: 0, wtype: 'bow', keep: false, skillCp: 0, mats: {}, open: '', saves: [], cur: '', cls: '', lam: { dmg: METRIC.dmg.start, cp: METRIC.cp.start }, server: '1102', name: '',
-      prices: { amp: null, enh: 30, sync: 500000, transfer: K.TRANSFER_WORTH, gold: null }, critBuff: critBuffOf(DEFAULT), skill: 0, held: 0, tier: 94, tab: 'weapon', pool: 'weapon', gear, extra: [], coll: cleanColl(null), stonePrice: {}, who: '',
+      prices: { amp: null, ampH: null, enh: 30, sync: 500000, transfer: K.TRANSFER_WORTH, transferH: K.TRANSFER_HEROIC_WORTH, gold: null }, heroQty: {}, critBuff: critBuffOf(DEFAULT), skill: 0, held: 0, tier: 94, tab: 'weapon', pool: 'weapon', gear, extra: [], coll: cleanColl(null), stonePrice: {}, who: '',
       skills: null, boards: null, grow: { stigma: false, board: false, ariel: false, marchutan: false }, pts: K.STIGMA_POINTS, crystals: K.CRYSTALS.stat, arielCrystals: K.CRYSTALS.ariel, marchutanCrystals: K.CRYSTALS.marchutan };
 
   }
@@ -132,13 +138,17 @@
     if (typeof d.cur === 'string' && b.saves.some((x) => x.id === d.cur)) b.cur = d.cur;
     if (d.skillCp >= 0) b.skillCp = Number(d.skillCp);
     if (d.mats && typeof d.mats === 'object') for (const k in K.MATS) if (d.mats[k] >= 0 && d.mats[k] !== null) b.mats[k] = Number(d.mats[k]);
+    // typed Heroic recipe amounts: { pool: { 6: [curse, mind, part], 7: [...] } }, a blank keeps the page's guess
+    if (d.heroQty && typeof d.heroQty === 'object') for (const pool in K.HERO_CRAFT) { const q = d.heroQty[pool]; if (!q || typeof q !== 'object') continue;
+      for (const r of [6, 7]) if (Array.isArray(q[r])) { (b.heroQty[pool] = b.heroQty[pool] || {})[r] = [0, 1, 2].map((i) => (q[r][i] != null && q[r][i] !== '' && Number(q[r][i]) >= 0 ? Number(q[r][i]) : null)); } }
     if (d.lam) for (const m of ['dmg', 'cp']) if (d.lam[m] > 0) b.lam[m] = Number(d.lam[m]);
     if (/^\d{4}$/.test(d.server)) b.server = d.server;
     if (typeof d.name === 'string') b.name = d.name.slice(0, 24);
     if (typeof d.who === 'string') b.who = d.who.slice(0, 80);
     if (d.prices) {
       if (d.prices.amp != null && d.prices.amp >= 0) b.prices.amp = Number(d.prices.amp);
-      for (const k of ['enh', 'sync', 'transfer']) if (d.prices[k] >= 0 && d.prices[k] !== null) b.prices[k] = Number(d.prices[k]);
+      for (const k of ['enh', 'sync', 'transfer', 'transferH']) if (d.prices[k] >= 0 && d.prices[k] !== null) b.prices[k] = Number(d.prices[k]);
+      if (d.prices.ampH != null && d.prices.ampH >= 0) b.prices.ampH = Number(d.prices.ampH);
       if (d.pv !== 2 && b.prices.sync === 1000000) b.prices.sync = 500000; // the old default, never typed: follow the new one
       if (d.prices.gold != null && d.prices.gold >= 0) b.prices.gold = Number(d.prices.gold);
     }
@@ -156,7 +166,7 @@
       const g = d.gear[s.key]; if (!g) continue;
       const pc = K.piece(s.key, g);
       b.gear[s.key] = { ilvl: pc.ilvl, enh: pc.enh, amp: pc.amp, cap: pc.cap, name: typeof g.name === 'string' ? g.name.slice(0, 60) : '', off: typeof g.off === 'string' ? g.off.slice(0, 120) : '', lines: cleanLines(g.lines), crafted: typeof g.crafted === 'boolean' ? g.crafted : null, rate: g.rate >= 0 && g.rate !== null ? Number(g.rate) : null, fused: typeof g.fused === 'boolean' ? g.fused : null, stones: cleanStones(g.stones), stoneSlots: Math.max(0, Math.min(6, Math.round(Number(g.stoneSlots) || 0))),
-        real: g.real && g.real.ilvl > 0 ? { ilvl: Math.round(Number(g.real.ilvl)), enh: Math.max(0, Math.min(15, Math.round(Number(g.real.enh) || 0))), amp: Math.max(0, Math.min(5, Math.round(Number(g.real.amp) || 0))) } : null };
+        real: g.real && g.real.ilvl > 0 ? { ilvl: Math.round(Number(g.real.ilvl)), enh: Math.max(0, Math.min(20, Math.round(Number(g.real.enh) || 0))), amp: Math.max(0, Math.min(5, Math.round(Number(g.real.amp) || 0))) } : null };
     }
     return b;
   }
@@ -194,7 +204,7 @@
     K.tune(st.cp); // Combat Power per stat grows with the character's own
     const v = Object.assign({}, sheetValues(st.sheet), { critBuff: st.critBuff });
     const s = A.toState(v), p = A.toParams(v);
-    const prices = { enh: st.prices.enh, amp: st.prices.amp == null ? marketAmp() : st.prices.amp };
+    const prices = { enh: st.prices.enh, amp: st.prices.amp == null ? marketAmp() : st.prices.amp, ampH: st.prices.ampH == null ? marketAmpH() : st.prices.ampH };
     const tracks = [];
     for (const sl of K.SLOTS) {
       const g = st.gear[sl.key];
@@ -239,28 +249,32 @@
     for (const tr of c.tracks) {
       const pc = tr.piece, pool = tr.slot.pool, g = st.gear[pc.slot];
       if (!K.CRAFT[pool]) continue;
-      const crafted = isCrafted(g), cur = crafted ? K.rungOf(pc.ilvl) : -1, opts = [];
+      const crafted = isCrafted(g), cur = crafted ? K.rungOf(pc.ilvl) : -1, opts = [], top = K.RUNGS.length - 1, mats = matsNow();
       // the extra line cannot repeat a stat the piece holds, nor the one a reroll of its other lines is after
       const sl = ((metric === st.metric ? c.sync : c.syncCp) || {})[pc.slot], full = sl && sl[0] ? (sl[0].keys || []).concat(sl[0].taken || []) : [];
-      const extra = crafted ? 0 : K.LINES_CRAFTED - K.LINES_DROPPED; // lines read on a piece are its stat lines only; skill lines fill the rest
+      const extra = K.LINES_CRAFTED - K.linesOf(crafted, pc.ilvl); // lines read on a piece are its stat lines only; skill lines fill the rest
       const heldLines = sl && sl[0] && sl[0].mine ? sl[0].mine.reduce((a, ln) => a + (ln.key ? ln.gain : 0), 0) : 0, rungs = [];
-      for (let r = crafted ? cur + 1 : K.rungOf(pc.ilvl); r <= 5; r++) {
-        const ilvl = K.ILVLS[r], road = K.craftRoad(pool, st.wtype, cur, r, st.mats);
-        const sw = K.swap(A, c.s, c.p, pc, ilvl, c.prices, pc.enh + pc.amp), move = moveCost(ilvl); // the worn piece's levels move over by Transfer
+      for (let r = crafted ? cur + 1 : K.rungFrom(pc.ilvl); r <= top; r++) {
+        const ilvl = K.RUNG_ILVL[r], road = K.craftRoad(pool, st.wtype, cur, r, mats, st.heroQty[pool]);
+        const sw = K.swap(A, c.s, c.p, pc, ilvl, c.prices, pc.enh + pc.amp);
         if (!road || !sw) continue;
+        // The worn piece's levels move over by Transfer. A Heroic rung is a Transfer craft: it carries the Wise piece's
+        // levels and lines up for nothing, so the only Transfer is the one onto the Wise piece (none when Wise is worn).
+        // A worn Heroic drop cannot go down onto a Unique piece: it moves onto the finished Noble piece instead.
+        const land = K.isHeroic(pc.ilvl) ? ilvl : road.via, move = land == null ? 0 : moveCost(K.RUNG_ILVL[land] || land), moveStones = land == null ? 0 : K.transferStones(K.RUNG_ILVL[land] || land);
         let line = null, fresh = null;
         if (extra > 0) { fresh = K.freshLine(K.dropKeys(K.metricOuts(K.syncOutcomes(A, c.s, c.p, pool, { tier: ilvl, skill: st.skill / 100, skillCp: st.skillCp }), metric), full), st.prices.sync); line = K.bestFresh(fresh, lam); }
         const lineCost = line ? extra * line.kinah : 0, lineGain = line ? extra * line.eGain : 0;
         // a line reads at the item level of the piece it sits on, so the lines held are worth more on the new piece
         const scale = pool === 'bracelet' ? 0 : heldLines * (K.tierOf(ilvl) / K.tierOf(pc.ilvl) - 1);
         rungs.push({ rung: r, ilvl, road, fresh });
-        for (const row of sw.rows) opts.push({ rung: r, ilvl, road, row, from: sw.from, line, fresh, extra, mats: road.cost, hone: row.cost, lineCost, lineGain, scale, move, stones: K.transferStones(ilvl),
+        for (const row of sw.rows) opts.push({ rung: r, ilvl, road, row, from: sw.from, line, fresh, extra, mats: road.cost, hone: row.cost, lineCost, lineGain, scale, move, stones: moveStones, guess: road.guess || row.guess,
           cost: road.cost + row.cost + lineCost + move, gain: (metric === 'cp' ? row.cp / K.CP_UNIT : row.gain) + lineGain + scale });
       }
       // The card's pick: each rung taken to the level the worn piece holds today, so the figure is what crafting adds
       // and not what the Enhance levels on top of it add. The target at the top weighs every level of every rung.
       const lvl = pc.enh + pc.amp, same = [];
-      for (let r = 0; r <= 5; r++) { let o = null; for (const x of opts) if (x.rung === r && x.row.level <= lvl) o = x; if (o) same.push(o); }
+      for (let r = 0; r <= top; r++) { let o = null; for (const x of opts) if (x.rung === r && x.row.level <= lvl) o = x; if (o) same.push(o); }
       let best = null;
       for (const o of same) if (o.gain > 0 && (!best || o.cost / o.gain < best.cost / best.gain)) best = o;
       out[pc.slot] = { crafted, cur, extra, opts, same, best, rungs };
@@ -298,10 +312,10 @@
       const pc = tr.piece, pool = tr.slot.pool, g = st.gear[pc.slot], a = (c.syncCp[pc.slot] || [])[0];
       if (!K.isGoldSlot(pool) || !a || !a.known) continue;
       const outs = K.metricOuts(K.syncOutcomes(A, c.s, c.p, pool, { tier: pc.ilvl, skill: st.skill / 100, skillCp: st.skillCp }), 'cp');
-      const lines = isCrafted(g) ? K.LINES_CRAFTED : K.LINES_DROPPED;
+      const lines = K.linesOf(isCrafted(g), pc.ilvl);
       const held = a.mine.reduce((x, ln) => x + ln.gain, 0) + Math.max(0, lines - a.mine.length) * st.skillCp / K.CP_UNIT; // lines not read are +1 skill lines
       const price = goldPrice(pool);
-      out[pc.slot] = Object.assign(K.goldPlan({ pc, outs, held, lines, price, stone: st.prices.transfer, prices: c.prices }), { track: tr, held, lines, price, mine: a.mine });
+      out[pc.slot] = Object.assign(K.goldPlan({ pc, outs, held, lines, price, stone: K.isHeroic(pc.ilvl) ? st.prices.transferH : st.prices.transfer, prices: c.prices }), { track: tr, held, lines, price, mine: a.mine });
     }
     return out;
   }
@@ -340,17 +354,20 @@
     const ends = [{ ilvl: pc.ilvl, road: null, five: wornCrafted }].concat(cr ? cr.rungs.map((x) => ({ ilvl: x.ilvl, rung: x.rung, road: x.road, five: true })) : []);
     for (const P of ends) {
       const sw = K.swap(A, c.s, c.p, pc, P.ilvl, c.prices, 15); if (!sw) continue;
-      const f = K.tierOf(P.ilvl) / K.tierOf(pc.ilvl), stones = K.transferStones(P.ilvl), fixed = hone.cost + stones * st.prices.transfer + (P.road ? P.road.cost : 0);
+      // where the bought piece lands: the worn piece, a crafted Unique rung, the Wise piece a Heroic rung is then made
+      // from (a Transfer craft carries it up), or, when Wise is already worn, the finished Heroic piece (Superior Transfer)
+      const landIlvl = P.road && P.rung >= 6 && P.road.via != null ? K.RUNG_ILVL[P.road.via] : P.ilvl;
+      const f = K.tierOf(P.ilvl) / K.tierOf(pc.ilvl), stones = K.transferStones(landIlvl), stoneCost = K.transferCost(landIlvl, st.prices), fixed = hone.cost + stoneCost + (P.road ? P.road.cost : 0);
       const Fs = P.five ? thin(fifth(P.ilvl), 30) : [null];
       for (const row of sw.rows) for (const x of RQ) for (const F of Fs) {
-        all.push({ cost: fixed + row.cost + x.cost + (F ? F.cost : 0), cp: row.cp + (x.cp - 1) * f + (F ? F.cp - 1 : 0) - gp.held * U, P, row, x, F, f, stones });
+        all.push({ cost: fixed + row.cost + x.cost + (F ? F.cost : 0), cp: row.cp + (x.cp - 1) * f + (F ? F.cp - 1 : 0) - gp.held * U, P, row, x, F, f, stones, stoneCost });
       }
     }
     return pareto(all).map((o) => {
       const R = o.x.R, lineCp = o.cp - o.row.cp;
       return { kind: 'gold', slot: tr.slot, track: tr, plan: gp, cost: o.cost, cp: o.cp,
         gold: { rule: R, level: o.row.level, label: o.row.label, pieces: R.pieces, buy: R.pieces * gp.price, hone: hone.cost, same: K.enhanceBill(o.P.ilvl, 0, 15, c.prices).cost, amp: o.row.cost,
-          stones: o.stones, stoneCost: o.stones * st.prices.transfer, cost: o.cost, cp: o.cp, levelCp: o.row.cp, lineCp, end: o.P, after: o.x.q.parts, afterCost: o.x.q.cost, afterCp: o.x.q.cp * o.f, fifth: o.F ? o.F.r : null } };
+          stones: o.stones, stoneCost: o.stoneCost, cost: o.cost, cp: o.cp, levelCp: o.row.cp, lineCp, end: o.P, after: o.x.q.parts, afterCost: o.x.q.cost, afterCp: o.x.q.cp * o.f, fifth: o.F ? o.F.r : null } };
     });
   }
   /* the cheapest road to any Combat Power. Each piece ends on one level, worn or crafted, with any bar for a crafted
@@ -428,6 +445,9 @@
     if (document.activeElement !== $('f-amp')) $('f-amp').value = fmtN(auto ? marketAmp() : st.prices.amp);
     if (document.activeElement !== $('f-sync')) $('f-sync').value = fmtN(st.prices.sync);
     if (document.activeElement !== $('f-transfer')) $('f-transfer').value = fmtN(st.prices.transfer);
+    if (document.activeElement !== $('f-transferH')) $('f-transferH').value = fmtN(st.prices.transferH);
+    if (document.activeElement !== $('f-ampH')) { $('f-ampH').value = st.prices.ampH != null ? fmtN(st.prices.ampH) : ''; $('f-ampH').placeholder = fmtN(marketAmpH()); }
+    $('ampHHint').textContent = `Kinah. Blank follows ${s && s.ampH ? s.name + '’s lowest listing' : 'two Unique stones'}, and never more than two Unique stones, which transmute into one (${fmtN(marketAmpH())}).`;
     if (document.activeElement !== $('f-gold')) { $('f-gold').value = st.prices.gold != null ? fmtN(st.prices.gold) : ''; $('f-gold').placeholder = fmtN(marketGold('guard')); }
     $('goldHint').textContent = `Kinah. Blank follows ${s && s.gold ? s.name + '’s' : 'Nezekan’s'} lowest listing for each slot (a guard: ${fmtN(marketGold('guard'))}).`;
     const when = market.read ? new Date(market.read).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : null;
@@ -444,8 +464,9 @@
   function setGear(key, patch) {
     const g = Object.assign({}, st.gear[key], patch);
     if (patch.ilvl != null) g.cap = K.ampCap(patch.ilvl);
-    if (patch.amp > 0) g.enh = 15;
-    if (g.enh < 15) g.amp = 0;
+    const E = K.enhMax(g.ilvl);
+    if (patch.amp > 0) g.enh = E;
+    if (g.enh < E) g.amp = 0;
     const pc = K.piece(key, g);
     st.gear[key] = { ilvl: pc.ilvl, enh: pc.enh, amp: pc.amp, cap: pc.cap, name: patch.ilvl != null ? '' : g.name, off: '', lines: patch.ilvl != null ? null : g.lines, crafted: patch.ilvl != null ? null : g.crafted }; // a new item level is another piece
     save(); render();
@@ -456,7 +477,7 @@
     const done = !tr.rows.length, last = pick.last, flat = tr.slot.fam === 'armour' && st.metric === 'dmg';
     const now = h('div', { class: 'now' },
       sel('g-' + key + '-ilvl', K.ILVLS.map((v) => [v, String(v)]), pc.ilvl, 'Item level', (v) => setGear(key, { ilvl: v })),
-      sel('g-' + key + '-enh', Array.from({ length: 16 }, (_, i) => [i, '+' + i]), pc.enh, 'Enhance', (v) => setGear(key, { enh: v, amp: 0 })),
+      sel('g-' + key + '-enh', Array.from({ length: K.enhMax(pc.ilvl) + 1 }, (_, i) => [i, '+' + i]), pc.enh, 'Enhance', (v) => setGear(key, { enh: v, amp: 0 })),
       sel('g-' + key + '-amp', Array.from({ length: pc.cap + 1 }, (_, i) => [i, i ? String(i) : 'none']), pc.amp, 'Amplify', (v) => setGear(key, { amp: v })));
     const to = flat ? h('p', { class: 'to hold', text: 'Enhance and Amplify add no damage' })
       : done ? h('p', { class: 'to hold', text: 'Done: nothing left to raise' })
@@ -471,6 +492,7 @@
       h('div', { class: 'card-top' }, h('h3', { text: tr.slot.name }), g.name ? h('span', { class: 'nm', title: g.name, text: g.name }) : null),
       now, to, flat ? null : dl,
       !flat && tr.rows.some((r) => r.est) ? h('p', { class: 'est', text: 'Attack per level is an estimate at this item level.' }) : null,
+      !flat && tr.rows.some((r) => r.guess) ? h('p', { class: 'est', text: 'Heroic: the chances past +15 are the Asian release’s, and Amplify is taken to cost what a Unique piece’s does. Not confirmed on Global.' }) : null,
       done || flat ? null : h('button', { class: 'btn sm open', type: 'button', onclick: () => { st.tab = key; save(); render(); reveal('piece'); } }, 'Level by level'));
   }
   function offCard(sl) {
@@ -688,7 +710,7 @@
   }
 
   /* ---------- the target ---------- */
-  const goldTo = (o) => (o.level > 15 ? '+15, then Amplify ' + (o.level - 15) : '+15');
+  const goldTo = (o) => (o.level > 15 ? '+15, then ' + o.label : '+15');
   const KIND = { hone: 'Hone', sync: 'Sync', craft: 'Craft', stone: 'Stones', gold: 'Buy' };
   const KIND_NAME = { stone: 'Manastones and Soulstones', hone: 'Honing', gold: 'Buying gold gear', sync: 'Sync', craft: 'Crafting' };
   const stoneName = (type, kind) => K.STONE_PRICE[type][kind][0];
@@ -697,7 +719,7 @@
     if (o.kind === 'hone') return [levelText(pc.enh, pc.amp) + ' → ', h('b', { text: o.row.label })];
     if (o.kind === 'craft') return [h('b', { text: K.RUNGS[o.craft.rung] }), ` (item level ${o.craft.ilvl}) → `, h('b', { text: o.craft.row.label })];
     if (o.kind === 'gold') return [h('b', { text: 'Item level 36 piece' }), ' with ', settleOn(o.gold.rule), ' → ', h('b', { text: '+15' }), ', Transfer', o.gold.end && o.gold.end.road ? [' onto a crafted ', h('b', { text: `${K.RUNGS[o.gold.end.rung]} (${o.gold.end.ilvl})` })] : null,
-      o.gold.level > 15 ? [', then ', h('b', { text: 'Amplify ' + (o.gold.level - 15) })] : null, o.gold.after && o.gold.after.length ? h('span', { class: 'dim', text: `, and Sync ${o.gold.after.length} leftover line${o.gold.after.length > 1 ? 's' : ''}` }) : null];
+      o.gold.level > 15 ? [', then ', h('b', { text: o.gold.label })] : null, o.gold.after && o.gold.after.length ? h('span', { class: 'dim', text: `, and Sync ${o.gold.after.length} leftover line${o.gold.after.length > 1 ? 's' : ''}` }) : null];
     if (o.kind === 'stone') return [h('b', { text: stoneName(o.stone.type, o.grade) }), ` until the set is +${fmtN(o.rule.bar)} or more (now +${fmtN(o.stone.held)})`];
     const ls = ruleLines(o.rule);
     return [o.advice.give ? lineText(o.advice.give) : 'a dead line', ' → ', chips(ls.slice(0, 1), 1), ls.length > 1 ? h('span', { class: 'dim', text: ' or better: ' }) : null, ls.length > 1 ? chips(ls.slice(1).reverse(), 3) : null];
@@ -723,8 +745,10 @@
     } else {
       const cr = o.craft;
       for (const s of cr.road.steps) row(s.name, s.expected < s.cost ? 'skipped one time in four' : s.bill.length + ' materials', '', fmtK(s.expected));
-      row('Transfer the worn piece onto it', `${cr.stones} Transfer Stones, levels and lines kept`, '', fmtK(cr.move));
-      if (cr.row.level > cr.from) row(`Enhance and Amplify to ${cr.row.label}`, 'from ' + (cr.from > 15 ? 'Amplify ' + (cr.from - 15) : '+' + cr.from), '', fmtK(cr.hone));
+      if (cr.stones > 0) row(cr.rung >= 6 && !K.isHeroic(tr.piece.ilvl) ? 'Transfer the worn piece onto the Wise piece' : 'Transfer the worn piece onto it', `${cr.stones} Transfer Stone${cr.stones > 1 ? 's' : ''}${K.isHeroic(tr.piece.ilvl) ? ' (Heroic)' : ''}, levels and lines kept`, '', fmtK(cr.move));
+      else row('Levels and lines', 'carried up by the Transfer craft', '', fmtK(0));
+      if (cr.row.level > cr.from) row(`Enhance and Amplify to ${cr.row.label}`, 'from ' + lvLabel(cr.ilvl, cr.from), '', fmtK(cr.hone));
+      if (cr.guess) row('Estimate', cr.rung >= 6 ? 'Heroic recipe amounts and chances are not confirmed' : 'Heroic chances are not confirmed', '', '');
       if (cr.extra > 0 && cr.line) row(`Its extra line${cr.extra > 1 ? 's' : ''}: ${ruleLines(cr.line).length ? topText(ruleLines(cr.line)[0]) + ' or better' : 'whatever lands'}`, `${trim(cr.extra * cr.line.syncs, 1)} Syncs`, fmtU('cp', cr.lineGain), fmtK(cr.lineCost));
       box.append(h('table', null, tb), goTo('craft'));
     }
@@ -925,6 +949,32 @@
       + (est ? 'Pieces below item level 62, pieces that are not Unique, and bracelets are estimates: their stats are worked out from the levels that were read.' : '');
   }
 
+  /* ---------- Season 2 drops: the worn piece moved onto an Afflicted Bakarma (98) or Ancient Spirit (110) piece ---------- */
+  const DROP98 = { weapon: 1, necklace: 1, earrings: 1, ring: 1 }; // NC's notes: weapons and accessories
+  function renderDrops(c) {
+    const M = c.M, m = st.metric, body = clear($('dropTbl').tBodies[0]), val = (r) => (m === 'cp' ? r.cp / K.CP_UNIT : r.gain);
+    clear($('dropTbl').tHead).append(h('tr', null, h('th', { text: 'Piece' }), h('th', { text: 'Today' }), h('th', { text: 'Onto' }), h('th', { class: 'r', text: 'Adds' }), h('th', { class: 'r', text: 'Transfer' }), h('th', { class: 'r', text: M.short })));
+    let n = 0;
+    for (const tr of c.tracks) {
+      const pc = tr.piece, pool = tr.slot.pool, g = st.gear[pc.slot]; if (pool === 'bracelet') continue;
+      const sl = c.sync[pc.slot], held = sl && sl[0] && sl[0].mine ? sl[0].mine.reduce((a, ln) => a + (ln.key ? ln.gain : 0), 0) : 0;
+      for (const [ilvl, name] of [[98, 'Afflicted Bakarma'], [110, 'Ancient Spirit']]) {
+        if (pc.ilvl >= ilvl || (ilvl === 98 && !DROP98[pool]) || K.isHeroic(pc.ilvl)) continue;
+        const sw = K.swap(A, c.s, c.p, pc, ilvl, c.prices, pc.enh + pc.amp); if (!sw) continue;
+        const same = sw.rows[0], lines = held * (K.tierOf(ilvl) / K.tierOf(pc.ilvl) - 1), gain = val(same) + lines, move = moveCost(ilvl), hero = K.isHeroic(ilvl);
+        n++;
+        body.append(h('tr', null, h('td', { class: 'nw' }, h('b', { text: tr.slot.name }), g.name ? h('span', { class: 'sub', text: g.name }) : null),
+          h('td', { class: 'nw', text: `${pc.ilvl}, ${levelText(pc.enh, pc.amp)}` }),
+          h('td', { class: 'nw' }, h('b', { text: `${name} ${ilvl}` }), h('span', { class: 'sub', text: (hero ? 'Heroic' : 'Unique') + ', kept at ' + same.label })),
+          h('td', { class: 'r' }, h('b', { text: fmtU(m, gain) }), lines > 0 ? h('span', { class: 'sub', text: `${fmtU(m, lines)} of it from your lines` }) : null),
+          h('td', { class: 'r' }, fmtK(move), h('span', { class: 'sub', text: `${K.transferStones(ilvl)} ${hero ? 'Heroic stone' : 'stones'}` })),
+          h('td', { class: 'r', text: gain > 0 ? fmtR(move / gain / 100) : '—' })));
+      }
+    }
+    if (!n) body.append(h('tr', null, h('td', { colspan: 6, class: 'dim', text: 'Nothing charted sits below these.' })));
+    $('dropNote').textContent = `Season 2 added two dropped sets. Afflicted Bakarma (item level 98, Unique: weapons and accessories) takes an ordinary Transfer. Ancient Spirit (item level 110, Heroic) takes a Superior Transfer for 1 Transfer Stone (Heroic), worth ${fmtK(st.prices.transferH)} to you: an Amplify level becomes an Enhance level (Amplify 2 lands as +17), and the piece can then go to +20 and Amplify again. Only the Breastplate and Pauldrons drop so far; the rest of the set comes with later Expeditions. The piece itself is not priced. A Heroic piece also holds a fifth line and a fifth Manastone slot, which are not counted here, and your lines are counted at the top of the new item level's range, which takes Soul Binding the piece back up.`;
+  }
+
   /* ---------- Soul Fuse, Arcana, Wings, Titles: Combat Power only, nothing here has a Kinah price ---------- */
   const effCp = (list) => (list || []).reduce((a, e) => a + K.effectCp(e).cp, 0);
   function renderFuse(c) {
@@ -1087,8 +1137,8 @@
     row(`Buy ${trim(o.pieces, 1)} item level 36 piece${o.pieces > 1.05 ? 's' : ''}`, o.rule.need ? `${trim(o.rule.p * 100, o.rule.p < 0.01 ? 2 : 1)}% pass, 9 in 10 by ${fmtN(K.triesBy(o.rule.p, 0.9))}` : 'the first one', '', fmtK(o.buy));
     row('Enhance it to +15', `${fmtK(o.same)} on item level ${end ? end.ilvl : pc.ilvl}`, '', fmtK(o.hone));
     if (end) row(`Craft ${K.RUNGS[end.rung]}`, `item level ${end.ilvl}`, '', fmtK(end.road.cost));
-    row('Transfer onto ' + on, `${o.stones} Transfer Stones`, '', fmtK(o.stoneCost));
-    if (o.level > 15) row(`Amplify ${o.level - 15} on ${on}`, 'after the Transfer', '', fmtK(o.amp));
+    row('Transfer onto ' + (end && end.rung >= 6 && end.road.via != null ? 'the Wise piece it is crafted from' : on), `${o.stones} Transfer Stone${o.stones > 1 ? 's' : ''}`, '', fmtK(o.stoneCost));
+    if (o.level > 15) row(`${o.label} on ${on}`, 'after the Transfer', '', fmtK(o.amp));
     for (const s of o.after || []) row(`Sync a leftover line to ${ruleLines(s.rule).length ? topText(ruleLines(s.rule)[0]) : 'anything'} or better`, `${trim(s.rule.syncs, 1)} Syncs`, '', fmtK(s.rule.kinah));
     if (o.fifth && o.fifth.kinah > 0) row(`Sync its fifth line to ${ruleLines(o.fifth).length ? topText(ruleLines(o.fifth)[0]) : 'anything'} or better`, `${trim(o.fifth.syncs, 1)} Syncs`, '', fmtK(o.fifth.kinah));
     row('Lines', `held +${fmtN(plan.held * K.CP_UNIT)}, new +${fmtN(plan.held * K.CP_UNIT + o.lineCp)}`, fmtU('cp', o.lineCp / K.CP_UNIT), '');
@@ -1132,6 +1182,19 @@
   }
 
   /* ---------- crafting ---------- */
+  /* The Heroic recipes' amounts are guesses until someone reads the craft window: three small fields a rung. */
+  function heroBox(pool, cr) {
+    if (!cr.rungs.some((x) => x.rung >= 6)) return null;
+    const names = ['Wrathful Curse', 'Fearsome Mind', 'Robust Balaur part'], wrap = h('div', { class: 'ctrl-row' });
+    for (const r of [6, 7]) {
+      const d = K.HERO_CRAFT[pool][r - 6], q = (st.heroQty[pool] || {})[r] || [];
+      wrap.append(h('span', { class: 'dim', text: r === 6 ? 'Noble (118):' : 'Splendent Noble (126):' }));
+      names.forEach((nm, i) => wrap.append(h('label', { class: 'ctrl' }, nm, h('input', { type: 'text', inputmode: 'numeric', size: 3, placeholder: String(d[i]), value: q[i] != null ? String(q[i]) : null,
+        onchange: (e) => { const all = (st.heroQty[pool] = st.heroQty[pool] || {}), row = (all[r] = all[r] || [null, null, null]); row[i] = e.target.value === '' ? null : Math.max(0, num(e.target.value)); save(); render(); } }))));
+    }
+    return h('details', { class: 'more' }, h('summary', { text: 'Heroic recipe amounts (guesses: type the real ones)' }), wrap,
+      h('p', { class: 'note', text: 'NC’s notes name the materials but no source lists the amounts yet. Type what the craft window shows for this slot; a blank keeps the guess.' }));
+  }
   function renderCraft(c) {
     const M = c.M, m = st.metric, box = clear($('craftCards'));
     const ws = clear($('f-wtype')); for (const k in K.WEAPONS) ws.append(h('option', { value: k }, K.WEAPONS[k][0])); ws.value = st.wtype;
@@ -1144,7 +1207,7 @@
       else {
         const units = b.gain * 100, rate = b.cost / units;
         to = h('p', { class: 'to' }, h('b', { text: String(b.ilvl) }), ' ', h('span', { class: 'rung', text: K.RUNGS[b.rung] + ', to ' + b.row.label }));
-        row('Materials', fmtK(b.mats)); row(`Transfer (${b.stones} stones)`, fmtK(b.move)); if (b.scale > 0) row(`Held lines at item level ${b.ilvl}`, fmtU(m, b.scale)); if (b.hone > 0) row('Enhance and Amplify', fmtK(b.hone));
+        row('Materials', fmtK(b.mats) + (b.road.guess ? ' (estimate)' : '')); row(b.stones ? `Transfer (${b.stones} stone${b.stones > 1 ? 's' : ''})` : 'Transfer', b.stones ? fmtK(b.move) : 'carried by the craft'); if (b.scale > 0) row(`Held lines at item level ${b.ilvl}`, fmtU(m, b.scale)); if (b.hone > 0) row('Enhance and Amplify', fmtK(b.hone));
         if (b.extra > 0 && b.line) row(`Sync ${b.extra > 1 ? b.extra + ' extra lines' : 'the extra line'}`, `${fmtK(b.lineCost)} (${fmtU(m, b.lineGain)})`);
         row('Whole road', fmtK(b.cost)); row('Adds', fmtU(m, b.gain)); row(M.short, fmtR(rate));
         verdict = h('p', { class: 'verdict' + (rate <= c.lam ? ' yes' : '') , text: rate <= c.lam ? 'Worth it at your price' : `Craft once your other steps cost more than ${fmtR(rate)} ${M.per}` });
@@ -1153,21 +1216,21 @@
           tb.append(h('tr', { class: bo === b ? 'best' : null }, h('td', { text: `${bo.ilvl} to ${bo.row.label}` }), h('td', { class: 'r', text: fmtK(bo.mats) }), h('td', { class: 'r', text: fmtK(bo.cost) }), h('td', { class: 'r', text: fmtU(m, bo.gain) }), h('td', { class: 'r', text: bo.gain > 0 ? fmtR(bo.cost / bo.gain / 100) : '—' })));
         }
         const bill = h('ul', { class: 'bill' });
-        for (const s of b.road.steps) bill.append(h('li', null, h('b', { text: `${s.ilvl} ${s.name}: ${fmtK(s.cost)}` }), s.expected < s.cost ? ' (free one time in four) ' : ' ', s.bill.map((x) => `${x.qty} ${x.name}`).join(', ')));
+        for (const s of b.road.steps) bill.append(h('li', null, h('b', { text: `${s.ilvl} ${s.name}: ${fmtK(s.cost)}` }), s.expected < s.cost ? ' (free one time in four) ' : ' ', s.rung >= 6 ? 'the ' + (s.rung === 6 ? 'Wise' : 'Noble') + ' piece, ' : '', s.bill.map((x) => `${x.qty} ${x.name}${x.guess ? ' (guess)' : ''}`).join(', ')));
         more = h('details', { class: 'more' }, h('summary', { text: 'Every rung, and the bill' }),
           h('div', { class: 'tbl-wrap' }, h('table', null, h('thead', null, h('tr', null, h('th', { text: 'Rung' }), h('th', { class: 'r', text: 'Materials' }), h('th', { class: 'r', text: 'Whole road' }), h('th', { class: 'r', text: M.gainHead }), h('th', { class: 'r', text: M.short }))), tb)), bill);
       }
       box.append(h('article', { class: 'card craft' + (b && b.cost / b.gain / 100 <= c.lam ? ' go' : '') },
         h('div', { class: 'card-top' }, h('h3', { text: tr.slot.name }), h('span', { class: 'nm', text: `now ${tr.piece.ilvl}, ${levelText(tr.piece.enh, tr.piece.amp)}` })),
-        to, b ? dl : null, verdict, flag, more));
+        to, b ? dl : null, verdict, flag, more, heroBox(tr.slot.pool, cr)));
     }
     const mb = clear($('matGrid'));
     for (const k in K.MATS) {
       if (k.slice(0, 5) === 'base_' && K.WEAPONS[k.slice(5)] && k.slice(5) !== st.wtype) continue;
-      mb.append(h('label', { class: 'mat' }, h('span', { text: K.MATS[k][0] }), h('input', { type: 'text', inputmode: 'numeric', placeholder: fmtN(K.MATS[k][1]), value: st.mats[k] != null ? fmtN(st.mats[k]) : null,
+      mb.append(h('label', { class: 'mat' }, h('span', { text: K.MATS[k][0] }), h('input', { type: 'text', inputmode: 'numeric', placeholder: fmtN(serverMats()[k] > 0 ? serverMats()[k] : K.MATS[k][1]), value: st.mats[k] != null ? fmtN(st.mats[k]) : null,
         onchange: (e) => { if (e.target.value === '') delete st.mats[k]; else st.mats[k] = Math.max(0, num(e.target.value)); save(); render(); } })));
     }
-    $('craftNote').textContent = `Each card shows the rung with the lowest cost for what it adds. The worn piece is Transferred onto the new one, so its Enhance and Amplify levels and its lines come along for ${K.transferStones(102)} Transfer Stones (${fmtK(moveCost(102))} at your worth for a stone) and nothing is Enhanced again. A crafted piece holds a fifth line, which arrives at random and gets a Sync plan. A base rung is crafted from an Artisan’s piece, so nothing below it is billed; great success (25%) is taken to hand over the Splendent rung for nothing, and a craft is taken never to fail.`;
+    $('craftNote').textContent = `Each card shows the rung with the lowest cost for what it adds. The worn piece is Transferred onto the new one, so its Enhance and Amplify levels and its lines come along for ${K.transferStones(102)} Transfer Stones (${fmtK(moveCost(102))} at your worth for a stone) and nothing is Enhanced again. A crafted piece holds a fifth line, which arrives at random and gets a Sync plan. A base rung is crafted from an Artisan’s piece, so nothing below it is billed; great success (25%) is taken to hand over the Splendent rung for nothing, and a craft is taken never to fail. Season 2: the two Heroic rungs, Noble (118) and Splendent Noble (126), are Transfer crafts made from the Wise piece, so the road to them is the Wise rung, a Transfer onto it, and then the craft carries levels and lines up (Amplify 5 lands as +20). Their recipe amounts are guesses you can type over in each card, and a Heroic piece’s chances past +15 are the Asian release’s.`;
   }
 
   /* ---------- lookup ---------- */
@@ -1186,9 +1249,10 @@
       for (const sl of K.SLOTS) {
         const g = byPos[sl.pos[0]];
         if (!g) { st.gear[sl.key] = Object.assign({}, st.gear[sl.key], { name: '', lines: null, off: 'Nothing is worn in this slot.' }); continue; }
-        const ok = g.grade === 'Unique' && g.capEnh === 15 && K.ILVLS.indexOf(g.ilvl) >= 0;
+        const grade = g.gradeName || g.grade; // the list's `grade` calls Heroic gear Epic; the piece's own gradeName is right
+        const ok = K.ILVLS.indexOf(g.ilvl) >= 0 && g.capEnh === K.enhMax(g.ilvl) && (grade === 'Unique' || grade === 'Heroic') && (grade === 'Heroic') === K.isHeroic(g.ilvl);
         const stn = { stones: cleanStones(g.stones), stoneSlots: g.stoneSlots || 0 };
-        if (!ok) { st.gear[sl.key] = { ilvl: 86, enh: 0, amp: 0, cap: 5, name: g.name, stones: stn.stones, stoneSlots: stn.stoneSlots, lines: null, real: g.ilvl > 0 ? { ilvl: g.ilvl, enh: Math.min(15, g.enh || 0), amp: g.amp || 0 } : null, off: `${g.gradeName || g.grade}, item level ${g.ilvl}: not charted. The costs here are read for Unique gear at item level 62 and up.` }; skipped.push(g.name); continue; }
+        if (!ok) { st.gear[sl.key] = { ilvl: 86, enh: 0, amp: 0, cap: 5, name: g.name, stones: stn.stones, stoneSlots: stn.stoneSlots, lines: null, real: g.ilvl > 0 ? { ilvl: g.ilvl, enh: Math.min(20, g.enh || 0), amp: g.amp || 0 } : null, off: `${g.gradeName || g.grade}, item level ${g.ilvl}: not charted. The costs here are read for Unique and Heroic gear at item level 62 and up.` }; skipped.push(g.name); continue; }
         const pc = K.piece(sl.key, { ilvl: g.ilvl, enh: g.enh, amp: g.amp, cap: g.capAmp });
         st.gear[sl.key] = { ilvl: pc.ilvl, enh: pc.enh, amp: pc.amp, cap: pc.cap, name: g.name, off: '', crafted: null, rate: g.rate, fused: (g.lines || []).some((l) => l.added), stones: stn.stones, stoneSlots: stn.stoneSlots,
           lines: cleanLines((g.lines || []).map((l) => ({ name: l.name, value: parseFloat(l.value), pct: /%/.test(String(l.value)) }))) };
@@ -1219,7 +1283,7 @@
   function render() {
     syncRail();
     const c = C = ctx();
-    renderTarget(c); renderGrow(c); renderPlan(c); renderPiece(c); renderSyncPieces(c); renderSync(c); renderGold(c); renderUp(c); renderCraft(c); renderStones(c); renderExtra(); renderFuse(c); renderArcana(); renderWings(); renderTitles(); renderLadder(c);
+    renderTarget(c); renderGrow(c); renderPlan(c); renderPiece(c); renderSyncPieces(c); renderSync(c); renderGold(c); renderUp(c); renderDrops(c); renderCraft(c); renderStones(c); renderExtra(); renderFuse(c); renderArcana(); renderWings(); renderTitles(); renderLadder(c);
   }
   /* ---------- tabs: one feature on screen at a time. Every section keeps its id, so old #links still land. ---------- */
   const TABS = { target: ['target'], hone: ['plan', 'piece', 'ladder'], sync: ['syncs'], stones: ['stones'], gold: ['gold'], craft: ['upgrade', 'craft'],
@@ -1256,7 +1320,7 @@
     $('saved').addEventListener('change', (e) => { if (!e.target.value) return; keep(); loadChar(e.target.value); save(); fillRail(); render(); $('lookupNote').textContent = st.who ? 'Last read: ' + st.who : 'Set by hand.'; });
     $('saveBtn').addEventListener('click', () => { if (saveChar()) { save(); fillRail(); } else { $('sheetNote').textContent = 'Type a character name under "Read your gear" first, then press Save.'; $('f-name').focus(); } });
     $('delBtn').addEventListener('click', () => { st.saves = st.saves.filter((x) => x.id !== st.cur); st.cur = ''; save(); fillRail(); });
-    for (const id of ['f-lam', 'f-amp', 'f-sync', 'f-transfer', 'f-gold', 'f-cp', 'f-target']) $(id).addEventListener('blur', () => { syncRail(); render(); });
+    for (const id of ['f-lam', 'f-amp', 'f-ampH', 'f-sync', 'f-transfer', 'f-transferH', 'f-gold', 'f-cp', 'f-target']) $(id).addEventListener('blur', () => { syncRail(); render(); });
     $('f-server').addEventListener('change', (e) => { st.server = e.target.value; save(); render(); });
     $('f-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') lookup(); });
     $('f-name').addEventListener('input', (e) => { st.name = e.target.value.slice(0, 24); save(); });
@@ -1273,6 +1337,8 @@
     bindNum('f-enh', (v) => { st.prices.enh = v || 0; });
     bindNum('f-sync', (v) => { st.prices.sync = v || 0; });
     bindNum('f-transfer', (v) => { st.prices.transfer = v || 0; });
+    bindNum('f-transferH', (v) => { st.prices.transferH = v || 0; });
+    bindNum('f-ampH', (v) => { st.prices.ampH = v; });
     bindNum('f-gold', (v) => { st.prices.gold = v; });
     bindNum('f-critBuff', (v) => { st.critBuff = v || 0; });
     bindNum('f-skill', (v) => { st.skill = v || 0; });

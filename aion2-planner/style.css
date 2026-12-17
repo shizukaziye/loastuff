@@ -172,7 +172,7 @@ details#syncOdds .ctrl-row { margin-top: 12px; }
   .tg-sum { margin-left: 0; text-align: left; width: 100%; }
   .step-more { margin-left: 8px; }
 }
-#upTbl td .sub { display: block; font-size: .72rem; color: var(--muted); font-weight: 400; }
+#upTbl td .sub, #dropTbl td .sub { display: block; font-size: .72rem; color: var(--muted); font-weight: 400; }
 .rail-head .quick .btn:disabled { opacity: .45; cursor: default; }
 .ctrl input[type="text"] { width: 124px; }
 .mat input { text-align: right; }
