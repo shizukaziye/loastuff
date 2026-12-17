@@ -85,7 +85,7 @@
     for (const s of K.SLOTS) gear[s.key] = { ilvl: 86, enh: 10, amp: 0, cap: 5, name: '', off: '', lines: null, crafted: null };
     return { v: 1, mv: 2, pv: 2, sheet: DEFAULT, metric: 'cp', cp: 0, target: 0, wtype: 'bow', keep: false, skillCp: 0, mats: {}, open: '', saves: [], cur: '', cls: '', lam: { dmg: METRIC.dmg.start, cp: METRIC.cp.start }, server: '1102', name: '',
       prices: { amp: null, enh: 30, sync: 500000, transfer: K.TRANSFER_WORTH, gold: null }, critBuff: critBuffOf(DEFAULT), skill: 0, held: 0, tier: 94, tab: 'weapon', pool: 'weapon', gear, extra: [], coll: cleanColl(null), stonePrice: {}, who: '',
-      skills: null, boards: null, grow: { stigma: false, board: false, ariel: false }, pts: K.STIGMA_POINTS, crystals: K.CRYSTALS.stat, arielCrystals: K.CRYSTALS.ariel };
+      skills: null, boards: null, grow: { stigma: false, board: false, ariel: false, marchutan: false }, pts: K.STIGMA_POINTS, crystals: K.CRYSTALS.stat, arielCrystals: K.CRYSTALS.ariel, marchutanCrystals: K.CRYSTALS.marchutan };
 
   }
   /* a piece's Soul Binding lines as the lookup read them: [{ name, value, pct }], or null when set by hand */
@@ -151,7 +151,7 @@
     // the lookup's own lists, kept as read
     if (Array.isArray(d.skills) && Array.isArray(d.boards)) { b.skills = d.skills; b.boards = d.boards; }
     if (d.grow) for (const k in b.grow) b.grow[k] = !!d.grow[k];
-    for (const k of ['pts', 'crystals', 'arielCrystals']) if (d[k] >= 0 && d[k] !== null) b[k] = Math.round(Number(d[k]));
+    for (const k of ['pts', 'crystals', 'arielCrystals', 'marchutanCrystals']) if (d[k] >= 0 && d[k] !== null) b[k] = Math.round(Number(d[k]));
     if (d.gear) for (const s of K.SLOTS) {
       const g = d.gear[s.key]; if (!g) continue;
       const pc = K.piece(s.key, g);
@@ -798,11 +798,12 @@
   let growMemo = { key: '', boards: null, val: null };
   function growCalc() {
     if (!st.boards || !st.skills) return null;
-    const key = [st.cp, st.pts, st.crystals, st.arielCrystals].join('|');
+    const key = [st.cp, st.pts, st.crystals, st.arielCrystals, st.marchutanCrystals].join('|');
     if (growMemo.boards === st.boards && growMemo.key === key) return growMemo.val;
     K.tune(st.cp);
     const val = { stigma: K.stigmaPlan(st.skills, st.pts), stat: K.boardPlan(st.boards, st.skills, 'stat', st.crystals),
-      ariel: K.boardPlan(st.boards, st.skills, 'ariel', st.arielCrystals), azphel: K.boardPlan(st.boards, st.skills, 'azphel', 0) };
+      ariel: K.boardPlan(st.boards, st.skills, 'ariel', st.arielCrystals), azphel: K.boardPlan(st.boards, st.skills, 'azphel', 0),
+      marchutan: K.boardPlan(st.boards, st.skills, 'marchutan', st.marchutanCrystals) };
     growMemo = { key, boards: st.boards, val };
     return val;
   }
@@ -812,10 +813,10 @@
     const out = [], sg = g.stigma;
     out.push({ key: 'stigma', name: 'Stigma', cp: sg.best.gain, cost: `${fmtN(sg.best.pts)} points`,
       what: sg.rows.filter((r) => r.to > r.level).map((r) => [h('b', { text: r.name || 'Empty slot' }), ` ${r.level} → ${r.to}`]) });
-    for (const [key, name] of [['stat', 'Stat boards'], ['ariel', 'Ariel']]) {
+    for (const [key, name] of [['stat', 'Stat boards'], ['ariel', 'Ariel'], ['marchutan', 'Marchutan']]) {
       const p = g[key]; if (!p || !p.best) continue;
       const more = p.best.spent - p.spent;
-      out.push({ key: key === 'stat' ? 'board' : 'ariel', name, cp: p.best.gain, cost: (more > 0 ? `${fmtN(more)} crystals` : 'no crystals') + (p.best.drop.length ? ' + reset' : ''),
+      out.push({ key: key === 'stat' ? 'board' : key, name, cp: p.best.gain, cost: (more > 0 ? `${fmtN(more)} crystals` : 'no crystals') + (p.best.drop.length ? ' + reset' : ''),
         what: [[`open ${p.best.take.length} node${p.best.take.length === 1 ? '' : 's'}`, p.best.drop.length ? `, close ${p.best.drop.length}` : '']] });
     }
     return out;
@@ -877,6 +878,7 @@
     tile('Stigma', '+' + fmtN(sg.cp), `+${fmtN(sg.best.gain)} at ${fmtN(st.pts)} points · +${fmtN(sg.full.gain)} all at 20`);
     if (g.stat) tile('Stat boards', '+' + fmtN(g.stat.cp), `+${fmtN(g.stat.best.gain)} at ${fmtN(g.stat.best.budget)} crystals · +${fmtN(g.stat.full.gain)} full`);
     if (g.ariel) tile('Ariel', '+' + fmtN(g.ariel.cp), `+${fmtN(g.ariel.best.gain)} at ${fmtN(g.ariel.best.budget)} crystals · +${fmtN(g.ariel.full.gain)} full`);
+    if (g.marchutan) tile('Marchutan', '+' + fmtN(g.marchutan.cp), g.marchutan.spent ? `+${fmtN(g.marchutan.best.gain)} at ${fmtN(g.marchutan.best.budget)} crystals · +${fmtN(g.marchutan.full.gain)} full` : `not started · +${fmtN(g.marchutan.best.gain)} at ${fmtN(g.marchutan.best.budget)} crystals`);
     if (g.azphel) tile('Azphel', '+' + fmtN(g.azphel.cp), 'PvP stats add no Combat Power');
     // Stigma: one row a slot
     const sb = h('div', { class: 'grow-block' });
@@ -896,8 +898,9 @@
     body.append(sb);
     if (g.stat) body.append(boardBlock('Daevanion: Nezekan, Zikel, Vaizel, Triniel', g.stat, 'f-crystals', 'crystals'));
     if (g.ariel) body.append(boardBlock('Daevanion: Ariel', g.ariel, 'f-arielCrystals', 'arielCrystals'));
+    if (g.marchutan) body.append(boardBlock('Daevanion: Marchutan', g.marchutan, 'f-marchutanCrystals', 'marchutanCrystals'));
     $('growNote').textContent = 'Read from NC’s lookup. Combat Power per skill level is what Aion 2 Maps’ Build Analyzer shows for every character. '
-      + 'A node’s stats are priced for the average character at your Combat Power; Boss Damage Tolerance is read on one character. The best route is a search, not a proof, and it chases Combat Power only: it will close a damage node for a skill level. A reset costs 500 Kinah a node.';
+      + 'A node’s stats are priced for the average character at your Combat Power; Boss Damage Tolerance is read on one character. On Marchutan, Weapon Damage Tolerance and HP increase are guesses, and Endurance and Restoration count as 0. The best route is a search, not a proof, and it chases Combat Power only: it will close a damage node for a skill level. A reset costs 500 Kinah a node.';
   }
 
   /* ---------- below item level 86 ---------- */

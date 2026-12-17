@@ -771,16 +771,23 @@
     // names titles and wings use for stats the boards name differently (same weights)
     'accuracy bonus': 'acc', 'evasion bonus': 'evasion', 'block': 'block', 'defense (other)': 'def', 'front attack': 'flatPos', 'back attack': 'flatPos',
     'critical attack': 'flatCrit', 'front attack critical hit': 'flatPosCrit', 'back attack critical hit': 'flatPosCrit', 'natural hp regen': 'hpRegen',
-    'natural mp regen': 'mpRegen', 'move speed': 'moveSpeed'
+    'natural mp regen': 'mpRegen', 'move speed': 'moveSpeed',
+    // Marchutan (Season 2, 2026-12-16). GUESSED, nobody has priced these: Weapon Damage Tolerance as Damage Tolerance,
+    // 1% HP increase as 250 HP. Endurance, Restoration and their Penetrations are not in the table and count as 0.
+    'weapon damage tolerance': ['tol', 1], 'hp increase': ['hp', 250]
   };
-  const BOARD_GROUPS = { stat: [71, 72, 73, 74], ariel: [75], azphel: [76] };
-  const CRYSTALS = { stat: 416, ariel: 180, azphel: 146 }; // what the game hands out today (Aion 2 Maps, 2026-12-15)
+  /* The pools, by the board's name: board ids differ by class (a Cleric's are 71 to 77, a Ranger's 31 to 37). */
+  const BOARD_GROUPS = { stat: ['Nezekan', 'Zikel', 'Vaizel', 'Triniel'], ariel: ['Ariel'], azphel: ['Azphel'], marchutan: ['Marchutan'] };
+  // what the game hands out today (Aion 2 Maps: stat, Ariel, Azphel 2026-12-15; Marchutan 2026-12-17, 90 once Dying Dramata's Nest opens)
+  const CRYSTALS = { stat: 416, ariel: 180, azphel: 146, marchutan: 45 };
+  const boardIds = (boards, group) => (boards || []).filter((b) => (BOARD_GROUPS[group] || []).indexOf(b.name) >= 0).map((b) => b.id);
   function effectCp(desc) {
     const m = /^(.*?)\s*\+\s*([\d.,]+)\s*(%?)$/.exec(String(desc || ''));
     if (!m) return { cp: 0, guess: false };
-    const key = BOARD_W[m[1].trim().toLowerCase()];
-    if (!key) return { cp: 0, guess: false };
-    return { cp: (CPL[key] || 0) * Number(m[2].replace(/,/g, '')), guess: !!CPL_GUESS[key] };
+    const w = BOARD_W[m[1].trim().toLowerCase()];
+    if (!w) return { cp: 0, guess: false };
+    const key = Array.isArray(w) ? w[0] : w, f = Array.isArray(w) ? w[1] : 1; // [key, factor] is a guess
+    return { cp: (CPL[key] || 0) * f * Number(m[2].replace(/,/g, '')), guess: Array.isArray(w) || !!CPL_GUESS[key] };
   }
 
   /* One pool of boards as a graph. `boards` and `skills` come from the lookup. A skill node is worth the level it
@@ -888,7 +895,7 @@
   }
   /* everything on one pool: what is open, what every node would add, the best board at the crystals that exist */
   function boardPlan(boards, skills, group, crystals) {
-    const M = boardModel(boards, skills, BOARD_GROUPS[group]);
+    const M = boardModel(boards, skills, boardIds(boards, group));
     if (!M.nodes.length) return null;
     const now = M.now(), all = M.state(M.nodes.map(() => true)), base = M.value(now);
     const cap = Math.max(0, Number(crystals) || 0);
@@ -1036,7 +1043,7 @@
     BASE, baseOf, baseAt, heldAt, LINES_CRAFTED, LINES_DROPPED, CRAFT, RUNGS, WEAPONS, MATS, rungOf, rungBill, craftRoad, swap, cheapest, POOLS, POOL_NAMES, TIER, tierOf, LINE_KEYS, BIND_STEPS,
     tries, enhOdds, ampCap, table, nearestIlvl, piece, steps, attemptCost, track, stretches, plan, syncOutcomes, syncRules, bestSync, cheapestSync, syncAdvice, dropKeys, chased,
     STIGMA_CAP, STIGMA_SLOTS, STIGMA_POINTS, SHARD_KINAH, SHARDS_FOR_KINAH, stigmaPts, stigmaCost, skillStep, skillCp, stigmaPlan,
-    NODE_COST, BOARD_W, BOARD_GROUPS, CRYSTALS, effectCp, boardModel, nodeGain, nodeLoss, reach, bestBoard, boardPlan };
+    NODE_COST, BOARD_W, BOARD_GROUPS, CRYSTALS, boardIds, effectCp, boardModel, nodeGain, nodeLoss, reach, bestBoard, boardPlan };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.A2K = api;
