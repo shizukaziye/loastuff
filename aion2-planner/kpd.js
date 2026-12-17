@@ -328,10 +328,12 @@
     chest: armour(22, 32, [W('db', 'Damage Boost', 3, 5.35, 6.22), W('perfect', 'Perfect Chance', 1.2, 4.72, 5.5)]),
     gloves: armour(12, 21, [W('combatSpeed', 'Combat Speed', 3, 5.9, 6.86), W('perfect', 'Perfect Chance', 1.2, 2.75, 3.23)]),
     legs: armour(20, 30, [W('perfect', 'Perfect Chance', 1.2, 4.33, 5.05), W('atkInc', 'Attack Increase', 1.2, 1.92, 2.28)]),
-    boots: armour(16, 25, [W('perfect', 'Perfect Chance', 1.2, 3.54, 4.14)]),
+    // Move Speed adds no damage but 300 Combat Power a 1%. Its weight and range are NOT read: the range is set so an
+    // item level 86 piece tops near what worn ones show (boots 9.7%, earrings 5.9%).
+    boots: armour(16, 25, [W('perfect', 'Perfect Chance', 1.2, 3.54, 4.14), W('moveSpeed', 'Move Speed', 3, 8.8, 10.16, e)]),
     cloak: armour(14, 23, [W('dbl', 'Double Chance', 1.2, 1.4, 1.68), W('atkInc', 'Attack Increase', 1.2, 1.4, 1.68)]),
     necklace: [W('combatSpeed', 'Combat Speed', 2, 3.54, 4.14), W('might', 'Might', 2, 10, 19), W('precision', 'Precision', 2, 10, 19), W('atk', 'Attack', 6, 25, 36), W('critHit', 'Critical Hit', 6, 38, 54, e)],
-    earrings: [W('might', 'Might', 2, 8, 16), W('precision', 'Precision', 2, 8, 16), W('atk', 'Attack', 6, 22, 32), W('critHit', 'Critical Hit', 6, 33, 48, e)],
+    earrings: [W('moveSpeed', 'Move Speed', 2, 5.3, 6.2, e), W('might', 'Might', 2, 8, 16), W('precision', 'Precision', 2, 8, 16), W('atk', 'Attack', 6, 22, 32), W('critHit', 'Critical Hit', 6, 33, 48, e)],
     ring: [W('might', 'Might', 2, 6, 14), W('precision', 'Precision', 2, 6, 14), W('atk', 'Attack', 6, 17, 27), W('critHit', 'Critical Hit', 6, 27, 38)],
     // Eight deity stats at 12.5 each: Justice, Freedom, Illusion, Life, Destruction, Death, Wisdom and Destiny. A bracelet
     // cannot roll Time or Space (Shizu, 2026-12-15). Damage Math prices five of the eight; Freedom, Life and Destiny
@@ -349,7 +351,7 @@
   const TIER = { 78: 0.916, 86: 0.958, 94: 1, 98: 1.028, 102: 1.055, 110: 1.2, 118: 1.2, 126: 1.27 };
   // below 78 nothing is read: the same slope carried down (0.874 at 70, 0.832 at 62)
   const tierOf = (ilvl) => TIER[ilvl] || (ilvl < 78 ? 0.916 - 0.042 * (78 - ilvl) / 8 : 1);
-  const PCT = { db: 1, combatSpeed: 1, wdb: 1, multiHit: 1, dbl: 1, atkInc: 1, critDmg: 1, perfect: 1 };
+  const PCT = { moveSpeed: 1, db: 1, combatSpeed: 1, wdb: 1, multiHit: 1, dbl: 1, atkInc: 1, critDmg: 1, perfect: 1 };
 
   /* every outcome of one Sync on a slot: lines at the top of their range (what a piece bound to 100% reads).
      opts: { tier, skill: damage a +1 skill line is worth, as a fraction } */
@@ -406,7 +408,7 @@
     'might': 'might', 'precision': 'precision', 'multi-hit chance': 'multiHit', 'front attack': 'flatPos', 'back attack': 'flatPos',
     'critical attack': 'flatCrit', 'double chance': 'dbl', 'attack increase': 'atkInc', 'critical damage boost': 'critDmg', 'perfect chance': 'perfect',
     'time [siel]': 'time', 'wisdom [lumiel]': 'wisdom', 'destruction [zikel]': 'destruction', 'death [triniel]': 'death',
-    'illusion [kaisinel]': 'illusion', 'justice [nezekan]': 'justice' };
+    'illusion [kaisinel]': 'illusion', 'justice [nezekan]': 'justice', 'move speed': 'moveSpeed' };
 
   /* The Sync plan for one piece: which line to give up, where to set the bar, and a rough rating of how much it
      matters. o: { tier (the piece's item level), skill, cost (Kinah a Sync), lam (Kinah you pay for 1% damage),
@@ -435,10 +437,12 @@
     let outs = metricOuts(syncOutcomes(A2, s, p, pool, { tier: o.tier, skill: o.skill, skillCp: o.skillCp }), metric);
     const base = A2.dmg(s, p), known = Array.isArray(o.lines);
     const worth = (key, v) => (metric === 'cp' ? lineCp(key, v) / CP_UNIT : A2.gain1(s, p, key, v, base));
+    // a held line the Sync list does not carry (Defense, HP, resists ...) still has Combat Power: priced as on a board node
+    const other = (ln) => (metric === 'cp' ? effectCp(`${ln.name} +${parseFloat(ln.value) || 0}`).cp / CP_UNIT : 0);
     const mine = !known ? [] : o.lines.map((ln, i) => {
       const key = LINE_KEYS[String(ln.name || '').trim().toLowerCase()] || null, v = Number(ln.value) || 0;
       const top = key && outs.find((x) => x.k === key);
-      const now = key ? worth(key, v) : 0;
+      const now = key ? worth(key, v) : other(ln);
       return { name: ln.name, value: ln.value, pct: !!ln.pct, key, i, gain: Math.max(0, top ? Math.max(top.gain, now) : now) };
     });
     // weakest first; o.rank picks the line to give up (0 = the weakest, 1 = the next, ...)
