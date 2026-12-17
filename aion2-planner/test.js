@@ -375,5 +375,26 @@ const amps = Object.values(market.servers).map((x) => x.amp).filter((x) => x > 0
 check('prices.json holds most servers', amps.length, 50, 200);
 check('every Amplify Stone price is a sane number', amps.every((x) => x > 1000 && x < 1e8) ? 1 : 0, 1, 1);
 
+// ---------- 9. the compare page's model ----------
+{
+  const C = require('./compare/model.js');
+  const pc = (o) => Object.assign({ pos: 1, name: 'Bow', ilvl: 102, enh: 15, amp: 0, main: [{ name: 'Attack', value: '512', extra: '174' }], lines: [], stones: [], skills: [] }, o);
+  const who = (cp, gear, extra) => Object.assign({ character: { name: 'x', cp }, gear, skills: [], boards: [], arcana: [], titles: {} }, extra);
+  const a = who(200000, [pc({ amp: 5, main: [{ name: 'Attack', value: '512', extra: '174' }, { name: 'Damage Boost', value: '0%', extra: '5%', amp: true }], lines: [{ name: 'Combat Speed', value: '13%' }, { name: 'Might', value: '32', added: 1 }],
+    stones: [{ name: 'Damage Boost', value: '+100' }] })], { skills: [{ name: 'S', kind: 'stigma', level: 20 }, { name: 'A', kind: 'active', level: 12 }] });
+  const b = who(190000, [pc({})]);
+  const r = C.compare(K, a, b), row = (k) => r.rows.find((x) => x.key === k);
+  near('compare: the gap is the lookup\'s own', r.gap, 10000, 0);
+  near('compare: the same piece is worth the same on both sides', row('ilvl').d + row('enh').d, 0, 1e-9);
+  near('compare: Amplify is 5% Damage Boost', row('amp').d, 5 * K.CPL.db, 1e-6);
+  near('compare: a Sync line', row('sync').d, 13 * K.CPL.combatSpeed, 1e-6);
+  near('compare: a fused line sits in its own row', row('fuse').d, 32 * K.CPL.might, 1e-6);
+  near('compare: a +100 Boost stone is 1%', row('stones').d, K.CPL.db, 1e-6);
+  near('compare: Stigma and skill levels', row('stigma').d + row('active').d, K.skillCp('stigma', 20) + K.skillCp('active', 12), 1e-6);
+  near('compare: what is counted and what is not add up to the gap', r.seen.d + r.rest, r.gap, 1e-6);
+  check('compare: rows are sorted by size', r.rows.every((x, i) => !i || Math.abs(r.rows[i - 1].d) >= Math.abs(x.d)) ? 1 : 0, 1, 1);
+  K.tune(0);
+}
+
 console.log(fails ? `\n${fails} check(s) failed` : '\nall checks pass');
 process.exit(fails ? 1 : 0);

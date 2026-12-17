@@ -26,6 +26,14 @@ The page also loads three files from `/aion2-damage-math/`: `style.css` (the loo
 
 **Bump a file's `?v=` pin in `index.html` whenever that file changes.** The zone caches `.css` and `.js` for hours.
 
+## Compare (`compare/`)
+
+https://www.loseii.com/aion2-planner/compare/?a=NameA&b=NameB&sa=1102&sb=1102
+
+Two characters side by side: where their Combat Power differs, source by source (Shizu, 2026-12-16). Files: `index.html`, `style.css`, `model.js` (`A2CMP`, pure, tested in `../test.js`), `page.js`. It loads `../kpd.js`: **keep that pin equal to the one in the planner's `index.html`.**
+
+`compare(K, a, b)` takes two lookup answers, calls `tune` at the average of the two Combat Powers (so one piece is worth the same on both sides) and prices every stat by name (`STAT` maps NC's names to `CPL` keys). Rows: item level (base stats), Enhance, Amplify, Sync lines, Soul Fuse lines, Manastones, Runes/Amulet/Belt, Active and Passive skill levels, Stigma (five highest), Daevanion stat nodes, Arcana (Pantheon points; Primal Vigor's set), titles worn, titles owned (count x `TITLE_AVG` 26, an estimate). A skill's level already holds what gear lines, Arcana and board nodes add, so those are counted once, under skill levels. `rest` is the real gap minus everything counted: pets, closet, owned wings, Pantheon and the model's own error.
+
 ## The game's numbers (`kpd.js`, top of file)
 
 Read 14 December 2026.
