@@ -17,7 +17,7 @@
 <link rel="stylesheet" href="/shared/tokens.css?v=1">
 <link rel="preload" href="/aion2-damage-math/fonts/marcellus-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/aion2-damage-math/style.css?v=1">
-<link rel="stylesheet" href="style.css?v=18">
+<link rel="stylesheet" href="style.css?v=19">
 </head>
 <body>
 
@@ -91,6 +91,11 @@
           <p class="hint" id="ampHint"></p>
         </div>
         <div class="fld">
+          <label for="f-ampH">Amplify Stone (Heroic)</label>
+          <span class="inp wide"><input type="text" id="f-ampH" inputmode="numeric" autocomplete="off"></span>
+          <p class="hint" id="ampHHint"></p>
+        </div>
+        <div class="fld">
           <label for="f-enh">One Enhance Stone is worth</label>
           <span class="inp"><input type="number" id="f-enh" min="0" step="5" inputmode="numeric"></span>
           <p class="hint">Kinah. They do not trade. Two recipes cap them near 22 to 45; type 0 if you have more than you can use.</p>
@@ -104,6 +109,11 @@
           <label for="f-transfer">One Transfer Stone is worth</label>
           <span class="inp wide"><input type="text" id="f-transfer" inputmode="numeric" autocomplete="off"></span>
           <p class="hint">Kinah. They do not trade. A Transfer takes 2 onto item level 86 to 102, and 1 below that.</p>
+        </div>
+        <div class="fld">
+          <label for="f-transferH">One Transfer Stone (Heroic) is worth</label>
+          <span class="inp wide"><input type="text" id="f-transferH" inputmode="numeric" autocomplete="off"></span>
+          <p class="hint">Kinah. A Superior Transfer onto a Heroic piece takes 1. It does not trade: you pick it from the Ancient Treasure Selection Chest in place of a Rampaging Fearsome Mind, so set what that choice is worth to you.</p>
         </div>
         <div class="fld">
           <label for="f-gold">An item level 36 gold piece costs</label>
@@ -236,7 +246,11 @@
                 <option value="78">78</option>
                 <option value="86">86</option>
                 <option value="94">94</option>
+                <option value="98">98</option>
                 <option value="102">102</option>
+                <option value="110">110 (Heroic)</option>
+                <option value="118">118 (Heroic)</option>
+                <option value="126">126 (Heroic)</option>
               </select>
             </label>
             <label class="ctrl" id="heldCtl">The line you give up is worth
@@ -298,13 +312,21 @@
           </table>
         </div>
         <p class="note" id="upNote"></p>
+        <h3>Season 2 drops: Afflicted Bakarma and Ancient Spirit</h3>
+        <div class="tbl-wrap">
+          <table id="dropTbl">
+            <thead></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p class="note" id="dropNote"></p>
       </div>
     </section>
 
     <section id="craft">
       <div class="sec-head">
         <h2>Crafting: the Dragon Lord ladder</h2>
-        <p>Each slot's crafted line climbs six rungs, item level 62 to 102, and a crafted piece rolls five Soul Binding lines where a dropped one rolls four. Each card prices the whole road for one slot: materials at Nezekan's market, the Transfer that carries your levels and lines over, and the Sync for the extra line.</p>
+        <p>Each slot's crafted line climbs six Unique rungs, item level 62 to 102, and since Season 2 two Heroic ones, Noble Dragon Lord at 118 and Splendent Noble at 126. A crafted piece rolls five Soul Binding lines where a dropped Unique one rolls four. Each card prices the whole road for one slot: materials at Nezekan's market, the Transfer that carries your levels and lines over, and the Sync for the extra line.</p>
       </div>
       <div class="panel">
         <div class="ctrl-row">
@@ -315,7 +337,7 @@
         <div class="cards" id="craftCards"></div>
         <details class="more">
           <summary>Material prices</summary>
-          <p class="note">Lowest listing on Nezekan (NA East), read from aion2.exchange on 15 December 2026. Type over any of them; clear a field to go back to the listed price.</p>
+          <p class="note">Lowest listing on aion2.exchange. The Wrathful materials, the refining stone and the Balaur parts follow your server and refresh every 6 hours; the Radiant materials and the Artisan's pieces are Nezekan (NA East) on 15 December 2026. Type over any of them; clear a field to go back to the listed price.</p>
           <div class="mats" id="matGrid"></div>
         </details>
         <p class="note" id="craftNote"></p>
@@ -447,6 +469,7 @@
         <p><strong>Your price</strong> is the Kinah you would pay for one Combat Power (or 1% damage). Everything cheaper is in the plan under Honing, and the last thing in is the dearest thing you pay for.</p>
         <p><strong>Crafting.</strong> Recipes are the client's, as MetaBot reads them. The rungs at item level 62, 78 and 94 are each crafted from an Artisan's Splendent piece for the slot, not from the rung below, and have a 25% great success that hands over the next rung; the rungs at 70, 86 and 102 are upgrade recipes. The page takes a craft never to fail. The worn piece is Transferred onto the new one, so levels and lines come along and only the fifth line a crafted piece adds is charged a Sync.</p>
         <p><strong>Transfer</strong> moves a piece's Enhance and Amplify levels and its Soul Binding lines onto another Unique piece of the same slot. It always succeeds and costs Transfer Stones only: 2 onto item level 86 to 102, 1 below. The target keeps its own Manastones, and a line is added or removed at random when the two pieces hold different counts. So a new piece never needs Enhancing again.</p>
+        <p><strong>Season 2 and Heroic gear</strong> (16 December 2026). Heroic pieces sit at item level 110 (Ancient Spirit, dropped), 118 (Noble Dragon Lord, crafted) and 126 (Splendent Noble, crafted). A Heroic piece Enhances to +20 and then Amplifies five times with Amplify Stone (Heroic). Levels move between the grades as one number: a Unique piece at Amplify 5 lands as Heroic +20, and Amplify 1 as +16. A Superior Transfer onto a Heroic piece takes 1 Transfer Stone (Heroic). The Noble rungs are Transfer crafts made from the Wise Dragon piece, so they carry its levels and lines with no stone. Item level 98 is the new Unique drop, Afflicted Bakarma. What is still a guess is listed in the table below.</p>
         <p><strong>Gold pieces.</strong> The item level 36 Wisdom and Fantasy sets sell for a little over a million Kinah, roll four fresh lines from the same list as endgame gear, and Enhance to +15 for 5.3M Kinah and 67,000 stones where item level 102 takes 15M and 191,000. The page prices buying pieces until one holds the lines worth settling on, Enhancing it to +15, and Transferring it onto the worn piece, whose lines and levels it replaces. A 36 piece cannot Amplify, so Amplify is bought after the Transfer. The target weighs this against Enhance and Sync on the worn piece, slot by slot. For a far target it goes further: the bought piece can land on a crafted piece instead of the worn one, settle on two, three or four good lines, and have the lines it is left with Synced.</p>
         <p><strong>The Sync rows.</strong> When the lookup has read your gear, the page prices every Soul Binding stat line on each piece, weakest first, and finds the lines worth stopping at for your price. Lines count at the top of their range on both sides. +1 skill lines are left alone, because the page cannot price them. A line the model does not know, such as Accuracy or Move Speed, counts as nothing, so weigh it yourself before you reroll it.</p>
         <p><strong>Combat Power</strong> follows Aion 2 Maps' Build Analyzer, read on 30 characters from 40,000 to 408,000 on 15 December 2026. NCSOFT publishes no formula. What the readings show: offence is one product, 10 x attack x (1 + Attack increase) x (1 + Combat Speed + Double Chance + 0.645 Damage Boost + 0.6 Weapon Damage Boost + 0.3 Critical Damage Boost + 0.26 Multi-hit + 0.2 Perfect), so a point of Attack is worth more the more of the others you have, and 1% of the others is worth more the more Attack you have. A few stats are the same on everyone: 1% Cooldown Reduction or Move Speed 300, a point of Penetration 2, Illusion 31.5. Main and Pantheon stats are the sum of their two effects: a point of Might is a tenth of 1% Attack increase, a point of Wisdom a tenth of 1% Double Chance plus 15. The page knows your total Combat Power, not your own stat sheet, so it uses the average character at your Combat Power (about 21 a point of Attack and 190 for 1% Damage Boost at 172,000). Two characters at one total differ by 7 to 10% on most weights, sometimes 20%. <strong>Still guessed:</strong> Time and Space, which no Sync can roll. Sync lines the tables do not list (Accuracy, Defense, HP and the rest) count as nothing. The plan uses today's weights for every step, so a long road is worth a little more than it says.</p>
@@ -462,6 +485,11 @@
             <tr><td>Enhance Stone worth</td><td>Assumed. They do not trade. 2,500 of them and four bound fragments make one Amplify Stone, and a Conversion recipe turns sealed wings (one kind sells for 225,000 to 350,000) into 10,000. Both put a stone between 22 and 45 Kinah.</td></tr>
             <tr><td>Sync odds</td><td>Line weights read from the client by Aion2Data. A stat's chance is 0.8 times its weight, because one roll in five is a skill line. Ranges are Damage Math's; those marked "estimate" are not read. Of 28 pieces read from the lookup with two or more stat lines, none held the same stat twice, so a card's Sync plan takes the stats you keep off the list. Below item level 78 the ranges are scaled down on the same slope, which is a guess.</td></tr>
             <tr><td>Sync cost</td><td>Assumed. No source gives a Kinah fee. The Sync eats one Unique piece or one Sync Stone, so it costs what the cheapest tradable Unique piece costs: 0.9M to 1.5M by most reports.</td></tr>
+            <tr><td>Heroic gear: caps, stats per level, base stats</td><td>Read 17 December 2026 from NC's lookup on worn pieces: Enhance to +20 and Amplify 5; a Noble (118) and a Splendent Noble (126) longsword and Ancient Spirit (110) armour level by level. Base stats sit on the Unique pieces' line carried up. Other Heroic slots are worked out from those and marked as estimates.</td></tr>
+            <tr><td>Heroic Enhance cost and chances</td><td>Kinah and stones a try: the Asian release's table (Aion 2 Maps), which matches Global at every item level both list. A try at +16 to +20 costs what a +15 try does. <strong>Assumed:</strong> the chances at +16 to +20 (5, 4, 3, 2, 1%, plus 2 a fail) are the Asian release's; Global's are not published.</td></tr>
+            <tr><td>Heroic Amplify</td><td><strong>Assumed</strong> to take the same Kinah, stone count and chances as Unique, paid in Amplify Stone (Heroic). NC's notes confirm only the stone.</td></tr>
+            <tr><td>Noble and Splendent Noble recipes</td><td>NC's notes name the materials: the Wise piece, Wrathful Curse, Rampaging Fearsome Mind, and an Artisan's Splendent piece for the Splendent rung. <strong>The amounts are guesses</strong>; type the real ones in each crafting card.</td></tr>
+            <tr><td>Line ranges on Heroic gear</td><td>Estimated from a handful of worn pieces: item level 110 and 118 about 1.2 times the item level 94 range, 126 about 1.27.</td></tr>
             <tr><td>Base stats by item level</td><td>Read from MetaBot's item pages for the crafted Dragon Lord line at item level 62 to 102 (15 December 2026); dropped pieces read at 86 hold the same. A weapon is priced on a longsword's Attack.</td></tr>
             <tr><td>Crafting recipes and line counts</td><td>The client's recipes as MetaBot lists them. Crafted pieces show five random stat rolls, dropped pieces four (three on the Enraged Kromede weapon). A base rung's recipe eats an Artisan's Splendent piece, not the rung below.</td></tr>
             <tr><td>Transfer</td><td>Stone counts and the 100% chance are read from the Global client by MetaBot. What moves (levels and lines, not Manastones; a line added or removed at random) is as players report it. Assumed: a Transfer Stone is worth 500,000 Kinah (they do not trade), the piece the levels leave is used up, a line reads at the target's item level once moved, and item level 78 takes 2 stones.</td></tr>
@@ -504,9 +532,9 @@
 
 <script src="/aion2-damage-math/model.js?v=2" defer></script>
 <script src="/aion2-damage-math/presets.js?v=2" defer></script>
-<script src="kpd.js?v=19" defer></script>
+<script src="kpd.js?v=20" defer></script>
 <script src="collect.js?v=1" defer></script>
-<script src="app.js?v=24" defer></script>
+<script src="app.js?v=25" defer></script>
 <script src="https://www.loseii.com/nav.js" defer></script>
 <script src="https://www.loseii.com/social-bar.js" defer></script>
 </body>

@@ -38,7 +38,7 @@ near('item level 86, +0 to +15: Enhance Stones (MetaBot 160,752)', e86.stones, 1
 const a86 = total(K.piece('weapon', { ilvl: 86, enh: 15 }), true);
 near('Amplify 1 to 5: Kinah (MetaBot 26.2M)', a86.kinah, 26200000, 100000);
 near('Amplify 1 to 5: Amplify Stones (MetaBot 196)', a86.stones, 196, 1);
-for (const il of K.ILVLS) check(`item level ${il} has 15 cost rows that rise`, K.ENH_COST[il].every((r, i, a) => !i || (r[0] > a[i - 1][0] && r[1] > a[i - 1][1])) && K.ENH_COST[il].length === 15 ? 1 : 0, 1, 1);
+for (const il of K.ILVLS) check(`item level ${il} has a cost row for every Enhance level, rising to +15`, K.ENH_COST[il].slice(0, 15).every((r, i, a) => !i || (r[0] > a[i - 1][0] && r[1] > a[i - 1][1])) && K.ENH_COST[il].length === K.enhMax(il) ? 1 : 0, 1, 1);
 
 // ---------- 3. stats per level, against NC's lookup (read 2026-12-14) ----------
 const T = (fam, stat, il) => K.table(fam, stat, il);
@@ -278,7 +278,7 @@ near('and 0 Damage Boost either way', low.rows.find((r) => r.level === 18).d.db,
 check('a 51 bracelet to 86 adds Combat Power and is marked an estimate', (() => { const x = K.swap(A2, s, p, { slot: 'bracelet1', ilvl: 51, enh: 11, amp: 0 }, 86, prices, 0); return x.est && x.rows.find((r) => r.level === 11).cp > 0; })() ? 1 : 0, 1, 1);
 const road = K.craftRoad('weapon', 'longsword', -1, 5);
 near('the road to Splendent Wise is its base craft and the upgrade, nothing lower', road.steps.length, 2, 0);
-near('True Dragon Lord Longsword bill at listed prices', K.craftRoad('weapon', 'longsword', -1, 0).cost, 18000000 + 4 * 488553 + 22 * 49555 + 10 * 3588888 + 9 * 800000 + 5 * 818000, 1);
+near('True Dragon Lord Longsword bill at listed prices', K.craftRoad('weapon', 'longsword', -1, 0).cost, 18000000 + 4 * 264997 + 22 * 45000 + 10 * 2850000 + 9 * 800000 + 5 * 777777, 1);
 near('a Splendent rung right after its base craft is paid three times in four', road.steps[1].expected, 0.75 * road.steps[1].cost, 1e-6);
 near('an upgrade from a held base rung is paid in full', K.craftRoad('weapon', 'longsword', 2, 3).cost, K.rungBill('weapon', 'longsword', 3).reduce((a, x) => a + x.cost, 0), 1e-6);
 near('a crafted 86 piece pays only the Wise craft to reach 94', K.craftRoad('weapon', 'longsword', 3, 4).steps.length, 1, 0);
@@ -394,6 +394,52 @@ check('every Amplify Stone price is a sane number', amps.every((x) => x > 1000 &
   near('compare: what is counted and what is not add up to the gap', r.seen.d + r.rest, r.gap, 1e-6);
   check('compare: rows are sorted by size', r.rows.every((x, i) => !i || Math.abs(r.rows[i - 1].d) >= Math.abs(x.d)) ? 1 : 0, 1, 1);
   K.tune(0);
+}
+
+
+/* ---------- Season 2: Heroic gear (read 2026-12-17 from NC's lookup and NC's patch notes) ---------- */
+{
+  K.tune(0);
+  const hp = K.piece('weapon', { ilvl: 118, enh: 20, amp: 2 });
+  check('a Heroic piece holds +20 and Amplify on top', hp.enh * 10 + hp.amp, 202, 202);
+  check('a Unique piece still stops at +15', K.piece('weapon', { ilvl: 102, enh: 20 }).enh, 15, 15);
+  const st118 = K.steps(K.piece('weapon', { ilvl: 118, enh: 15 }));
+  check('from +15 a Heroic piece has five Enhance and five Amplify steps', st118.map((x) => x.label).join(' ') === '+16 +17 +18 +19 +20 Amplify 1 Amplify 2 Amplify 3 Amplify 4 Amplify 5' ? 1 : 0, 1, 1);
+  check('Heroic Amplify is paid in Heroic stones, and both are flagged as assumed', st118[5].stone === 'ampH' && st118[0].guess && st118[5].guess && !K.steps(K.piece('weapon', { ilvl: 118, enh: 14 }))[0].guess ? 1 : 0, 1, 1);
+  near('a Noble longsword holds 285 Attack at +20 (NC)', K.table('weapon', 'atk', 118).enh[19], 285, 0);
+  near('and 84 more at Amplify 5', K.table('weapon', 'atk', 118).amp[4], 84, 0);
+  near('a Splendent Noble longsword holds 304 at +20 (NC)', K.table('weapon', 'atk', 126).enh[19], 304, 0);
+  near('Ancient Spirit armour holds 640 Defense at +20 (NC)', K.table('armour', 'def', 110).enh[19], 640, 0);
+  near('and 517 HP', K.table('armour', 'hp', 110).enh[19], 517, 0);
+  check('a Unique table still has 15 levels', K.table('weapon', 'atk', 102).enh.length, 15, 15);
+  check('item level 110 weapons are worked out and marked', K.table('weapon', 'atk', 110).est && K.table('weapon', 'atk', 110).enh.length === 20 ? 1 : 0, 1, 1);
+  near('an Ancient Spirit Breastplate: 440 HP at +0 (NC)', K.baseAt('chest', 110).hp, 440, 0);
+  near('and 817 Defense, within 3', K.baseAt('chest', 110).def, 817, 3, 0);
+  near('a 126 longsword sits on the Unique line (NC shows 650 where it shows 525 at 102)', K.baseAt('weapon', 126).atk / K.baseAt('weapon', 102).atk, 650 / 525, 0.005, 0);
+  near('an Afflicted Bakarma Ring: 101 Attack at +0 (NC)', K.baseAt('ring', 98).atk, 101, 0);
+  near('and its +15 holds 82 Attack, within 1', K.table('jewel', 'atk', 98).enh[14], 82, 1, 0);
+  const t16 = K.tries(...K.enhOdds(16));
+  check('+16 at 5% plus 2 a fail takes 6 to 8 tries on average', t16.mean > 6 && t16.mean < 8 ? 1 : 0, 1, 1);
+  check('a Superior Transfer takes 1 stone, priced as a Heroic one', K.transferStones(118) * 10 + K.transferCost(110, { transfer: 5, transferH: 7 }), 17, 17);
+  // Unique Amplify 5 lands as Heroic +20 (NC's notes): the same level number, and the Amplify Damage Boost is left behind
+  const sw = K.swap(A2, s, p, K.piece('weapon', { ilvl: 102, enh: 15, amp: 5 }), 118, { enh: 30, amp: 100000, ampH: 200000 }, 20);
+  check('a 102 Amplify 5 weapon arrives on a 118 piece at +20, for nothing', sw.rows[0].label === '+20' && sw.rows[0].cost === 0 ? 1 : 0, 1, 1);
+  near('its Attack: the base step and 285 against 174 + 73', sw.rows[0].d.atk, K.baseAt('weapon', 118).atk - K.baseAt('weapon', 102).atk + 285 - 247, 1e-9);
+  near('its Damage Boost: the 5% from Amplify is gone until the Heroic piece Amplifies', sw.rows[0].d.db, -5, 1e-9);
+  near('and back at Amplify 5', sw.rows[sw.rows.length - 1].d.db, 0, 1e-9);
+  check('the Heroic Amplify rows are flagged', sw.rows[1].guess && !sw.rows[0].guess ? 1 : 0, 1, 1);
+  const r6 = K.craftRoad('weapon', 'longsword', -1, 6), r6w = K.craftRoad('weapon', 'longsword', 5, 6), r7 = K.craftRoad('weapon', 'longsword', 5, 7, null, { 6: [1, 1, 0], 7: [0, 0, 0] });
+  check('Noble from nothing: craft Wise, then Noble, and Transfer onto the Wise piece', r6.steps.map((x) => x.rung).join() === '4,6' && r6.via === 4 ? 1 : 0, 1, 1);
+  check('Noble from a Splendent Wise piece: one craft, no Transfer', r6w.steps.length === 1 && r6w.via === null && r6w.guess ? 1 : 0, 1, 1);
+  near('typed amounts replace the guesses: 1 Curse, 1 Mind, then the Artisan\'s piece alone', r7.cost, K.MATS.curse[1] + K.MATS.fmind[1] + K.MATS.base_longsword[1], 1);
+  check('and a typed recipe is no longer a guess', r7.steps[0].guess ? 0 : 1, 1, 1);
+  check('the ladder has eight rungs, 62 to 126', K.RUNG_ILVL.length * 1000 + K.RUNG_ILVL[7], 8126, 8126);
+  check('a dropped Heroic piece holds five lines, a dropped Unique four', K.linesOf(false, 110) * 10 + K.linesOf(false, 102), 54, 54);
+  // a gold piece onto a Heroic target: +16 and up are bought on the target
+  const outs = K.metricOuts(K.syncOutcomes(A2, s, p, 'guard', { tier: 118 }), 'cp');
+  const gp = K.goldPlan({ pc: K.piece('guard', { ilvl: 118, enh: 15 }), outs, held: 0, lines: 5, price: 1000000, stone: 3000000, prices: { enh: 30, amp: 100000, ampH: 200000 } });
+  const g15 = gp.options.find((o) => o.level === 15 && o.rule.need === 0), g17 = gp.options.find((o) => o.level === 17 && o.rule.need === 0);
+  check('gold onto Heroic: +15 comes on the bought piece, +16 and +17 are paid on the target', g15.amp === 0 && g17.amp > 0 && g17.hone === g15.hone && g15.stones === 1 ? 1 : 0, 1, 1);
 }
 
 console.log(fails ? `\n${fails} check(s) failed` : '\nall checks pass');

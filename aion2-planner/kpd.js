@@ -12,11 +12,23 @@
 (function (root) {
   'use strict';
 
-  const ILVLS = [62, 70, 78, 86, 94, 102];
+  /* Season 2 (16 December 2026): item level 98 is the tier 4 Unique drop (Afflicted Bakarma), 110 the Heroic drop
+     (Ancient Spirit), 118 and 126 the crafted Heroic rungs (Noble and Splendent Noble Dragon Lord). A Heroic piece
+     Enhances to +20 and then Amplifies five times; NC's lookup shows both caps. One level number runs through both
+     grades: 16 is Amplify 1 on a Unique piece and +16 on a Heroic one, which is also how a Superior Transfer or a
+     Transfer craft carries levels over (NC's patch notes: Unique Amplify 5 becomes Heroic +20, Amplify 1 becomes +16). */
+  const ILVLS = [62, 70, 78, 86, 94, 98, 102, 110, 118, 126];
+  const RUNG_ILVL = [62, 70, 78, 86, 94, 102, 118, 126]; // the crafted ladder, one rung each
+  const HEROIC_FROM = 110;
+  const isHeroic = (ilvl) => Number(ilvl) >= HEROIC_FROM;
+  const enhMax = (ilvl) => (isHeroic(ilvl) ? 20 : 15);
 
   /* ---------- chances ---------- */
   // [chance, added to the next try after each fail]. A fail keeps the level and the piece.
-  const ENH_ODDS = { 11: [0.65, 0.05], 12: [0.50, 0.05], 13: [0.35, 0.05], 14: [0.25, 0.05], 15: [0.20, 0.05] };
+  // +16 to +20 exist on Heroic gear only. ASSUMED from the Asian release's table as Aion 2 Maps' Enhancement calculator
+  // carries it (5, 4, 3, 2, 1%, each fail adds 2%); nobody has published the Global client's Season 2 odds yet.
+  const ENH_ODDS = { 11: [0.65, 0.05], 12: [0.50, 0.05], 13: [0.35, 0.05], 14: [0.25, 0.05], 15: [0.20, 0.05],
+    16: [0.05, 0.02], 17: [0.04, 0.02], 18: [0.03, 0.02], 19: [0.02, 0.02], 20: [0.01, 0.02] };
   const AMP_ODDS = [[0.66, 0.05], [0.50, 0.04], [0.33, 0.03], [0.25, 0.02], [0.20, 0.01]];
   const enhOdds = (n) => ENH_ODDS[n] || [1, 0];
 
@@ -42,9 +54,20 @@
     78: [[9750, 390], [14000, 560], [25500, 1020], [39000, 1560], [55000, 2190], [72000, 2870], [91000, 3620], [111000, 4420], [132000, 5270], [155000, 6170], [274000, 7120], [410000, 8110], [660000, 9150], [1030000, 10220], [1420000, 11330]],
     86: [[10800, 430], [15300, 610], [28000, 1120], [43000, 1720], [61000, 2410], [79000, 3160], [100000, 3990], [122000, 4870], [146000, 5810], [170000, 6800], [310000, 7850], [450000, 8940], [720000, 10080], [1130000, 11270], [1570000, 12500]],
     94: [[11800, 470], [16800, 670], [30800, 1230], [47000, 1880], [66000, 2630], [87000, 3460], [109000, 4360], [133000, 5320], [159000, 6350], [186000, 7440], [330000, 8580], [490000, 9770], [790000, 11020], [1240000, 12320], [1710000, 13660]],
-    102: [[12800, 510], [18300, 730], [33300, 1330], [51000, 2040], [72000, 2860], [94000, 3750], [119000, 4730], [145000, 5770], [173000, 6890], [202000, 8070], [360000, 9310], [540000, 10610], [860000, 11960], [1340000, 13360], [1860000, 14820]]
+    102: [[12800, 510], [18300, 730], [33300, 1330], [51000, 2040], [72000, 2860], [94000, 3750], [119000, 4730], [145000, 5770], [173000, 6890], [202000, 8070], [360000, 9310], [540000, 10610], [860000, 11960], [1340000, 13360], [1860000, 14820]],
+    // item level 98: the Asian release's row (Aion 2 Maps), which matches Global at every item level both list
+    98: [[12300, 490], [17500, 700], [32000, 1280], [49000, 1960], [69000, 2740], [91000, 3610], [114000, 4540], [139000, 5550], [166000, 6620], [194000, 7750], [350000, 8940], [510000, 10190], [830000, 11490], [1290000, 12840], [1780000, 14240]],
+    // Heroic item levels: a straight line through the Asian rows either side (108 and 112, 114 and 128). The same sum
+    // lands on Global's 102 row exactly. A try at +16 to +20 costs what a +15 try does there (ENH_HIGH below).
+    110: [[13800, 550], [19600, 780], [35900, 1440], [55000, 2200], [77500, 3080], [102000, 4040], [128000, 5100], [156000, 6220], [186000, 7420], [222000, 8700], [390000, 10040], [580000, 11440], [925000, 12900], [1440000, 14410], [2000000, 15980]],
+    118: [[14800, 590], [21000, 840], [38600, 1540], [59000, 2360], [82900, 3300], [109000, 4340], [137000, 5470], [168000, 6680], [200000, 7970], [239000, 9330], [414000, 10770], [620000, 12270], [994000, 13830], [1550000, 15460], [2140000, 17140]],
+    126: [[15800, 630], [22400, 900], [41200, 1640], [63000, 2520], [88600, 3520], [116000, 4640], [147000, 5840], [179000, 7140], [213000, 8510], [256000, 9960], [443000, 11500], [660000, 13100], [1060000, 14770], [1650000, 16510], [2290000, 18310]]
   };
-  // Amplify 1 to 5, the same for every slot and item level: [Kinah, Amplify Stone (Unique)]
+  for (const il of ILVLS) if (isHeroic(il)) for (let n = 16; n <= 20; n++) ENH_COST[il].push(ENH_COST[il][14].concat());
+  const COST_EST = { 110: true, 118: true, 126: true };
+  // Amplify 1 to 5, the same for every slot and item level: [Kinah, Amplify Stone (Unique)]. A Heroic piece takes
+  // Amplify Stone (Heroic) instead (NC's patch notes; two Unique stones transmute into one). ASSUMED: the same Kinah,
+  // stone count and chances as Unique.
   const AMP_COST = [[600000, 6], [900000, 9], [1400000, 12], [2000000, 15], [3000000, 20]];
   const ampCap = (ilvl) => (ilvl >= 78 ? 5 : ilvl >= 62 ? 3 : ilvl >= 54 ? 1 : 0);
 
@@ -59,7 +82,10 @@
         62: { enh: cum(rep(7, 15)), amp: [9, 19, 29] },
         70: { enh: cum([7].concat(rep(8, 14))), amp: [10, 20, 30] },
         86: { enh: cum(rep(9, 4).concat(rep(10, 11))), amp: [12, 24, 36, 48, 61] },
-        102: { enh: cum(rep(11, 6).concat(rep(12, 9))), amp: [14, 28, 43, 58, 73] }
+        102: { enh: cum(rep(11, 6).concat(rep(12, 9))), amp: [14, 28, 43, 58, 73] },
+        // Heroic, read 2026-12-17 on a Noble and a Splendent Noble Dragon Lord Longsword: 20 Enhance levels
+        118: { enh: cum(rep(14, 15).concat(rep(15, 5))), amp: [16, 33, 50, 67, 84] },
+        126: { enh: cum(rep(15, 16).concat(rep(16, 4))), amp: [18, 36, 54, 72, 90] }
       },
       ampDb: 1
     },
@@ -77,8 +103,11 @@
     },
     // armour adds no damage: Defense and HP, and Damage Tolerance from Amplify
     armour: {
-      def: { 86: { enh: cum(rep(25, 15)), amp: [25, 50, 75, 100, 125] } },
-      hp: { 86: { enh: cum(rep(20, 11).concat(rep(21, 4))), amp: [25, 50, 75, 100, 125] } },
+      // 102 read on a Splendent Wise Dragon Lord Breastplate, 110 (Heroic) on Ancient Spirit pieces, 2026-12-17
+      def: { 86: { enh: cum(rep(25, 15)), amp: [25, 50, 75, 100, 125] }, 102: { enh: cum(rep(29, 5).concat(rep(30, 10))), amp: [29, 59, 89, 119, 149] },
+        110: { enh: cum(rep(32, 20)), amp: [32, 64, 96, 128, 160] } },
+      hp: { 86: { enh: cum(rep(20, 11).concat(rep(21, 4))), amp: [25, 50, 75, 100, 125] }, 102: { enh: cum(rep(24, 15)), amp: [29, 59, 89, 119, 149] },
+        110: { enh: cum(rep(25, 3).concat(rep(26, 17))), amp: [32, 64, 96, 128, 160] } },
       ampDb: 0
     }
   };
@@ -88,19 +117,21 @@
   /* a running-total table for any item level: read where it was read, else a straight line through the two nearest
      item levels that were (rounded to whole points) */
   function table(fam, stat, ilvl) {
-    const t = GAINS[fam] && GAINS[fam][stat];
-    if (!t) return { enh: rep(0, 15), amp: rep(0, 5), est: false };
-    if (t[ilvl]) return { enh: t[ilvl].enh, amp: t[ilvl].amp.concat(), est: false };
+    const t = GAINS[fam] && GAINS[fam][stat], E = enhMax(ilvl);
+    if (!t) return { enh: rep(0, E), amp: rep(0, 5), est: false };
+    // a Unique table carried past +15 (to sit beside a Heroic one) keeps its last step
+    const grow = (a, n) => { const out = a.concat(); while (out.length < n) out.push(out[out.length - 1] + (out[out.length - 1] - (out[out.length - 2] || 0))); return out.slice(0, n); };
+    if (t[ilvl]) return { enh: grow(t[ilvl].enh, E), amp: t[ilvl].amp.concat(), est: false };
     const known = Object.keys(t).map(Number).sort((a, b) => a - b);
-    if (known.length === 1) { const k = known[0], f = ilvl / k; return { enh: t[k].enh.map((v) => Math.round(v * f)), amp: t[k].amp.map((v) => Math.round(v * f)), est: true }; }
+    if (known.length === 1) { const k = known[0], f = ilvl / k; return { enh: grow(t[k].enh, E).map((v) => Math.round(v * f)), amp: t[k].amp.map((v) => Math.round(v * f)), est: true }; }
     let lo = known[0], hi = known[1];
     for (let i = 1; i < known.length; i++) if (known[i - 1] <= ilvl || i === 1) { lo = known[i - 1]; hi = known[i]; }
     const f = (ilvl - lo) / (hi - lo);
     const mix = (a, b) => Math.max(0, Math.round(a + (b - a) * f));
     // an item level whose Amplify stops early still needs a figure for every level of the line through it
-    const ext = (a) => { const out = a.concat(); while (out.length < 5) out.push(out[out.length - 1] + (out[out.length - 1] - (out[out.length - 2] || 0))); return out; };
-    const A = ext(t[lo].amp), B = ext(t[hi].amp);
-    return { enh: t[lo].enh.map((v, i) => mix(v, t[hi].enh[i])), amp: A.map((v, i) => mix(v, B[i])), est: true };
+    const ext = (a) => grow(a, 5);
+    const A = ext(t[lo].amp), B = ext(t[hi].amp), a = grow(t[lo].enh, E), b = grow(t[hi].enh, E);
+    return { enh: a.map((v, i) => mix(v, b[i])), amp: A.map((v, i) => mix(v, B[i])), est: true };
   }
 
   /* ---------- slots ---------- */
@@ -125,13 +156,13 @@
   const SLOT = {}; for (const s of SLOTS) SLOT[s.key] = s;
   const nearestIlvl = (x) => ILVLS.reduce((b, v) => (Math.abs(v - x) < Math.abs(b - x) ? v : b), ILVLS[0]);
 
-  /* a piece as the page holds it: { slot, ilvl, enh 0-15, amp 0-cap, cap } */
+  /* a piece as the page holds it: { slot, ilvl, enh 0-15 (0-20 when Heroic), amp 0-cap, cap } */
   function piece(slot, o) {
     o = o || {};
     const ilvl = ILVLS.indexOf(Number(o.ilvl)) >= 0 ? Number(o.ilvl) : 86;
-    const cap = Math.max(0, Math.min(5, o.cap == null ? ampCap(ilvl) : Math.round(Number(o.cap) || 0)));
-    const enh = Math.max(0, Math.min(15, Math.round(Number(o.enh) || 0)));
-    const amp = enh < 15 ? 0 : Math.max(0, Math.min(cap, Math.round(Number(o.amp) || 0)));
+    const cap = Math.max(0, Math.min(5, o.cap == null ? ampCap(ilvl) : Math.round(Number(o.cap) || 0))), E = enhMax(ilvl);
+    const enh = Math.max(0, Math.min(E, Math.round(Number(o.enh) || 0)));
+    const amp = enh < E ? 0 : Math.max(0, Math.min(cap, Math.round(Number(o.amp) || 0)));
     return { slot, ilvl, enh, amp, cap, name: o.name || '' };
   }
 
@@ -197,10 +228,11 @@
     const s = SLOT[pc.slot], fam = s.fam;
     const atk = table(fam, 'atk', pc.ilvl), def = table(fam, 'def', pc.ilvl), hp = table(fam, 'hp', pc.ilvl);
     const est = atk.est || def.est || hp.est;
-    const at = (t, level) => (level <= 0 ? 0 : level <= 15 ? t.enh[level - 1] : t.enh[14] + t.amp[level - 16]);
+    const E = enhMax(pc.ilvl), hero = isHeroic(pc.ilvl);
+    const at = (t, level) => (level <= 0 ? 0 : level <= E ? t.enh[level - 1] : t.enh[E - 1] + t.amp[level - E - 1]);
     const out = [];
-    for (let lv = pc.enh + pc.amp + 1; lv <= 15 + pc.cap; lv++) {
-      const isAmp = lv > 15, n = isAmp ? lv - 15 : lv;
+    for (let lv = pc.enh + pc.amp + 1; lv <= E + pc.cap; lv++) {
+      const isAmp = lv > E, n = isAmp ? lv - E : lv;
       const [p, add] = isAmp ? AMP_ODDS[n - 1] : enhOdds(n);
       const [kinah, stones] = isAmp ? AMP_COST[n - 1] : ENH_COST[pc.ilvl][n - 1];
       const d = {
@@ -209,13 +241,14 @@
       };
       const t = tries(p, add);
       out.push({ level: lv, amp: isAmp, n, label: isAmp ? 'Amplify ' + n : '+' + n, chance: p, pity: add, tries: t.mean, maxTries: t.max,
-        kinah, stones, stone: isAmp ? 'amp' : 'enh', d, est,
+        kinah, stones, stone: isAmp ? (hero ? 'ampH' : 'amp') : 'enh', d, est, guess: hero && (isAmp || n > 15), costEst: !isAmp && !!COST_EST[pc.ilvl],
         cp: d.atk * CPW.atk + d.db * CPW.db + d.def * CPW.def + d.hp * CPW.hp + (isAmp && fam === 'armour' ? CPW.armourAmp : 0) });
     }
     return out;
   }
 
-  /* prices: { enh: Kinah an Enhance Stone is worth to you, amp: Kinah for one Amplify Stone (Unique) } */
+  /* prices: { enh: Kinah an Enhance Stone is worth to you, amp: Kinah for one Amplify Stone (Unique), ampH: for one
+     Amplify Stone (Heroic) } */
   const attemptCost = (st, prices) => st.kinah + st.stones * Math.max(0, Number(prices[st.stone]) || 0);
 
   /* One piece's road from where it stands: each step's expected cost, damage and Combat Power, alone and added up.
@@ -309,7 +342,11 @@
   const POOL_NAMES = { weapon: 'Weapon', guard: 'Guard', helm: 'Helm', shoulders: 'Pauldrons', chest: 'Breastplate', gloves: 'Gloves', legs: 'Greaves',
     boots: 'Boots', cloak: 'Cloak', necklace: 'Necklace', earrings: 'Earrings', ring: 'Ring', bracelet: 'Bracelet' };
   // line ranges against item level 94: 78 and 102 are read (weapon lines), 86 sits between
-  const TIER = { 78: 0.916, 86: 0.958, 94: 1, 102: 1.055 };
+  // Season 2, read 2026-12-17 off worn pieces: 110 (Ancient Spirit Pauldrons bound to 100%: Critical Damage Boost 14.6%
+  // against 12.15% at 94) is 1.2; a Noble Dragon Lord Longsword (118) holding a 102 piece's top lines reads 13.6% bound,
+  // which also fits 1.2; a Splendent Noble (126) at 88% bound holds Weapon Damage Boost 11.6%, so 1.27 or a little
+  // more. 98 sits between 94 and 102. All four are estimates off a handful of pieces.
+  const TIER = { 78: 0.916, 86: 0.958, 94: 1, 98: 1.028, 102: 1.055, 110: 1.2, 118: 1.2, 126: 1.27 };
   // below 78 nothing is read: the same slope carried down (0.874 at 70, 0.832 at 62)
   const tierOf = (ilvl) => TIER[ilvl] || (ilvl < 78 ? 0.916 - 0.042 * (78 - ilvl) / 8 : 1);
   const PCT = { db: 1, combatSpeed: 1, wdb: 1, multiHit: 1, dbl: 1, atkInc: 1, critDmg: 1, perfect: 1 };
@@ -450,27 +487,36 @@
   // No Unique bracelet was read above item level 51. The Ascension Bracelet there (Attack 65, Defense 156) sits on the
   // earrings' line carried down, so a bracelet is taken to follow the earrings. An estimate.
   BASE.bracelet = BASE.earrings;
-  /* base stats at any item level: read where it was read, else the line through 62 and 70 carried down (an estimate) */
+  const BASE_ILVL = [62, 70, 78, 86, 94, 102];
+  /* base stats at any item level: read where it was read, else a straight line (see inside) */
   function baseAt(pool, ilvl) {
     const b = BASE[pool]; if (!b) return null;
-    const i = ILVLS.indexOf(Number(ilvl));
-    const v = (a) => (!a ? 0 : i >= 0 ? a[i] : Math.max(0, a[0] + (a[1] - a[0]) * (Number(ilvl) - 62) / 8));
-    return { atk: v(b.atk), def: v(b.def), hp: v(b.hp), est: i < 0 || pool === 'bracelet' };
+    const L = Number(ilvl), i = BASE_ILVL.indexOf(L);
+    // between two read item levels: the line through them (98). Past 102: the 94 to 102 line carried up, which is what
+    // NC shows on Heroic pieces (a 110 breastplate 817 Defense against 815 here, 440 HP exactly; longswords at 118 and
+    // 126 sit on the 102 one's line). Below 62: the 62 to 70 line carried down.
+    const v = (a) => { if (!a) return 0; if (i >= 0) return a[i];
+      const k = L > 102 ? 4 : L < 62 ? 0 : Math.max(0, Math.min(4, Math.floor((L - 62) / 8)));
+      return Math.max(0, a[k] + (a[k + 1] - a[k]) * (L - BASE_ILVL[k]) / 8); };
+    return { atk: v(b.atk), def: v(b.def), hp: v(b.hp), est: L < 62 || pool === 'bracelet' };
   }
   /* what a piece's Enhance and Amplify levels hold, at any item level (worked out below 62, like the tables) */
   function heldAt(fam, ilvl, level) {
-    const at = (t) => (level <= 0 ? 0 : level <= 15 ? t.enh[level - 1] : t.enh[14] + t.amp[Math.min(5, level - 15) - 1]);
-    const amps = Math.max(0, level - 15);
+    const E = enhMax(ilvl);
+    const at = (t) => (level <= 0 ? 0 : level <= E ? t.enh[level - 1] : t.enh[E - 1] + t.amp[Math.min(5, level - E) - 1]);
+    const amps = Math.max(0, level - E);
     return { atk: at(table(fam, 'atk', ilvl)), def: at(table(fam, 'def', ilvl)), hp: at(table(fam, 'hp', ilvl)), db: amps * GAINS[fam].ampDb, extra: fam === 'armour' ? amps * CPW.armourAmp : 0 };
   }
   function baseOf(pool, ilvl) {
-    const b = BASE[pool], i = ILVLS.indexOf(Number(ilvl));
-    if (!b || i < 0) return null;
-    return { atk: b.atk ? b.atk[i] : 0, def: b.def ? b.def[i] : 0, hp: b.hp ? b.hp[i] : 0 };
+    if (!BASE[pool] || ILVLS.indexOf(Number(ilvl)) < 0) return null;
+    const b = baseAt(pool, ilvl);
+    return { atk: b.atk, def: b.def, hp: b.hp };
   }
   // Soul Binding stat lines on a Unique piece: a crafted Dragon Lord piece rolls five, the dropped pieces read roll four
   // (the Enraged Kromede weapon three). MetaBot's item pages, 2026-12-15.
+  // Season 2: a dropped Heroic piece (Ancient Spirit) shows five as well, and so do the crafted Heroic longswords read.
   const LINES_CRAFTED = 5, LINES_DROPPED = 4;
+  const linesOf = (crafted, ilvl) => (crafted || isHeroic(ilvl) ? LINES_CRAFTED : LINES_DROPPED);
 
   /* The crafted ladder, one rung per item level: 62 True, 70 Splendent True, 78 White, 86 Splendent White, 94 Wise,
      102 Splendent Wise Dragon Lord (Asmodian names differ, recipes do not). MetaBot's read of the client's recipes.
@@ -489,18 +535,39 @@
     ring: [[2, 8, 4, 0, 0, 3, 2], [0, 4, 2, 0, 0, 0, 0], [2, 11, 2, 6, 0, 5, 3], [0, 6, 0, 2, 0, 1, 1], [2, 16, 2, 2, 8, 5, 3], [1, 8, 0, 0, 3, 2, 2]]
   };
   CRAFT.guard = CRAFT.weapon; CRAFT.shoulders = CRAFT.helm; CRAFT.cloak = CRAFT.gloves;
-  const RUNGS = ['True Dragon Lord', 'Splendent True Dragon Lord', 'White Dragon Lord', 'Splendent White Dragon Lord', 'Wise Dragon Lord', 'Splendent Wise Dragon Lord'];
+  const RUNGS = ['True Dragon Lord', 'Splendent True Dragon Lord', 'White Dragon Lord', 'Splendent White Dragon Lord', 'Wise Dragon Lord', 'Splendent Wise Dragon Lord',
+    'Noble Dragon Lord', 'Splendent Noble Dragon Lord'];
+  /* Season 2, the Heroic rungs (6: Noble Dragon Lord, item level 118; 7: Splendent Noble, 126; Asmodian: Horned Dragon).
+     NC's patch notes of 2026-12-16: both are Transfer crafts made from the Wise Dragon piece, they "additionally
+     require Wrathful Curse and Rampaging Fearsome Mind", and the Splendent rung "additionally requires Artisan's
+     Splendent gear". A Noble longsword read on NC's lookup holds +20 and a 102 piece's top lines at 13.6% bound, so
+     the craft carries the levels and lines over with no Transfer Stone.
+     GUESSED, every number here: [Wrathful Curse, Rampaging Fearsome Mind, Robust Balaur part] for each of the two
+     rungs. No source this was written from lists the amounts; the page lets you type what the craft window shows.
+     Also assumed: Noble takes a Wise or Splendent Wise piece, Splendent Noble takes the Noble piece, no great success. */
+  const HERO_CRAFT = {
+    weapon: [[6, 2, 40], [3, 1, 20]], chest: [[4, 1, 27], [2, 1, 14]], legs: [[4, 1, 20], [2, 1, 10]], helm: [[3, 1, 17], [2, 1, 9]],
+    gloves: [[3, 1, 14], [2, 1, 7]], boots: [[3, 1, 17], [2, 1, 9]], necklace: [[4, 1, 26], [2, 1, 13]], earrings: [[4, 1, 21], [2, 1, 11]], ring: [[3, 1, 16], [2, 1, 8]]
+  };
+  HERO_CRAFT.guard = HERO_CRAFT.weapon; HERO_CRAFT.shoulders = HERO_CRAFT.helm; HERO_CRAFT.cloak = HERO_CRAFT.gloves;
+  const HERO_KEYS = ['curse', 'fmind', 'part'];
+  const heroQty = (pool, rung, qty) => { const d = HERO_CRAFT[pool][rung - 6], q = qty && qty[rung];
+    return d.map((v, i) => (q && q[i] != null && q[i] !== '' && Number(q[i]) >= 0 ? Number(q[i]) : v)); };
   // which Balaur part and which raw material a slot's recipes take; a weapon's depend on its type
   const WEAPONS = { greatsword: ['Greatsword', 'horn', 'ore'], longsword: ['Longsword', 'horn', 'ore'], dagger: ['Dagger', 'horn', 'ore'], mace: ['Mace', 'horn', 'ore'],
     bow: ['Bow', 'scale', 'log'], staff: ['Staff', 'scale', 'log'], orb: ['Orb', 'scale', 'sapphire'], spellbook: ['Spellbook', 'scale', 'ruby'] };
   const CRAFT_OF = { guard: ['horn', 'ore'], necklace: ['scale', 'ruby'], earrings: ['scale', 'diamond'], ring: ['scale', 'sapphire'] };
-  /* Lowest listing on Nezekan (NA East, Elyos), aion2.exchange, 2026-12-15. `base_*` is the Artisan's Splendent piece
-     the even rungs eat. Hard Balaur Leather at 5,000 is three listings and looks like a stray low one. */
+  /* Lowest listing on Nezekan (NA East, Elyos), aion2.exchange: the first row and the Balaur parts on 2026-12-17 (the
+     day after Season 2 opened), the rest on 2026-12-15. `base_*` is the Artisan's Splendent piece the even rungs eat.
+     prices.json carries the first row and the parts per server (`mats`), which the page uses before these. Robust
+     Leather had no listing: its figure is a guess between the Horn and the Scale. */
   const MATS = {
-    stone: ["Artisan's Ultimate Refining Stone", 488553], mind: ['Wrathful Mind', 3588888], will: ['Wrathful Will', 1949900], ego: ['Wrathful Ego', 4266666], odyle: ['Radiant Odyle', 818000],
+    stone: ["Artisan's Ultimate Refining Stone", 264997], mind: ['Wrathful Mind', 2850000], will: ['Wrathful Will', 1899999], ego: ['Wrathful Ego', 3898888], odyle: ['Radiant Odyle', 777777],
+    curse: ['Maddened Wrathful Curse', 9888888], fmind: ['Rampaging Fearsome Mind', 48000000],
+    horn3: ['Fine Robust Balaur Horn', 235000], leather3: ['Tanned Robust Balaur Leather', 200000], scale3: ['Enhanced Robust Balaur Scale', 175000],
     ore: ['Radiant Orichalcum Ore', 800000], log: ['Radiant Yggdrasil Log', 1499999], sapphire: ['Radiant Sapphire Gemstone', 939997], ruby: ['Radiant Ruby Gemstone', 990000], diamond: ['Radiant Diamond Gemstone', 944962],
-    horn0: ['Fine Thick Balaur Horn', 49555], horn1: ['Fine Hard Balaur Horn', 85000], horn2: ['Fine Durable Balaur Horn', 89999],
-    leather0: ['Tanned Thick Balaur Leather', 59988], leather1: ['Tanned Hard Balaur Leather', 5000], leather2: ['Tanned Durable Balaur Leather', 55000],
+    horn0: ['Fine Thick Balaur Horn', 45000], horn1: ['Fine Hard Balaur Horn', 90000], horn2: ['Fine Durable Balaur Horn', 89999],
+    leather0: ['Tanned Thick Balaur Leather', 54999], leather1: ['Tanned Hard Balaur Leather', 18000], leather2: ['Tanned Durable Balaur Leather', 36666],
     scale0: ['Enhanced Thick Balaur Scale', 34997], scale1: ['Enhanced Hard Balaur Scale', 79990], scale2: ['Enhanced Durable Balaur Scale', 70000],
     base_greatsword: ["Artisan's Splendent Orichalcum Greatsword", 19999999], base_longsword: ["Artisan's Splendent Orichalcum Longsword", 18000000], base_dagger: ["Artisan's Splendent Orichalcum Dagger", 14000000],
     base_mace: ["Artisan's Splendent Orichalcum Mace", 15990000], base_bow: ["Artisan's Splendent Yggdrasil Bow", 25000000], base_staff: ["Artisan's Splendent Yggdrasil Staff", 19499999],
@@ -510,14 +577,21 @@
     base_cloak: ["Artisan's Splendent Orichalcum Cloak", 10000000], base_necklace: ["Artisan's Splendent Ruby Necklace", 13999975], base_earrings: ["Artisan's Splendent Diamond Earrings", 14400000],
     base_ring: ["Artisan's Splendent Sapphire Ring", 8250000]
   };
-  const rungOf = (ilvl) => ILVLS.indexOf(Number(ilvl));
+  const rungOf = (ilvl) => RUNG_ILVL.indexOf(Number(ilvl));
+  // the first rung at or above an item level: where a dropped piece's ladder starts
+  const rungFrom = (ilvl) => { const i = RUNG_ILVL.findIndex((v) => v >= Number(ilvl)); return i < 0 ? RUNG_ILVL.length : i; };
   /* One rung's bill for a slot: [{ key, name, qty, price, cost }]. `mats` overrides MATS prices by key. */
-  function rungBill(pool, wtype, rung, mats) {
-    const rec = CRAFT[pool]; if (!rec || !rec[rung]) return null;
+  function rungBill(pool, wtype, rung, mats, qty) {
+    const rec = CRAFT[pool]; if (!rec || (rung < 6 ? !rec[rung] : rung > 7 || !HERO_CRAFT[pool])) return null;
     const w = pool === 'weapon' ? (WEAPONS[wtype] || WEAPONS.longsword) : null;
     const [part, raw] = w ? [w[1], w[2]] : CRAFT_OF[pool] || ['leather', 'ore'];
     const keys = ['stone', part + (rung >> 1), 'mind', 'will', 'ego', raw, 'odyle'], out = [];
     const px = (k) => (mats && mats[k] >= 0 && mats[k] !== null && mats[k] !== '' ? Number(mats[k]) : MATS[k][1]);
+    if (rung >= 6) { // Heroic: the amounts are guesses (HERO_CRAFT) unless typed
+      if (rung === 7) { const k = 'base_' + (w ? wtype in WEAPONS ? wtype : 'longsword' : pool); out.push({ key: k, name: MATS[k][0], qty: 1, price: px(k), cost: px(k) }); }
+      heroQty(pool, rung, qty).forEach((q, i) => { const k = i === 2 ? part + 3 : HERO_KEYS[i]; if (q > 0) out.push({ key: k, name: MATS[k][0], qty: q, price: px(k), cost: q * px(k), guess: !(qty && qty[rung] && qty[rung][i] != null && qty[rung][i] !== '') }); });
+      return out;
+    }
     if (rung % 2 === 0) { const k = 'base_' + (w ? wtype in WEAPONS ? wtype : 'longsword' : pool); out.push({ key: k, name: MATS[k][0], qty: 1, price: px(k), cost: px(k) }); }
     rec[rung].forEach((q, i) => { if (q > 0) out.push({ key: keys[i], name: MATS[keys[i]][0], qty: q, price: px(keys[i]), cost: q * px(keys[i]) }); });
     return out;
@@ -527,16 +601,20 @@
      own base craft and, for a Splendent rung, the upgrade on top: nothing lower is billed. Each step: its bill, its
      cost, and the cost you expect to pay: a Splendent rung reached right after its base craft is skipped one time in
      four. */
-  function craftRoad(pool, wtype, from, to, mats) {
+  function craftRoad(pool, wtype, from, to, mats, qty) {
     const steps = []; let total = 0;
-    const first = Math.max(from + 1, to - (to % 2));
-    for (let r = first; r <= to; r++) {
-      const bill = rungBill(pool, wtype, r, mats); if (!bill) return null;
-      const cost = bill.reduce((a, x) => a + x.cost, 0), exp = r % 2 === 1 && r - 1 > from ? 0.75 * cost : cost;
+    // a Heroic rung is made from the Wise piece: craft Wise first when the slot holds less, then Noble, then Splendent
+    const list = [];
+    if (to >= 6) { if (from < 4) list.push(4); if (from < 6) list.push(6); if (to === 7) list.push(7); }
+    else for (let r = Math.max(from + 1, to - (to % 2)); r <= to; r++) list.push(r);
+    for (const r of list) {
+      const bill = rungBill(pool, wtype, r, mats, qty); if (!bill) return null;
+      const cost = bill.reduce((a, x) => a + x.cost, 0), exp = r < 6 && r % 2 === 1 && r - 1 > from && to < 6 ? 0.75 * cost : cost;
       total += exp;
-      steps.push({ rung: r, ilvl: ILVLS[r], name: RUNGS[r], bill, cost, expected: exp });
+      steps.push({ rung: r, ilvl: RUNG_ILVL[r], name: RUNGS[r], bill, cost, expected: exp, guess: bill.some((x) => x.guess) });
     }
-    return { steps, cost: total };
+    // `via`: the rung the worn piece must be Transferred onto before the Transfer craft carries it up (null: none)
+    return { steps, cost: total, via: to >= 6 ? (from < 4 ? 4 : null) : to, guess: steps.some((s) => s.guess) };
   }
 
   /* A different piece in a slot: what each of its levels would add over the piece worn today, and the Enhance and
@@ -547,12 +625,12 @@
     const slot = SLOT[pc.slot], b0 = baseAt(slot.pool, pc.ilvl), b1 = baseAt(slot.pool, toIlvl);
     if (!b0 || !b1) return null;
     const held = heldAt(slot.fam, pc.ilvl, pc.enh + pc.amp);
-    const fresh = piece(pc.slot, { ilvl: toIlvl, enh: 0 }), from = Math.min(Math.max(0, Math.round(Number(start) || 0)), 15 + fresh.cap);
+    const fresh = piece(pc.slot, { ilvl: toIlvl, enh: 0 }), from = Math.min(Math.max(0, Math.round(Number(start) || 0)), enhMax(toIlvl) + fresh.cap);
     const base = A2.dmg(s, p), now = { atk: 0, def: 0, hp: 0, db: 0, extra: 0 }, rows = [];
     let cost = 0;
     const row = (level, label, st) => {
       const d = { atk: b1.atk - b0.atk + now.atk - held.atk, def: b1.def - b0.def + now.def - held.def, hp: b1.hp - b0.hp + now.hp - held.hp, db: now.db - held.db };
-      rows.push({ level, label, d, cost, est: st ? st.est : false,
+      rows.push({ level, label, d, cost, est: st ? st.est : false, guess: st ? !!st.guess && st.level > from : false,
         cp: d.atk * CPW.atk + d.db * CPW.db + d.def * CPW.def + d.hp * CPW.hp + now.extra - held.extra,
         gain: A2.gain(s, p, [{ stat: 'atk', amount: d.atk }, { stat: 'db', amount: d.db }], base) });
     };
@@ -563,7 +641,7 @@
       if (st.level > from) cost += st.tries * attemptCost(st, prices);
       row(st.level, st.label, st);
     }
-    return { piece: fresh, slot, from, rows, est: b0.est || b1.est || ILVLS.indexOf(Number(pc.ilvl)) < 0 };
+    return { piece: fresh, slot, from, rows, est: b0.est || b1.est || ILVLS.indexOf(Number(pc.ilvl)) < 0, guess: rows.some((r) => r.guess) };
   }
 
   /* ---------- Gear Transfer ---------- */
@@ -576,7 +654,14 @@
      ASSUMED: the piece the levels leave is used up; a line reads at the target's item level once it has moved; item
      level 78, which the tier table skips, takes 2. */
   const TRANSFER_WORTH = 500000;
-  const transferStones = (toIlvl) => (Number(toIlvl) >= 78 ? 2 : 1);
+  /* Season 2 (NC's patch notes, 2026-12-16): a Superior Transfer moves a Unique piece onto a Heroic one for 1 Transfer
+     Stone (Heroic) (Bound), with no limit on how often. Levels carry as one number (Amplify 5 becomes +20). The stone
+     comes from the Ancient Treasure Selection Chest, where it is picked instead of a Rampaging Fearsome Mind, so its
+     worth is yours to set (TRANSFER_HEROIC_WORTH is a placeholder). ASSUMED: Heroic onto Heroic costs the same. */
+  const TRANSFER_HEROIC_WORTH = 3000000;
+  const transferStones = (toIlvl) => (isHeroic(toIlvl) ? 1 : Number(toIlvl) >= 78 ? 2 : 1);
+  // prices: { transfer, transferH }
+  const transferCost = (toIlvl, prices) => transferStones(toIlvl) * Math.max(0, Number((prices || {})[isHeroic(toIlvl) ? 'transferH' : 'transfer']) || 0);
 
   /* The gold piece: an item level 36 Unique piece (the Wisdom and Fantasy sets) bought off the market, Enhanced where
      a try costs about a third of an item level 102 try, then Transferred onto the worn piece. It arrives with four
@@ -591,7 +676,7 @@
   /* Enhance from one level to another at an item level: the Kinah and stones you expect to pay */
   function enhanceBill(ilvl, from, to, prices) {
     let kinah = 0, stones = 0;
-    for (let n = Math.max(0, from) + 1; n <= Math.min(15, to); n++) { const t = tries(...enhOdds(n)).mean, c = ENH_COST[ilvl][n - 1]; kinah += t * c[0]; stones += t * c[1]; }
+    for (let n = Math.max(0, from) + 1; n <= Math.min(enhMax(ilvl), to); n++) { const t = tries(...enhOdds(n)).mean, c = ENH_COST[ilvl][n - 1]; kinah += t * c[0]; stones += t * c[1]; }
     return { kinah, stones, cost: kinah + stones * Math.max(0, Number((prices || {}).enh) || 0) };
   }
 
@@ -663,9 +748,9 @@
     const options = [];
     let cp = 0, amp = 0;
     for (const st of road) {
-      cp += st.cp; if (st.amp) amp += st.tries * attemptCost(st, prices);
+      cp += st.cp; if (st.level > 15) amp += st.tries * attemptCost(st, prices); // past +15 is bought on the target: Amplify, or +16 on on a Heroic one
       if (st.level < Math.max(cur, 15)) continue; // a bought piece always goes to +15: the tries are cheap there (Shizu, 2026-12-16)
-      const hone = enhanceBill(GOLD_ILVL, 0, st.level, prices), same = enhanceBill(pc.ilvl, 0, st.level, prices).cost;
+      const hone = enhanceBill(GOLD_ILVL, 0, st.level, prices), same = enhanceBill(pc.ilvl, 0, Math.min(15, st.level), prices).cost;
       for (const rule of rules) {
         const buy = rule.pieces * o.price, lineCp = (rule.eGain + extra * one - o.held) * CP_UNIT, levelCp = cp - heldCp;
         options.push({ rule, level: st.level, label: st.label, pieces: rule.pieces, buy, hone: hone.cost, honeKinah: hone.kinah, honeStones: hone.stones, amp, stones, stoneCost, same,
@@ -1032,7 +1117,7 @@
   const STONE_FEE = 500; // Kinah a slot for one engraving
   const stoneType = (slotKey) => (SLOT[slotKey] && (SLOT[slotKey].fam === 'jewel' || SLOT[slotKey].fam === 'bracelet') ? 'soul' : 'mana');
 
-  const api = { TRANSFER_WORTH, transferStones, GOLD_ILVL, GOLD_LINES, GOLD_PRICE, goldKey, isGoldSlot, enhanceBill, pieceRules, goldPlan, leftoverSync, stoneMark, triesBy, STONE_PRICE, STONE_FEE, stoneType, STONES, STONE_MAX_TRIES, STONE_LINES, stoneVal, stoneSetCp, stoneDist, stoneRules, XPOS, extraTrack, ILVLS, ENH_ODDS, AMP_ODDS, ENH_COST, AMP_COST, GAINS, SLOTS, SLOT, CPW, CPL, CPL_GUESS, tune, CP_UNIT, lineCp, metricOuts, freshLine, bestFresh,
+  const api = { RUNG_ILVL, isHeroic, enhMax, HERO_CRAFT, heroQty, linesOf, rungFrom, TRANSFER_HEROIC_WORTH, transferCost, TRANSFER_WORTH, transferStones, GOLD_ILVL, GOLD_LINES, GOLD_PRICE, goldKey, isGoldSlot, enhanceBill, pieceRules, goldPlan, leftoverSync, stoneMark, triesBy, STONE_PRICE, STONE_FEE, stoneType, STONES, STONE_MAX_TRIES, STONE_LINES, stoneVal, stoneSetCp, stoneDist, stoneRules, XPOS, extraTrack, ILVLS, ENH_ODDS, AMP_ODDS, ENH_COST, AMP_COST, GAINS, SLOTS, SLOT, CPW, CPL, CPL_GUESS, tune, CP_UNIT, lineCp, metricOuts, freshLine, bestFresh,
     BASE, baseOf, baseAt, heldAt, LINES_CRAFTED, LINES_DROPPED, CRAFT, RUNGS, WEAPONS, MATS, rungOf, rungBill, craftRoad, swap, cheapest, POOLS, POOL_NAMES, TIER, tierOf, LINE_KEYS, BIND_STEPS,
     tries, enhOdds, ampCap, table, nearestIlvl, piece, steps, attemptCost, track, stretches, plan, syncOutcomes, syncRules, bestSync, cheapestSync, syncAdvice, dropKeys, chased,
     STIGMA_CAP, STIGMA_SLOTS, STIGMA_POINTS, SHARD_KINAH, SHARDS_FOR_KINAH, stigmaPts, stigmaCost, skillStep, skillCp, stigmaPlan,
