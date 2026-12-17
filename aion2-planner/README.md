@@ -131,6 +131,8 @@ The lookup passes each piece's stones and slot count. `stoneSetCp` values the se
 
 With the scale on damage the Manastone table (`c.stoneView`) values every line with the damage model instead (`stoneAll(lam, 'dmg', c)` passes `val` to `stoneRules`, in points of 0.001%): only Attack, Critical Hit and the Damage Boost lines count. The target solver keeps using the Combat Power plan (`c.stones`).
 
+The Manastones tab (`renderStones`) shows three things: summary tiles, a grid of what every line adds on each stone grade (one colour scale, `sv-want` / `sv-ok` / `sv-dead`, judged against the best ordinary Superior line), and a card per piece with the held stones, a bar from the set today to the mark to keep a roll at, and the likeliest set that clears it (`stoneExample`). Older text below describes the model.
+
 The table marks each held stone (`stoneMark`: strong is a line only 15 in 100 Superior rolls match, weak is below the average line) and calls each piece Roll or Settle, with the average engravings and the count nine players in ten finish by (`triesBy`). `fetch_prices.py` now bakes the four stones' lowest listings per server into `prices.json` (`stones`), and the page uses them before the built-in Nezekan figures.
 
 `tune` now sets Critical Hit at `7 + 0.005 x cp / 1000` a point (7.56, 7.5 and 8.4 read at 114k, 180k and 276k): it does not follow Attack.
