@@ -144,7 +144,14 @@ check('a bar far above your price: none', adv('weapon', [{ name: 'HP', value: 20
 const byHand = K.syncAdvice(A2, s, p, 'weapon', { tier: 86, skill: 0, cost: 1000000, lam: 5000000, lines: null, held: 0 });
 check('set by hand: no line named, the whole list in play', !byHand.known && byHand.give === null && byHand.outs.some((x) => x.k === 'db') ? 1 : 0, 1, 1);
 check('ranges shrink below item level 78', K.tierOf(70) < K.tierOf(78) && K.tierOf(62) < K.tierOf(70) && K.tierOf(94) === 1 ? 1 : 0, 1, 1);
-check('every line name maps to a stat the model prices', Object.values(K.LINE_KEYS).every((k) => A2.STATS[k]) ? 1 : 0, 1, 1);
+check('every line name maps to a stat priced in damage or in Combat Power', Object.values(K.LINE_KEYS).every((k) => A2.STATS[k] || K.CPL[k] > 0) ? 1 : 0, 1, 1);
+K.tune(183000);
+const msAdv = K.syncAdvice(A2, s, p, 'earrings', { tier: 86, skill: 0, skillCp: 100, cost: 1000000, lam: 3000, metric: 'cp', lines: [{ name: 'Move Speed', value: 5.9 }, { name: 'HP', value: 205 }, { name: 'Block', value: 33 }] });
+near('a held Move Speed 5.9% is worth about 1,770 Combat Power', msAdv.mine[0].gain * K.CP_UNIT, 1770, 120, 0);
+check('Move Speed is never the line to give up next to HP and Block', msAdv.give && msAdv.give.name !== 'Move Speed' ? 1 : 0, 1, 1);
+check('a held HP line is worth a little, not nothing', msAdv.mine[1].gain > 0 && msAdv.mine[1].gain < msAdv.mine[0].gain / 10 ? 1 : 0, 1, 1);
+check('earrings can roll Move Speed', K.syncOutcomes(A2, s, p, 'earrings', { tier: 86 }).some((x) => x.k === 'moveSpeed' && x.cp > 1500) ? 1 : 0, 1, 1);
+check('on damage Move Speed is worth nothing', K.syncOutcomes(A2, s, p, 'earrings', { tier: 86 }).find((x) => x.k === 'moveSpeed').gain, 0, 0);
 
 // ---------- 9. Combat Power: weights, Sync, and the cheapest road ----------
 /* Combat Power weights: straight lines through 30 characters read in the Build Analyzer on 2026-12-15, so any one
