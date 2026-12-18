@@ -444,8 +444,15 @@ check('every Amplify Stone price is a sane number', amps.every((x) => x > 1000 &
   check('the Heroic Amplify rows are flagged', sw.rows[1].guess && !sw.rows[0].guess ? 1 : 0, 1, 1);
   const r6 = K.craftRoad('weapon', 'longsword', -1, 6), r6w = K.craftRoad('weapon', 'longsword', 5, 6), r7 = K.craftRoad('weapon', 'longsword', 5, 7, null, { 6: [1, 1, 0], 7: [0, 0, 0] });
   check('Noble from nothing: craft Wise, then Noble, and Transfer onto the Wise piece', r6.steps.map((x) => x.rung).join() === '4,6' && r6.via === 4 ? 1 : 0, 1, 1);
-  check('Noble from a Splendent Wise piece: one craft, no Transfer', r6w.steps.length === 1 && r6w.via === null && r6w.guess ? 1 : 0, 1, 1);
-  near('typed amounts replace the guesses: 1 Curse, 1 Mind, then the Artisan\'s piece alone', r7.cost, K.MATS.curse[1] + K.MATS.fmind[1] + K.MATS.base_longsword[1], 1);
+  check('Noble from a Splendent Wise piece: one craft, no Transfer, a read recipe', r6w.steps.length === 1 && r6w.via === null && !r6w.guess ? 1 : 0, 1, 1);
+  const M6 = K.MATS, nobleLs = M6.base_longsword[1] + 7 * M6.stone[1] + 58 * M6.horn3[1] + 3 * M6.will[1] + 3 * M6.ego[1] + 18 * M6.ore[1] + 11 * M6.odyle[1] + 22 * M6.curse[1] + 4 * M6.fmind[1];
+  near('the Noble longsword, as MetaBot reads it: the Artisan\'s piece, 22 Curses, 58 Robust Horns', K.rungBill('weapon', 'longsword', 6).reduce((a, x) => a + x.cost, 0), nobleLs, 1);
+  check('a bound Fearsome Mind costs nothing', K.rungBill('weapon', 'longsword', 6).find((x) => x.key === 'fmind').cost, 0, 0);
+  check('the breastplate takes 14 Curses, the pauldrons 9', K.heroQty('chest', 6)[0] * 100 + K.heroQty('shoulders', 6)[0], 1409, 1409);
+  check('a scaled recipe is flagged, a read one is not', K.craftRoad('legs', '', 5, 6).guess && !K.craftRoad('chest', '', 5, 6).guess ? 1 : 0, 1, 1);
+  near('Splendent Noble right after Noble: three times in four', r7.steps[1].expected, 0.75 * r7.steps[1].cost, 1e-6);
+  const typed = K.rungBill('weapon', 'longsword', 6, null, { 6: [1, 1, 0] });
+  check('typed amounts replace the recipe\'s: 1 Curse, 1 Mind, no Horns', typed.find((x) => x.key === 'curse').qty * 10 + typed.find((x) => x.key === 'fmind').qty + (typed.some((x) => x.key === 'horn3') ? 100 : 0), 11, 11);
   check('and a typed recipe is no longer a guess', r7.steps[0].guess ? 0 : 1, 1, 1);
   check('the ladder has eight rungs, 62 to 126', K.RUNG_ILVL.length * 1000 + K.RUNG_ILVL[7], 8126, 8126);
   check('a dropped Heroic piece holds five lines, a dropped Unique four', K.linesOf(false, 110) * 10 + K.linesOf(false, 102), 54, 54);

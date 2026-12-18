@@ -1207,18 +1207,19 @@
   }
 
   /* ---------- crafting ---------- */
-  /* The Heroic recipes' amounts are guesses until someone reads the craft window: three small fields a rung. */
+  /* The Heroic recipes: MetaBot's read for the weapon, guard, chest, helm and pauldrons, scaled from the Wise rung
+     elsewhere. Three small fields a rung let you type what the craft window shows. */
   function heroBox(pool, cr) {
     if (!cr.rungs.some((x) => x.rung >= 6)) return null;
     const names = ['Wrathful Curse', 'Fearsome Mind', 'Robust Balaur part'], wrap = h('div', { class: 'ctrl-row' });
     for (const r of [6, 7]) {
-      const d = K.HERO_CRAFT[pool][r - 6], q = (st.heroQty[pool] || {})[r] || [];
+      const d = K.heroQty(pool, r), q = (st.heroQty[pool] || {})[r] || [];
       wrap.append(h('span', { class: 'dim', text: r === 6 ? 'Noble (118):' : 'Splendent Noble (126):' }));
       names.forEach((nm, i) => wrap.append(h('label', { class: 'ctrl' }, nm, h('input', { type: 'text', inputmode: 'numeric', size: 3, placeholder: String(d[i]), value: q[i] != null ? String(q[i]) : null,
         onchange: (e) => { const all = (st.heroQty[pool] = st.heroQty[pool] || {}), row = (all[r] = all[r] || [null, null, null]); row[i] = e.target.value === '' ? null : Math.max(0, num(e.target.value)); save(); render(); } }))));
     }
-    return h('details', { class: 'more' }, h('summary', { text: 'Heroic recipe amounts (guesses: type the real ones)' }), wrap,
-      h('p', { class: 'note', text: 'NC’s notes name the materials but no source lists the amounts yet. Type what the craft window shows for this slot; a blank keeps the guess.' }));
+    return h('details', { class: 'more' }, h('summary', { text: K.heroScaled(pool, 6) || K.heroScaled(pool, 7) ? 'Heroic recipe amounts (partly estimated: type the real ones)' : 'Heroic recipe amounts' }), wrap,
+      h('p', { class: 'note', text: 'Read from the client’s recipes where MetaBot lists them (longsword, breastplate, pauldrons, Splendent longsword); the rest are scaled from the Wise recipe. Type what the craft window shows for this slot; a blank keeps the page’s amount.' }));
   }
   function renderCraft(c) {
     const M = c.M, m = st.metric, box = clear($('craftCards'));
