@@ -567,7 +567,9 @@
      Leather had no listing: its figure is a guess between the Horn and the Scale. */
   const MATS = {
     stone: ["Artisan's Ultimate Refining Stone", 264997], mind: ['Wrathful Mind', 2850000], will: ['Wrathful Will', 1899999], ego: ['Wrathful Ego', 3898888], odyle: ['Radiant Odyle', 777777],
-    curse: ['Maddened Wrathful Curse', 9888888], fmind: ['Rampaging Fearsome Mind', 48000000],
+    // Rampaging Fearsome Mind costs nothing: the bound ones come free from Season 2 content, and only the tradable
+    // listing (25M to 80M) is dear. Type a price on the card if you buy them.
+    curse: ['Maddened Wrathful Curse', 9888888], fmind: ['Rampaging Fearsome Mind', 0],
     horn3: ['Fine Robust Balaur Horn', 235000], leather3: ['Tanned Robust Balaur Leather', 200000], scale3: ['Enhanced Robust Balaur Scale', 175000],
     ore: ['Radiant Orichalcum Ore', 800000], log: ['Radiant Yggdrasil Log', 1499999], sapphire: ['Radiant Sapphire Gemstone', 939997], ruby: ['Radiant Ruby Gemstone', 990000], diamond: ['Radiant Diamond Gemstone', 944962],
     horn0: ['Fine Thick Balaur Horn', 45000], horn1: ['Fine Hard Balaur Horn', 90000], horn2: ['Fine Durable Balaur Horn', 89999],

@@ -32,7 +32,8 @@ AMP_CATEGORY = 46
 AMP_HEROIC = "Amplify Stone (Heroic)"
 MAT_CATEGORY = 54  # Crafting materials
 MAT_KEYS = {"Artisan's Ultimate Refining Stone": "stone", "Wrathful Mind": "mind", "Wrathful Will": "will", "Wrathful Ego": "ego",
-            "Maddened Wrathful Curse": "curse", "Rampaging Fearsome Mind": "fmind"}
+            "Maddened Wrathful Curse": "curse"}
+# Rampaging Fearsome Mind is not baked: the bound ones are free, so the page prices it at 0 (kpd.js MATS)
 for _i, _g in enumerate(("Thick", "Hard", "Durable", "Robust")):
     MAT_KEYS[f"Fine {_g} Balaur Horn"] = f"horn{_i}"
     MAT_KEYS[f"Tanned {_g} Balaur Leather"] = f"leather{_i}"

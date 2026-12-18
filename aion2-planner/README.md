@@ -95,7 +95,7 @@ Season 2 opened on 16 December 2026. What the page now holds, and where each fig
 
 **Seen, not modelled.** A Noble longsword read at +20 held a 102 piece's top lines at a 13.6% Soul Binding Rate: a Transfer craft keeps a line's value, not its place in the range. The page still counts moved lines at the top of the new range (Shizu, 2026-12-15), so the gain needs the piece bound back up. The fifth Manastone slot and a dropped Heroic piece's fifth line are not counted in the drops table.
 
-**Prices.** `fetch_prices.py` now also bakes `ampH` (Amplify Stone (Heroic)) and `mats` (Wrathful materials, the refining stone, Balaur parts; three listings or more) per server. The page uses a typed price, then the server's, then `MATS`. A Heroic Amplify Stone is never priced above two Unique ones. Transfer Stone (Heroic) does not trade; `TRANSFER_HEROIC_WORTH` (3M) is a placeholder.
+**Prices.** `fetch_prices.py` now also bakes `ampH` (Amplify Stone (Heroic)) and `mats` (Wrathful materials, the refining stone, Balaur parts; three listings or more) per server. The page uses a typed price, then the server's, then `MATS`. A Heroic Amplify Stone is never priced above two Unique ones. Transfer Stone (Heroic) does not trade; `TRANSFER_HEROIC_WORTH` (3M) is a placeholder. Rampaging Fearsome Mind is priced at 0 and not baked: the bound ones are free, and only the tradable listing is dear.
 
 MetaBot answered 403 from the cloud environment on 2026-12-17, so nothing here is from it.
 
