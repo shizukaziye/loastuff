@@ -3,6 +3,8 @@
   'use strict';
   const A = window.A2, Z = window.A2P, G = window.A2G, LINES = G.LINES;
   const KEY = 'aion2-genus-v1', MATH_KEY = 'aion2-damage-math-v3', DEFAULT = 'paroxysmal';
+  const LATER_DEFAULT = 50;   // weight on the Korean sheet, %
+  const LATER_INPUTS = Object.assign({}, Z.MODEL_DEFAULTS, G.LATER.values);
   const SVGNS = 'http://www.w3.org/2000/svg';
   const $ = (id) => document.getElementById(id);
   const num = (x) => Number(x) || 0;
@@ -69,16 +71,18 @@
 
   /* ---------- state ---------- */
   function defaults() {
-    const b = { v: 2, sheet: DEFAULT, budget: 100000, weekly: 6500, fight: fightDefaults(DEFAULT), boards: {}, lockBoard: 'cogni' };
+    const b = { v: 3, sheet: DEFAULT, later: LATER_DEFAULT, budget: 100000, weekly: 6500, fight: fightDefaults(DEFAULT), boards: {}, lockBoard: 'cogni' };
     for (const k of G.BOARD_KEYS) b.boards[k] = G.blankBoard();
     return b;
   }
   function merge(d) {
     const b = defaults();
-    if (!d || (d.v !== 1 && d.v !== 2)) return b;   // v1 had other names for the fight's fields: they fall back to the defaults
+    if (!d || (d.v !== 1 && d.v !== 2 && d.v !== 3)) return b;   // v1 had other names for the fight's fields: they fall back to the defaults
+    if (d.v === 3 && isFinite(Number(d.later))) b.later = Math.min(100, Math.max(0, Number(d.later)));   // v2 had no Korean sheet
     if (d.sheet === 'mine' ? !!mathSheet() : (Z.PRESETS[d.sheet] && d.sheet !== 'kr' && d.sheet !== 'global')) b.sheet = d.sheet;
     b.fight = fightDefaults(b.sheet);
     if (d.fight && typeof d.fight === 'object') for (const k in b.fight) {
+      if (k === 'capWeight' && d.v !== 3) continue;   // before v3 it stood in for the Korean sheet, at 50%
       if (k === 'bossGenus') { if (['cogni', 'fera', 'natura', 'varian', 'none'].indexOf(d.fight[k]) >= 0) b.fight[k] = d.fight[k]; }
       else if (k === 'stance') { if (d.fight[k] === 'front' || d.fight[k] === 'back') b.fight[k] = d.fight[k]; }
       else if (isFinite(Number(d.fight[k])) && Number(d.fight[k]) >= 0) b.fight[k] = Number(d.fight[k]);
@@ -108,12 +112,16 @@
     const f = st.fight;
     return {
       inputs: Object.assign({}, sheetValues(st.sheet), { critBuff: f.critBuff, critRes: f.critRes }),
-      opts: { stance: f.stance, frontRate: f.frontRate, backRate: f.backRate, bossGenus: f.bossGenus, acc: f.acc, block: f.block, capWeight: f.capWeight }
+      opts: { stance: f.stance, frontRate: f.frontRate, backRate: f.backRate, bossGenus: f.bossGenus, acc: f.acc, block: f.block, capWeight: f.capWeight },
+      later: st.later
     };
   }
+  /* every line priced on today's sheet and on the Korean one, mixed by the slider. The Korean side keeps its own boss
+     and Accuracy; the side you fight from, the genus and the capped-stat share are the ones set in the rail. */
+  const valOf = (c) => G.mix(G.valuer(A, c.inputs, c.opts), G.valuer(A, LATER_INPUTS, Object.assign({}, c.opts, G.LATER.opts)), c.later / 100);
   function schedule() { save(); document.body.classList.add('busy'); clearTimeout(runT); runT = setTimeout(run, 160); }
   function run() {
-    const id = ++job, c = ctx(), key = JSON.stringify([c.inputs, c.opts, st.boards]);
+    const id = ++job, c = ctx(), key = JSON.stringify([c.inputs, c.opts, c.later, st.boards]), val = valOf(c);
     const finish = () => {
       if (id !== job) return;
       const pts = SW.pts, b = Math.max(0, st.budget), top = pts[pts.length - 1];
@@ -121,14 +129,14 @@
       // past the ladder's base the plan starts from the rung below, as the ladder itself does
       let start = null;
       if (lam > G.LADDER[G.LADDER.length - 1]) for (const q of pts) if (q.lam <= lam) start = q.next;
-      const plan = G.plan(A, c.inputs, c.opts, lam, st.boards, { spread: 600, start });
+      const plan = G.plan(A, c.inputs, c.opts, lam, st.boards, { spread: 600, start, val });
       // over: the budget is past the dearest plan there is, so part of it has nothing to buy
-      C = { inputs: c.inputs, opts: c.opts, pts, lam, plan, perf: G.perfect(A, c.inputs, c.opts), over: pts.length === RUNGS.length && b > top.cost };
+      C = { inputs: c.inputs, opts: c.opts, pts, lam, plan, perf: G.perfect(A, c.inputs, c.opts, val), over: pts.length === RUNGS.length && b > top.cost };
       document.body.classList.remove('busy');
       render();
     };
     if (key !== SW.key) SW = { key, pts: [], from: null };
-    const sw = SW, val = G.valuer(A, c.inputs, c.opts);
+    const sw = SW;
     // the base ladder always; the rungs past it only while the budget is above what the last one spends
     const more = () => sw.pts.length < G.LADDER.length || (sw.pts.length < RUNGS.length && sw.pts[sw.pts.length - 1].cost < st.budget);
     (function step() {
@@ -165,21 +173,24 @@
     const p = C.plan, share = p.total / C.perf.total;
     $('heroK').textContent = 'With ' + fmtN(st.budget) + (started() ? ' more' : '') + ' Soul Crystals';
     clear($('heroV')).append(h('b', null, fmtG(p.total)), ' damage, ', h('b', null, Math.round(share * 100) + '%'), ' of a perfect set of boards');
-    const today = p.val.w < 1 ? fmtG(p.real) + ' in today\u2019s fight, with Critical Hit and Accuracy at full. ' : '';
+    const today = p.realLater != null ? fmtG(p.real) + ' on today\u2019s sheet and ' + fmtG(p.realLater) + ' on the Korean one, every line at full. '
+      : p.val.w < 1 ? fmtG(p.real) + ' in today\u2019s fight, with Critical Hit and Accuracy at full. ' : '';
     const spare = C.over ? 'The plan spends about ' + fmtC(p.cost) + ' of them. By then every slot holds out for the top 1% of rolls on its best line, so the rest has nothing to buy. ' : '';
     $('heroS').textContent = today + spare + (p.cost < 1 ? 'Nothing left worth a press at this budget.'
       : 'About ' + fmtWeeks(weeksFor(p.cost)) + ' at ' + fmtN(st.weekly) + ' crystals a week, and ' + fmtK(p.kina) + ' Kinah.');
   }
+  const mixText = () => (100 - st.later) + '% today, ' + st.later + '% Korea';
   function tile(k, v, s) { return h('div', { class: 'tile' }, h('p', { class: 'k', text: k }), h('p', { class: 'v', text: v }), h('p', { class: 's', text: s })); }
   function renderTiles() {
-    const p = C.plan, share = p.total / C.perf.total;
+    const p = C.plan, share = p.total / C.perf.total, mixed = p.realLater != null;
     clear($('tiles')).append(
-      tile(p.val.w < 1 ? 'Damage, counted' : 'Damage from Genus', fmtG(p.total), (p.val.w < 1 ? 'Critical Hit and Accuracy at ' + Math.round(p.val.w * 100) + '%. ' : '') + (p.now > 0.005 ? fmtG(p.now) + ' on the boards now' : 'From blank boards')),
+      tile(p.val.w < 1 || mixed ? 'Damage, counted' : 'Damage from Genus', fmtG(p.total), (mixed ? mixText() + '. ' : '') + (p.val.w < 1 ? 'Critical Hit and Accuracy at ' + Math.round(p.val.w * 100) + '%. ' : '') + (p.now > 0.005 ? fmtG(p.now) + ' on the boards now' : 'From blank boards')),
       tile('Of a perfect set', Math.round(share * 100) + '%', 'perfect is ' + fmtG(C.perf.total)),
       tile('Soul Crystals', fmtC(p.cost), p.spread && p.cost > 0 ? '4 runs in 5 land between ' + fmtC(p.spread.lo) + ' and ' + fmtC(p.spread.hi) : 'nothing left to spend'),
       tile('Kinah', fmtK(p.kina), '250 for each crystal'),
       tile('Time', fmtWeeks(weeksFor(p.cost)), 'at ' + fmtN(st.weekly) + ' crystals a week'),
-      tile('Damage today', fmtG(p.real), 'every line at full, on this sheet')
+      tile('Damage today', fmtG(p.real), 'every line at full, on this sheet'),
+      mixed ? tile('Damage in Korea', fmtG(p.realLater), 'every line at full, on the Korean sheet') : null
     );
     $('planNote').textContent = 'Your luck moves the bill, not the rules: follow the lock table and stop when a board\'s card says so. This plan pays up to ' + fmtC(C.lam) + ' crystals for its last and dearest 1% of damage.';
   }
@@ -272,13 +283,20 @@
 
   function renderLines() {
     // Critical Hit, Accuracy and Damage Boost: the average worth of a point over the stretch this plan adds
-    const p = C.plan, v = p.val, avg = (curve, from, more, least) => { const d = Math.max(least, more); return (curve(from + d) - curve(from)) / d; };
-    const uv = G.units(v, v.w * avg(v.critAt, p.cur.crit, p.critAdd, 1), v.w * avg(v.accAt, p.cur.acc, p.accAdd, 1), avg(v.poolAt, p.cur.pool, p.poolAdd, 0.1), p.end.crit);
+    const p = C.plan, avg = (curve, from, more, least) => { const d = Math.max(least, more); return (curve(from + d) - curve(from)) / d; };
+    const unitsOf = (v, w) => G.units(v, w * avg(v.critAt, p.cur.crit, p.critAdd, 1), w * avg(v.accAt, p.cur.acc, p.accAdd, 1), avg(v.poolAt, p.cur.pool, p.poolAdd, 0.1), p.end.crit);
+    // counted: the mix, with the capped stats at their share. Today and Korea: each sheet alone, every line at full.
+    const uv = unitsOf(p.val, p.val.w), uvA = unitsOf(p.val.today, 1), uvB = unitsOf(p.val.later, 1);
     const tb = clear($('lineTbl').tBodies[0]);
     let max = 0; const rows = [];
     const push = (slot, b, cls) => {
-      const unit = (id) => G.unitOn(uv, b, id), pool = G.poolOf(b, cls);
-      linesOf(b, cls, unit).forEach((id, i) => { const v = unit(id) * LINES[id].h[1]; if (v < 0.03) return; max = Math.max(max, v); rows.push({ slot, first: i === 0, name: G.lineName(id, b), top: rollText(id, LINES[id].h[1]), v, p: 0.2 / pool.size }); });
+      const unit = (id) => G.unitOn(uv, b, id), pool = G.poolOf(b, cls), all = (id) => Math.max(unit(id), G.unitOn(uvA, b, id), G.unitOn(uvB, b, id));
+      linesOf(b, cls, all).sort((x, y) => unit(y) * LINES[y].h[1] - unit(x) * LINES[x].h[1]).forEach((id, i) => {
+        const top = LINES[id].h[1], v = unit(id) * top;
+        if (all(id) * top < 0.03) return;
+        max = Math.max(max, v);
+        rows.push({ slot, first: i === 0, name: G.lineName(id, b), top: rollText(id, top), v, a: G.unitOn(uvA, b, id) * top, k: G.unitOn(uvB, b, id) * top, p: 0.2 / pool.size });
+      });
     };
     for (const b of G.BOARD_KEYS) push('Slot 4, ' + G.BOARDS[b].name, b, 's4');
     push('Slots 3, 6 and 9', 'cogni', 's369'); push('Slots 1 and 5', 'cogni', 's15'); push('Slot 7', 'cogni', 's7');
@@ -286,14 +304,15 @@
     for (const r of rows) {
       tb.append(h('tr', { class: r.slot !== last ? 'slot-first' : null },
         h('td', { class: 'slot' }, r.slot !== last ? r.slot : ''), h('td', null, r.name), h('td', { class: 'r' }, r.top),
-        h('td', { class: 'mini-cell' }, h('span', { class: 'mini', style: 'width:' + Math.max(2, Math.round(r.v / max * 110)) + 'px' }), h('span', { class: 'num' }, fmtG(r.v))),
+        h('td', { class: 'r' }, fmtG(r.a)), h('td', { class: 'r' }, fmtG(r.k)),
+        h('td', { class: 'mini-cell' }, h('span', { class: 'mini', style: 'width:' + Math.max(2, Math.round(r.v / (max || 1) * 56)) + 'px' }), h('span', { class: 'num' }, fmtG(r.v))),
         h('td', { class: 'r' }, (r.p * 100).toFixed(2) + '%')));
       last = r.slot;
     }
   }
 
   function renderDerived() {
-    const p = C.plan, v = p.val, head = v.critHead, n = clear($('derived'));
+    const p = C.plan, v = p.val.today, head = v.critHead, n = clear($('derived'));
     const have = num(C.inputs.critRating) + num(C.inputs.critBuff);
     if (C.inputs.critMode === 'manual') n.append('This sheet has its crit rate typed in: ', h('b', null, Math.round(v.critRate * 100) + '%'), '. ');
     else n.append('Critical Hit ', h('b', null, fmtN(have)), ' against ', h('b', null, fmtN(num(C.inputs.critRes))), ' resist: you crit ', h('b', null, Math.round(v.critRate * 100) + '%'), ' of hits. ');
@@ -302,6 +321,11 @@
     if (v.accHead <= 0) n.append('Your Accuracy is past the boss\u2019s Block, so Accuracy lines are worth nothing here.');
     else n.append('Accuracy is ', h('b', null, fmtN(v.accHead)), ' short: ', h('b', null, Math.round(v.parryNow * 100) + '%'), ' of your hits from the front or side are parried. This plan ends with about ', h('b', null, fmtN(p.end.acc)), ' from Genus.');
     n.append(' Check both numbers in game: they decide most of the plan.');
+    const k = p.val.later, kn = clear($('laterNote'));
+    kn.append('On the Korean sheet you crit ', h('b', null, Math.round(k.critRate * 100) + '%'), ' of hits against a cap of ', h('b', null, Math.round(k.critCap * 100) + '%'),
+      k.critHead > 0 ? [', ', h('b', null, fmtN(k.critHead)), ' Critical Hit short of it'] : ', so crit lines are worth nothing there',
+      '. Accuracy is ', k.accHead > 0 ? [h('b', null, fmtN(k.accHead)), ' short of the boss\u2019s Block.'] : 'past the boss\u2019s Block.');
+    $('laterOut').textContent = mixText();
   }
 
   /* ---------- board cards ---------- */
@@ -362,7 +386,7 @@
   const FIELDS = ['critBuff', 'critRes', 'acc', 'block', 'capWeight', 'frontRate', 'backRate'], PCT = ['capWeight', 'frontRate', 'backRate'];
   function syncRail() {
     $('sheet').value = st.sheet;
-    $('f-budget').value = st.budget; $('f-weekly').value = st.weekly;
+    $('f-budget').value = st.budget; $('f-weekly').value = st.weekly; $('f-later').value = st.later; $('laterOut').textContent = mixText();
     for (const k of FIELDS) $('f-' + k).value = st.fight[k];
     $('f-bossGenus').value = st.fight.bossGenus; $('f-stance').value = st.fight.stance;
     const pz = Z.PRESETS[st.sheet];
@@ -375,6 +399,7 @@
     sel.addEventListener('change', () => { st.sheet = sel.value; st.fight = fightDefaults(st.sheet); syncRail(); schedule(); });
     $('f-budget').addEventListener('input', (e) => { st.budget = Math.max(0, num(e.target.value)); schedule(); });
     $('f-weekly').addEventListener('input', (e) => { st.weekly = Math.max(0, num(e.target.value)); schedule(); });
+    $('f-later').addEventListener('input', (e) => { st.later = Math.min(100, Math.max(0, num(e.target.value))); $('laterOut').textContent = mixText(); schedule(); });
     for (const k of FIELDS) $('f-' + k).addEventListener('input', (e) => { let x = Math.max(0, num(e.target.value)); if (PCT.indexOf(k) >= 0) x = Math.min(100, x); st.fight[k] = x; schedule(); });
     $('f-bossGenus').addEventListener('change', (e) => { st.fight.bossGenus = e.target.value; schedule(); });
     $('f-stance').addEventListener('change', (e) => { st.fight.stance = e.target.value; schedule(); });

@@ -17,7 +17,7 @@
 <link rel="stylesheet" href="/shared/tokens.css?v=1">
 <link rel="preload" href="/aion2-damage-math/fonts/marcellus-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/aion2-damage-math/style.css?v=1">
-<link rel="stylesheet" href="style.css?v=1">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 
@@ -73,6 +73,19 @@
       </div>
     </details>
     <details class="grp" open>
+      <summary>Today and Korea</summary>
+      <div class="grp-body">
+        <div class="fld mix">
+          <label for="f-later">Weight on Korea</label>
+          <output id="laterOut" for="f-later"></output>
+          <input type="range" id="f-later" min="0" max="100" step="5">
+          <p class="ends"><span>Today only</span><span>Korea only</span></p>
+          <p class="hint">Every line is priced twice: on your sheet and on a Korean endgame Ranger's, read in December 2026. Korea's service is a year older, so its sheet shows where your stats are heading. At 0 the page plans for your sheet alone.</p>
+        </div>
+        <p class="derived" id="laterNote"></p>
+      </div>
+    </details>
+    <details class="grp" open>
       <summary>The fight</summary>
       <div class="grp-body">
         <div class="fld">
@@ -98,7 +111,7 @@
         <div class="fld">
           <label for="f-capWeight">Count Critical Hit and Accuracy at</label>
           <span class="inp"><input type="number" id="f-capWeight" min="0" max="100" step="5" inputmode="numeric"><span class="u">%</span></span>
-          <p class="hint">Of their damage. Both do nothing past the cap, and better gear takes you there.</p>
+          <p class="hint">Of their damage. Both do nothing past the cap. The Korean sheet already counts them at nothing, so lower this only if you expect to cap soon.</p>
         </div>
         <div class="fld">
           <label for="f-stance">You fight from</label>
@@ -180,16 +193,16 @@
     <section id="lines">
       <div class="sec-head">
         <h2>What each line is worth</h2>
-        <p>Damage from every line at its top Heroic roll, on this sheet. The chance is for one press to land that line at Unique or Heroic.</p>
+        <p>Damage from every line at its top Heroic roll: on your sheet today, on the Korean sheet, and the two mixed by your weight. The chance is for one press to land that line at Unique or Heroic.</p>
       </div>
       <div class="panel">
         <div class="tbl-wrap">
           <table id="lineTbl">
-            <thead><tr><th>Slot</th><th>Line</th><th class="r">Top roll</th><th>Damage at the top roll</th><th class="r">Chance a press</th></tr></thead>
+            <thead><tr><th>Slot</th><th>Line</th><th class="r">Top roll</th><th class="r">Today</th><th class="r">Korea</th><th>Counted</th><th class="r">Chance a press</th></tr></thead>
             <tbody></tbody>
           </table>
         </div>
-        <p class="note">Critical Hit, Accuracy and Damage Boost lines are priced at their average over your plan, because each one makes the next worth less. Critical Hit and Accuracy are then counted at the share you set on the left. Critical Damage Boost and Critical Attack are priced at the crit rate your plan ends with. Lines that add no damage on this sheet are left out.</p>
+        <p class="note">Critical Hit, Accuracy and Damage Boost lines are priced at their average over your plan, because each one makes the next worth less. Today and Korea show each sheet alone with every line at full. Counted is the mix the plan uses, with Critical Hit and Accuracy at the share you set on the left. Critical Damage Boost is priced at the crit rate your plan ends with. Lines that add no damage on either sheet are left out.</p>
       </div>
     </section>
 
@@ -215,7 +228,8 @@
         <p><strong>Damage.</strong> Each line is priced on your sheet with the <a href="/aion2-damage-math/">Damage Math</a> model. Pick "My Damage Math sheet" to use the sheet you saved there.</p>
         <p><strong>Critical Hit.</strong> Every 10 points above the boss's Critical Hit Resist is 1% crit, up to 50%. Past that a point is worth nothing, so the plan stops buying crit lines at the cap. A Front or Back Attack Critical Hit line counts only on hits from that side.</p>
         <p><strong>Accuracy.</strong> A hit from the front or side is parried when your Accuracy is below the boss's Block: about 6.7% of hits for each 100 you are short, up to 80%. A parried hit deals about half its damage. Hits from behind are never parried. So closing a gap of 200 from the front is worth about 6% damage, and Accuracy past the boss's Block is worth nothing. Accuracy Bonus and PvE Accuracy both count.</p>
-        <p><strong>Half for capped stats.</strong> Critical Hit and Accuracy count at half their damage when the page chooses what to lock. Both are worth nothing once you pass the cap, and each gear upgrade moves you closer to it. The headline shows the counted figure; "Damage today" shows every line at full.</p>
+        <p><strong>Today and Korea.</strong> Boards last, and your stats will not stay where they are. Korea's service is a year older. Its best Rangers carry more than three times the Attack, 108% Damage Boost, 89% Weapon Damage Boost and 63% Double Chance. They sit on the crit cap and past the Accuracy cut, and their bosses resist 30% of Double Chance. So a Damage Boost 3% line that adds 2.5% damage on the default sheet adds 1.5% there, Double Chance 3% falls from 2.8% to 2.3%, and Critical Hit and Accuracy add nothing. Critical Damage Boost gains, because they crit on 80% of hits. The slider on the left mixes the two prices: at 50% a line counts for the average of both, and at 0 the page plans for your sheet alone. The headline shows the mixed figure. "Damage today" and "Damage in Korea" show each sheet on its own, every line at full.</p>
+        <p><strong>Capped stats.</strong> Critical Hit and Accuracy are worth nothing once you pass the cap, and each gear upgrade moves you closer to it. This page used to count both at half for that reason. The Korean sheet now does that job, so the share on the left starts at 100%.</p>
         <p><strong>Front and back.</strong> You fight from one side. A front line counts on the share of hits you land from the front, 85% when you play the front. A back line counts on the rest. Play the back and it is 70% from behind, 30% from the front.</p>
         <p><strong>Crystals a week.</strong> As of late November 2026 a free routine brings about 6,500 a week: Odylium Repository runs, Substance Morph, the Festival shop and the attendance board. Each character can also buy three Hidden Cube keys a day for 50 Quna each, and a keyed cube pays 1,000 crystals. That is about 27,500 a week on one character.</p>
       </div>
@@ -223,8 +237,12 @@
       <ul class="src">
         <li>Every board is at Insight 10. Do not lock anything before then.</li>
         <li>The built-in sheets fight Ludra at 65% Damage Tolerance and 10,000 Defense. Nobody has published Ludra's; these come from the tier below it, where Aion 2 Maps measured 58 to 68% and 8,600 to 10,300. High tolerance makes every Damage Boost line worth more, so check your own in Damage Math.</li>
+        <li>The Korean sheet is one Ranger's stat window, posted on Inven on December 11, 2026. The window was scrolled past some rows, so Attack Increase, PvE Damage Boost, Penetration and the flat Attack lines come from aion2tool's sums for the top-ranked Korean Rangers that day. Its Attack Bonus (583) and base Attack (237) are guesses, and its Boss Damage Boost is unknown and set to 0. It is a Ranger's sheet whatever class you play.</li>
+        <li>The Korean boss resists 30% of Double Chance, 25% of Critical Damage Boost and 15% of Weapon Damage Boost. Those are Korean player tests on older bosses. Nobody has published Damage Tolerance or Defense for a current Korean raid, so it keeps Ludra's 65% and 10,000, and the two sheets differ only by what is known.</li>
+        <li>Korea's crit cap is 80%, and Korean Rangers reach it in their dummy logs. Their Accuracy (about 3,500) is past the last published cut, 2,800. So both stats count for nothing on the Korean sheet. If the newest raid asks for more than those players carry, that is wrong and both are worth more than shown.</li>
+        <li>The Korean sheet keeps Global's rules for Multi-hit and skill damage. Korea's own tools count Multi-hit as a chain worth about three times as much.</li>
         <li>Rolls fall evenly inside a grade's range. The client does not say.</li>
-        <li>No budget buys a perfect set outright: that takes the top roll in every slot. The plan closes in on it instead. From blank boards on the default sheet it reaches about 97% at 1 million crystals and 99% at 10 million. Past about 15 million it stops, because every slot already holds out for the top 1% of rolls on its best line.</li>
+        <li>No budget buys a perfect set outright: that takes the top roll in every slot. The plan closes in on it instead. From blank boards on the default sheet it reaches about 97% at 1 million crystals and 99% at 10 million. Past about 14 million it stops, because every slot already holds out for the top 1% of rolls on its best line.</li>
         <li>Unique ranges for Attack, Critical Hit and Accuracy lines are the printed minimum doubled, the pattern every printed range follows. Check them in the Auto Analysis window, which shows the minimum and maximum for each grade.</li>
         <li>Lines below Unique grade count as nothing.</li>
         <li>A genus Damage Boost line adds to the same sum as Damage Boost and PvE Damage Boost, and only against bosses of that genus. Nobody has tested whether it multiplies on its own. If it does, it is worth more than shown.</li>
@@ -252,6 +270,8 @@
         <li><a href="https://thegameswiki.com/aion-2/wiki/genus-insight">The Games Wiki, Genus Insight</a>: NCSOFT's published grade odds by Insight level and the Korean service's changes.</li>
         <li><a href="https://aion2maps.com/guides/accuracy-and-crit/">Aion 2 Maps, Accuracy and Crit</a> and <a href="https://aion2maps.com/guides/stats-explained/">Stats explained</a>: parry and crit figures from one Ranger's fights, and the measured worth of Attack and Boss Attack on Global.</li>
         <li>Kanon's Aion 2 Bible: the tiers of Attack stats (Attack, Max Attack and Attack Bonus first; PvE and Boss Attack second; Front, Back and Critical Attack last) and the Genus picks for slots 1 and 5.</li>
+        <li><a href="https://www.inven.co.kr/board/aion2/6450/22683">Inven, Ranger board, December 11, 2026</a>: the Korean Ranger's stat window. <a href="https://aion2tool.com/">aion2tool</a>: gear sums for the top-ranked Korean Rangers, read the same day.</li>
+        <li><a href="https://gall.dcinside.com/mgallery/board/view/?id=aion2&amp;no=1724014">DC Inside, Transcendence 4 boss test</a> and <a href="https://www.inven.co.kr/board/aion2/6438/15615">Inven, Double Chance against Critical Damage Boost</a>: Korean boss resists. <a href="https://www.inven.co.kr/board/aion2/6388/231368">Korean patch note of July 1, 2026</a>: the 80% crit cap. <a href="https://www.inven.co.kr/board/aion2/6449/26878">Inven, Assassin board</a>: a dummy log at the cap.</li>
         <li><a href="/aion2-damage-math/">Aion 2 Damage Math</a>: the damage model and the built-in sheets.</li>
       </ul>
     </section>
@@ -260,14 +280,14 @@
 </main>
 
 <footer>
-  <p>Built for PvE on the Global client. Numbers are as read in November 2026; a patch can change them.</p>
+  <p>Built for PvE on the Global client. Numbers are as read in November and December 2026; a patch can change them.</p>
   <p>By Shizukaziye. Unofficial fan tool, not affiliated with or endorsed by NCSOFT Corporation. AION is a registered trademark of NCSOFT Corporation.</p>
 </footer>
 
 <script src="/aion2-damage-math/model.js?v=2" defer></script>
 <script src="/aion2-damage-math/presets.js?v=2" defer></script>
-<script src="genus.js?v=4" defer></script>
-<script src="app.js?v=3" defer></script>
+<script src="genus.js?v=5" defer></script>
+<script src="app.js?v=4" defer></script>
 <script src="https://www.loseii.com/nav.js" defer></script>
 <script src="https://www.loseii.com/social-bar.js" defer></script>
 </body>

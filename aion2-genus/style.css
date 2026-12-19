@@ -5,6 +5,12 @@
 
 .quick { display: flex; flex-wrap: wrap; gap: 6px; }
 
+/* ---------- the today-and-Korea slider ---------- */
+.fld.mix output { font-size: .82rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.fld.mix input[type="range"] { grid-column: 1 / -1; width: 100%; margin: 4px 0 0; accent-color: var(--accent); }
+#lineTbl .mini-cell { min-width: 0; }   /* three damage columns now: let the bar's cell shrink */
+.fld.mix .ends { grid-column: 1 / -1; display: flex; justify-content: space-between; margin: 0; font-size: .72rem; color: var(--muted); }
+
 /* ---------- tiles ---------- */
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 0 0 16px; }
 .tile { background: var(--surface-2); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; min-width: 0; }
