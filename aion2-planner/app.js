@@ -258,10 +258,11 @@
         const ilvl = K.RUNG_ILVL[r], road = K.craftRoad(pool, st.wtype, cur, r, mats, st.heroQty[pool]);
         const sw = K.swap(A, c.s, c.p, pc, ilvl, c.prices, pc.enh + pc.amp);
         if (!road || !sw) continue;
-        // The worn piece's levels move over by Transfer. A Heroic rung is a Transfer craft: it carries the Wise piece's
+        // A crafted worn piece continues by Transfer craft (road.keep): levels and lines ride up, no stone, nothing to Sync.
+        // A dropped piece's levels move over by Transfer. A Heroic rung is a Transfer craft: it carries the Wise piece's
         // levels and lines up for nothing, so the only Transfer is the one onto the Wise piece (none when Wise is worn).
         // A worn Heroic drop cannot go down onto a Unique piece: it moves onto the finished Noble piece instead.
-        const land = K.isHeroic(pc.ilvl) ? ilvl : road.via, move = land == null ? 0 : moveCost(K.RUNG_ILVL[land] || land), moveStones = land == null ? 0 : K.transferStones(K.RUNG_ILVL[land] || land);
+        const land = road.keep ? null : K.isHeroic(pc.ilvl) ? ilvl : road.via, move = land == null ? 0 : moveCost(K.RUNG_ILVL[land] || land), moveStones = land == null ? 0 : K.transferStones(K.RUNG_ILVL[land] || land);
         let line = null, fresh = null;
         if (extra > 0) { fresh = K.freshLine(K.dropKeys(K.metricOuts(K.syncOutcomes(A, c.s, c.p, pool, { tier: ilvl, skill: st.skill / 100, skillCp: st.skillCp }), metric), full), st.prices.sync); line = K.bestFresh(fresh, lam); }
         const lineCost = line ? extra * line.kinah : 0, lineGain = line ? extra * line.eGain : 0;
@@ -354,9 +355,9 @@
     const ends = [{ ilvl: pc.ilvl, road: null, five: wornCrafted }].concat(cr ? cr.rungs.map((x) => ({ ilvl: x.ilvl, rung: x.rung, road: x.road, five: true })) : []);
     for (const P of ends) {
       const sw = K.swap(A, c.s, c.p, pc, P.ilvl, c.prices, 15); if (!sw) continue;
-      // where the bought piece lands: the worn piece, a crafted Unique rung, the Wise piece a Heroic rung is then made
-      // from (a Transfer craft carries it up), or, when Wise is already worn, the finished Heroic piece (Superior Transfer)
-      const landIlvl = P.road && P.rung >= 6 && P.road.via != null ? K.RUNG_ILVL[P.road.via] : P.ilvl;
+      // where the bought piece lands: the worn piece (a crafted one then continues up by Transfer craft), a crafted
+      // Unique rung, or the Wise piece a Heroic rung is then made from (a Transfer craft carries it up)
+      const landIlvl = P.road && P.road.keep ? pc.ilvl : P.road && P.rung >= 6 && P.road.via != null ? K.RUNG_ILVL[P.road.via] : P.ilvl;
       const f = K.tierOf(P.ilvl) / K.tierOf(pc.ilvl), stones = K.transferStones(landIlvl), stoneCost = K.transferCost(landIlvl, st.prices), fixed = hone.cost + stoneCost + (P.road ? P.road.cost : 0);
       const Fs = P.five ? thin(fifth(P.ilvl), 30) : [null];
       for (const row of sw.rows) for (const x of RQ) for (const F of Fs) {
@@ -717,8 +718,8 @@
   function stepWhat(o) {
     const pc = o.track.piece;
     if (o.kind === 'hone') return [levelText(pc.enh, pc.amp) + ' → ', h('b', { text: o.row.label })];
-    if (o.kind === 'craft') return [h('b', { text: K.RUNGS[o.craft.rung] }), ` (item level ${o.craft.ilvl}) → `, h('b', { text: o.craft.row.label })];
-    if (o.kind === 'gold') return [h('b', { text: 'Item level 36 piece' }), ' with ', settleOn(o.gold.rule), ' → ', h('b', { text: '+15' }), ', Transfer', o.gold.end && o.gold.end.road ? [' onto a crafted ', h('b', { text: `${K.RUNGS[o.gold.end.rung]} (${o.gold.end.ilvl})` })] : null,
+    if (o.kind === 'craft') return [o.craft.road.keep ? 'Transfer craft to ' : null, h('b', { text: K.RUNGS[o.craft.rung] }), ` (item level ${o.craft.ilvl}) → `, h('b', { text: o.craft.row.label })];
+    if (o.kind === 'gold') return [h('b', { text: 'Item level 36 piece' }), ' with ', settleOn(o.gold.rule), ' → ', h('b', { text: '+15' }), ', Transfer', o.gold.end && o.gold.end.road ? [o.gold.end.road.keep ? ' onto the worn piece, Transfer craft it to ' : ' onto a crafted ', h('b', { text: `${K.RUNGS[o.gold.end.rung]} (${o.gold.end.ilvl})` })] : null,
       o.gold.level > 15 ? [', then ', h('b', { text: o.gold.label })] : null, o.gold.after && o.gold.after.length ? h('span', { class: 'dim', text: `, and Sync ${o.gold.after.length} leftover line${o.gold.after.length > 1 ? 's' : ''}` }) : null];
     if (o.kind === 'stone') return [h('b', { text: stoneName(o.stone.type, o.grade) }), ` until the set is +${fmtN(o.rule.bar)} or more (now +${fmtN(o.stone.held)})`];
     const ls = ruleLines(o.rule);
@@ -1158,12 +1159,14 @@
     return [rule.need > 1 ? ['', '', 'two', 'three', 'four'][rule.need] + ' lines at ' : null, chips(ls.slice(0, 1), 1), ls.length > 1 ? h('span', { class: 'dim', text: ' or better' }) : null];
   }
   function goldRows(o, plan, row) {
-    const pc = plan.track.piece, end = o.end && o.end.road ? o.end : null, on = end ? 'the crafted piece' : 'the worn piece';
+    const pc = plan.track.piece, end = o.end && o.end.road ? o.end : null, on = end && !end.road.keep ? 'the crafted piece' : 'the worn piece';
     row(`Buy ${trim(o.pieces, 1)} item level 36 piece${o.pieces > 1.05 ? 's' : ''}`, o.rule.need ? `${trim(o.rule.p * 100, o.rule.p < 0.01 ? 2 : 1)}% pass, 9 in 10 by ${fmtN(K.triesBy(o.rule.p, 0.9))}` : 'the first one', '', fmtK(o.buy));
     row('Enhance it to +15', `${fmtK(o.same)} on item level ${end ? end.ilvl : pc.ilvl}`, '', fmtK(o.hone));
-    if (end) row(`Craft ${K.RUNGS[end.rung]}`, `item level ${end.ilvl}`, '', fmtK(end.road.cost));
+    const craftRow = () => { if (end) row(`${end.road.keep ? 'Transfer craft the worn piece to' : 'Craft'} ${K.RUNGS[end.rung]}`, `item level ${end.ilvl}`, '', fmtK(end.road.cost)); };
+    if (!end || !end.road.keep) craftRow(); // a kept road: the bought piece lands on the worn piece first, then the craft carries it up
     row('Transfer onto ' + (end && end.rung >= 6 && end.road.via != null ? 'the Wise piece it is crafted from' : on), `${o.stones} Transfer Stone${o.stones > 1 ? 's' : ''}`, '', fmtK(o.stoneCost));
-    if (o.level > 15) row(`${o.label} on ${on}`, 'after the Transfer', '', fmtK(o.amp));
+    if (end && end.road.keep) craftRow();
+    if (o.level > 15) row(`${o.label} on ${end ? 'the crafted piece' : on}`, 'after the Transfer', '', fmtK(o.amp));
     for (const s of o.after || []) row(`Sync a leftover line to ${ruleLines(s.rule).length ? topText(ruleLines(s.rule)[0]) : 'anything'} or better`, `${trim(s.rule.syncs, 1)} Syncs`, '', fmtK(s.rule.kinah));
     if (o.fifth && o.fifth.kinah > 0) row(`Sync its fifth line to ${ruleLines(o.fifth).length ? topText(ruleLines(o.fifth)[0]) : 'anything'} or better`, `${trim(o.fifth.syncs, 1)} Syncs`, '', fmtK(o.fifth.kinah));
     row('Lines', `held +${fmtN(plan.held * K.CP_UNIT)}, new +${fmtN(plan.held * K.CP_UNIT + o.lineCp)}`, fmtU('cp', o.lineCp / K.CP_UNIT), '');
@@ -1232,7 +1235,7 @@
       else {
         const units = b.gain * 100, rate = b.cost / units;
         to = h('p', { class: 'to' }, h('b', { text: String(b.ilvl) }), ' ', h('span', { class: 'rung', text: K.RUNGS[b.rung] + ', to ' + b.row.label }));
-        row('Materials', fmtK(b.mats) + (b.road.guess ? ' (estimate)' : '')); row(b.stones ? `Transfer (${b.stones} stone${b.stones > 1 ? 's' : ''})` : 'Transfer', b.stones ? fmtK(b.move) : 'carried by the craft'); if (b.scale > 0) row(`Held lines at item level ${b.ilvl}`, fmtU(m, b.scale)); if (b.hone > 0) row('Enhance and Amplify', fmtK(b.hone));
+        row('Materials', fmtK(b.mats) + (b.road.guess ? ' (estimate)' : '')); row(b.stones ? `Transfer (${b.stones} stone${b.stones > 1 ? 's' : ''})` : 'Levels and lines', b.stones ? fmtK(b.move) : 'carried by the Transfer craft'); if (b.scale > 0) row(`Held lines at item level ${b.ilvl}`, fmtU(m, b.scale)); if (b.hone > 0) row('Enhance and Amplify', fmtK(b.hone));
         if (b.extra > 0 && b.line) row(`Sync ${b.extra > 1 ? b.extra + ' extra lines' : 'the extra line'}`, `${fmtK(b.lineCost)} (${fmtU(m, b.lineGain)})`);
         row('Whole road', fmtK(b.cost)); row('Adds', fmtU(m, b.gain)); row(M.short, fmtR(rate));
         verdict = h('p', { class: 'verdict' + (rate <= c.lam ? ' yes' : '') , text: rate <= c.lam ? 'Worth it at your price' : `Craft once your other steps cost more than ${fmtR(rate)} ${M.per}` });
@@ -1255,7 +1258,7 @@
       mb.append(h('label', { class: 'mat' }, h('span', { text: K.MATS[k][0] }), h('input', { type: 'text', inputmode: 'numeric', placeholder: fmtN(serverMats()[k] > 0 ? serverMats()[k] : K.MATS[k][1]), value: st.mats[k] != null ? fmtN(st.mats[k]) : null,
         onchange: (e) => { if (e.target.value === '') delete st.mats[k]; else st.mats[k] = Math.max(0, num(e.target.value)); save(); render(); } })));
     }
-    $('craftNote').textContent = `Each card shows the rung with the lowest cost for what it adds. The worn piece is Transferred onto the new one, so its Enhance and Amplify levels and its lines come along for ${K.transferStones(102)} Transfer Stones (${fmtK(moveCost(102))} at your worth for a stone) and nothing is Enhanced again. A crafted piece holds a fifth line, which arrives at random and gets a Sync plan. A base rung is crafted from an Artisan’s piece, so nothing below it is billed; great success (25%) is taken to hand over the Splendent rung for nothing, and a craft is taken never to fail. Season 2: the two Heroic rungs, Noble (118) and Splendent Noble (126), are Transfer crafts made from the Wise piece, so the road to them is the Wise rung, a Transfer onto it, and then the craft carries levels and lines up (Amplify 5 lands as +20). Their recipe amounts are guesses you can type over in each card, and a Heroic piece’s chances past +15 are the Asian release’s.`;
+    $('craftNote').textContent = `Each card shows the rung with the lowest cost for what it adds. A crafted worn piece continues by Transfer craft: only the crafts above it are billed, its Enhance and Amplify levels and its lines ride up, and there is no Transfer Stone and nothing to Sync. A dropped piece is Transferred onto the new one instead, so its levels and lines come along for ${K.transferStones(102)} Transfer Stones (${fmtK(moveCost(102))} at your worth for a stone) and nothing is Enhanced again; the crafted piece's fifth line arrives at random and gets a Sync plan. A base rung is crafted from an Artisan’s piece, so nothing below it is billed; great success (25%) is taken to hand over the Splendent rung for nothing, and a craft is taken never to fail. Season 2: the two Heroic rungs, Noble (118) and Splendent Noble (126), are Transfer crafts made from the Wise piece, so the road to them is the Wise rung, a Transfer onto it, and then the craft carries levels and lines up (Amplify 5 lands as +20). Their recipe amounts are guesses you can type over in each card, and a Heroic piece’s chances past +15 are the Asian release’s.`;
   }
 
   /* ---------- lookup ---------- */
