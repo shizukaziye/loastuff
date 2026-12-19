@@ -552,7 +552,8 @@
      Artisan's Splendent piece. Shizu (2026-12-19): a Transfer craft is one step of regular crafting and still uses
      the Artisan's piece. The other slots are not listed yet: theirs are GUESSED from their Wise recipes by the ratios
      the three real ones show, and the page lets you type Curse, Fearsome Mind and part over them.
-     Also assumed: Noble takes a Wise or Splendent Wise piece, Splendent Noble takes the Noble piece, no great success. */
+     Also assumed: Noble takes a Wise or Splendent Wise piece, Splendent Noble takes the Noble piece. Shizu (2026-12-19):
+     the Noble craft has the same 25% great success that skips the Splendent Noble craft. */
   const HERO_REAL = { weapon: [[7, 58, 3, 3, 22, 18, 11, 4], [4, 29, 0, 0, 8, 3, 4, 1]], chest: [[5, 39, 2, 2, 14, 12, 8, 4], [2, 20, 0, 0, 5, 3, 3, 1]],
     shoulders: [[6, 24, 2, 2, 9, 9, 5, 4], [2, 14, 0, 0, 4, 3, 3, 1]] };
   const heroFull = (pool) => {
@@ -629,7 +630,7 @@
     if (one) list.length = 1;
     for (const r of list) {
       const bill = rungBill(pool, wtype, r, mats, qty); if (!bill) return null;
-      const cost = bill.reduce((a, x) => a + x.cost, 0), exp = r < 6 && r % 2 === 1 && r - 1 > from && to < 6 ? 0.75 * cost : cost;
+      const cost = bill.reduce((a, x) => a + x.cost, 0), exp = r % 2 === 1 && r - 1 > from ? 0.75 * cost : cost; // great success on the base craft skips the Splendent one (Heroic too: Shizu, 2026-12-19)
       total += exp;
       steps.push({ rung: r, ilvl: RUNG_ILVL[r], name: RUNGS[r], bill, cost, expected: exp, guess: bill.some((x) => x.guess) });
     }
