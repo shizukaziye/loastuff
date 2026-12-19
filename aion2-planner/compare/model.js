@@ -21,7 +21,10 @@
     'defense': 'def', 'defense bonus': 'def', 'pve defense': 'pveDef', 'boss defense': 'bossDef', 'defense increase': 'defInc', 'hp': 'hp', 'mp': 'mp',
     'hp increase': ['con', 10], 'damage tolerance': 'tol', 'weapon damage tolerance': 'tol', 'pve damage tolerance': 'tol', 'boss damage tolerance': 'bossTol',
     'critical damage tolerance': 'critTol', 'critical hit resist': 'critResist', 'evasion': 'evasion', 'evasion bonus': 'evasion', 'pve evasion': 'evasion',
-    'block': 'block', 'natural hp regen': 'hpRegen', 'natural mp regen': 'mpRegen', 'restoration': 'resto', 'endurance': 'endure', 'endurance penetration': 'endurePen'
+    'block': 'block', 'natural hp regen': 'hpRegen', 'natural mp regen': 'mpRegen', 'restoration': 'resto', 'endurance': 'endure', 'endurance penetration': 'endurePen',
+    // Sync lines the list above missed: small, but a dropped piece is full of them
+    'front defense': 'frontDef', 'back defense': 'backDef', 'critical damage defense': 'critDef', 'constitution': 'con', 'dexterity': 'dex',
+    'double resist': 'dblResist', 'perfect resist': 'perfectResist'
   };
   const BOOST_STONE = /damage boost$/; // a stone writes 1% as "+100"
   const SETS = { 'primal vigor': [[2, 60], [4, 150]] }; // PvE Attack at 2 and 4 cards; other sets are not read
