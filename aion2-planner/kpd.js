@@ -572,15 +572,24 @@
      require Wrathful Curse and Rampaging Fearsome Mind", and the Splendent rung "additionally requires Artisan's
      Splendent gear". A Noble longsword read on NC's lookup holds +20 and a 102 piece's top lines at 13.6% bound, so
      the craft carries the levels and lines over with no Transfer Stone.
-     GUESSED, every number here: [Wrathful Curse, Rampaging Fearsome Mind, Robust Balaur part] for each of the two
-     rungs. No source this was written from lists the amounts; the page lets you type what the craft window shows.
+     MetaBot's crafting page (read 2026-12-19) lists the real recipes for the weapons, the breastplate and the
+     pauldrons: HERO_REAL, each rung [Artisan's Ultimate Refining Stone, Robust Balaur part, Wrathful Will, Wrathful
+     Ego, Wrathful Curse, ore / log / gem, Radiant Odyle, Rampaging Fearsome Mind], and both rungs also eat one
+     Artisan's Splendent piece. Shizu (2026-12-19): a Transfer craft is one step of regular crafting and still uses
+     the Artisan's piece. The other slots are not listed yet: theirs are GUESSED from their Wise recipes by the ratios
+     the three real ones show, and the page lets you type Curse, Fearsome Mind and part over them.
      Also assumed: Noble takes a Wise or Splendent Wise piece, Splendent Noble takes the Noble piece, no great success. */
-  const HERO_CRAFT = {
-    weapon: [[6, 2, 40], [3, 1, 20]], chest: [[4, 1, 27], [2, 1, 14]], legs: [[4, 1, 20], [2, 1, 10]], helm: [[3, 1, 17], [2, 1, 9]],
-    gloves: [[3, 1, 14], [2, 1, 7]], boots: [[3, 1, 17], [2, 1, 9]], necklace: [[4, 1, 26], [2, 1, 13]], earrings: [[4, 1, 21], [2, 1, 11]], ring: [[3, 1, 16], [2, 1, 8]]
+  const HERO_REAL = { weapon: [[7, 58, 3, 3, 22, 18, 11, 4], [4, 29, 0, 0, 8, 3, 4, 1]], chest: [[5, 39, 2, 2, 14, 12, 8, 4], [2, 20, 0, 0, 5, 3, 3, 1]],
+    shoulders: [[6, 24, 2, 2, 9, 9, 5, 4], [2, 14, 0, 0, 4, 3, 3, 1]] };
+  const heroFull = (pool) => {
+    if (HERO_REAL[pool]) return HERO_REAL[pool];
+    const w = CRAFT[pool][4], x = CRAFT[pool][5];
+    return [[w[0] + 1, Math.round(1.42 * w[1]), w[3], w[3], Math.round(1.1 * w[4]), Math.ceil(1.2 * w[5]), Math.round(1.25 * w[6]), 4],
+      [2 * x[0], Math.round(1.42 * x[1]), 0, 0, Math.round(1.1 * x[4]), x[5] + 1, x[6] + 1, 1]];
   };
-  HERO_CRAFT.guard = HERO_CRAFT.weapon; HERO_CRAFT.shoulders = HERO_CRAFT.helm; HERO_CRAFT.cloak = HERO_CRAFT.gloves;
-  const HERO_KEYS = ['curse', 'fmind', 'part'];
+  // [Curse, Fearsome Mind, part] per rung: the three amounts a card lets you type over
+  const HERO_CRAFT = {}; for (const pool in CRAFT) HERO_CRAFT[pool] = heroFull(pool).map((r) => [r[4], r[7], r[1]]);
+  const HERO_TYPED = [4, 7, 1]; // where those three sit in a full recipe
   const heroQty = (pool, rung, qty) => { const d = HERO_CRAFT[pool][rung - 6], q = qty && qty[rung];
     return d.map((v, i) => (q && q[i] != null && q[i] !== '' && Number(q[i]) >= 0 ? Number(q[i]) : v)); };
   // which Balaur part and which raw material a slot's recipes take; a weapon's depend on its type
@@ -617,9 +626,12 @@
     const [part, raw] = w ? [w[1], w[2]] : CRAFT_OF[pool] || ['leather', 'ore'];
     const keys = ['stone', part + (rung >> 1), 'mind', 'will', 'ego', raw, 'odyle'], out = [];
     const px = (k) => (mats && mats[k] >= 0 && mats[k] !== null && mats[k] !== '' ? Number(mats[k]) : MATS[k][1]);
-    if (rung >= 6) { // Heroic: the amounts are guesses (HERO_CRAFT) unless typed
-      if (rung === 7) { const k = 'base_' + (w ? wtype in WEAPONS ? wtype : 'longsword' : pool); out.push({ key: k, name: MATS[k][0], qty: 1, price: px(k), cost: px(k) }); }
-      heroQty(pool, rung, qty).forEach((q, i) => { const k = i === 2 ? part + 3 : HERO_KEYS[i]; if (q > 0) out.push({ key: k, name: MATS[k][0], qty: q, price: px(k), cost: q * px(k), guess: !(qty && qty[rung] && qty[rung][i] != null && qty[rung][i] !== '') }); });
+    if (rung >= 6) { // Heroic: a full recipe with the Artisan's piece; real for HERO_REAL slots, else a guess unless typed
+      const bk = 'base_' + (w ? wtype in WEAPONS ? wtype : 'longsword' : pool); out.push({ key: bk, name: MATS[bk][0], qty: 1, price: px(bk), cost: px(bk) });
+      const full = heroFull(pool)[rung - 6].slice(), typed = heroQty(pool, rung, qty), real = !!HERO_REAL[pool], hk = ['stone', part + 3, 'will', 'ego', 'curse', raw, 'odyle', 'fmind'];
+      HERO_TYPED.forEach((at, i) => { full[at] = typed[i]; });
+      full.forEach((q, i) => { const k = hk[i], ti = HERO_TYPED.indexOf(i), isTyped = ti >= 0 && qty && qty[rung] && qty[rung][ti] != null && qty[rung][ti] !== '';
+        if (q > 0) out.push({ key: k, name: MATS[k][0], qty: q, price: px(k), cost: q * px(k), guess: !real && !isTyped }); });
       return out;
     }
     if (rung % 2 === 0) { const k = 'base_' + (w ? wtype in WEAPONS ? wtype : 'longsword' : pool); out.push({ key: k, name: MATS[k][0], qty: 1, price: px(k), cost: px(k) }); }
@@ -637,14 +649,22 @@
     const list = [];
     if (to >= 6) { if (from < 4) list.push(4); if (from < 6) list.push(6); if (to === 7) list.push(7); }
     else for (let r = Math.max(from + 1, to - (to % 2)); r <= to; r++) list.push(r);
+    // A Splendent piece Transfer crafts straight to the Splendent rung of a higher tier for one base craft (Shizu,
+    // 2026-12-19: "i can craft my 86 bow to 102 using only the 86 to 102 step", and it still eats the Artisan's piece)
+    const one = to < 6 && from >= 0 && from % 2 === 1 && to % 2 === 1 && to > from;
+    if (one) list.length = 1;
     for (const r of list) {
       const bill = rungBill(pool, wtype, r, mats, qty); if (!bill) return null;
       const cost = bill.reduce((a, x) => a + x.cost, 0), exp = r < 6 && r % 2 === 1 && r - 1 > from && to < 6 ? 0.75 * cost : cost;
       total += exp;
       steps.push({ rung: r, ilvl: RUNG_ILVL[r], name: RUNGS[r], bill, cost, expected: exp, guess: bill.some((x) => x.guess) });
     }
-    // `via`: the rung the worn piece must be Transferred onto before the Transfer craft carries it up (null: none)
-    return { steps, cost: total, via: to >= 6 ? (from < 4 ? 4 : null) : to, guess: steps.some((s) => s.guess) };
+    // `keep`: a crafted piece is held (from >= 0), so the road continues from it: each craft is a Transfer craft that
+    // carries its levels and lines up, with no Transfer Stone and no line to bind again (Shizu, 2026-12-19).
+    // `via`: the rung a dropped piece must be Transferred onto (a Heroic rung is Transfer crafted from Wise); null on a kept road
+    if (one) Object.assign(steps[0], { rung: to, ilvl: RUNG_ILVL[to], name: RUNGS[to], one: true });
+    const keep = from >= 0;
+    return { steps, cost: total, keep, via: keep ? null : to >= 6 ? 4 : to, guess: steps.some((s) => s.guess) };
   }
 
   /* A different piece in a slot: what each of its levels would add over the piece worn today, and the Enhance and
@@ -1166,7 +1186,7 @@
   const STONE_FEE = 500; // Kinah a slot for one engraving
   const stoneType = (slotKey) => (SLOT[slotKey] && (SLOT[slotKey].fam === 'jewel' || SLOT[slotKey].fam === 'bracelet') ? 'soul' : 'mana');
 
-  const api = { RUNG_ILVL, isHeroic, enhMax, HERO_CRAFT, heroQty, linesOf, rungFrom, TRANSFER_HEROIC_WORTH, transferCost, TRANSFER_WORTH, transferStones, GOLD_ILVL, GOLD_LINES, GOLD_PRICE, goldKey, isGoldSlot, enhanceBill, pieceRules, goldPlan, leftoverSync, stoneMark, triesBy, STONE_PRICE, STONE_FEE, stoneType, STONES, STONE_MAX_TRIES, STONE_LINES, stoneVal, stoneSetCp, stoneDist, stoneRules, XPOS, extraTrack, ILVLS, ENH_ODDS, AMP_ODDS, ENH_COST, AMP_COST, GAINS, SLOTS, SLOT, CPW, CPL, CPL_GUESS, tune, CP_UNIT, lineCp, metricOuts, freshLine, bestFresh,
+  const api = { RUNG_ILVL, isHeroic, enhMax, HERO_CRAFT, HERO_REAL, heroQty, linesOf, rungFrom, TRANSFER_HEROIC_WORTH, transferCost, TRANSFER_WORTH, transferStones, GOLD_ILVL, GOLD_LINES, GOLD_PRICE, goldKey, isGoldSlot, enhanceBill, pieceRules, goldPlan, leftoverSync, stoneMark, triesBy, STONE_PRICE, STONE_FEE, stoneType, STONES, STONE_MAX_TRIES, STONE_LINES, stoneVal, stoneSetCp, stoneDist, stoneRules, XPOS, extraTrack, ILVLS, ENH_ODDS, AMP_ODDS, ENH_COST, AMP_COST, GAINS, SLOTS, SLOT, CPW, CPL, CPL_GUESS, tune, CP_UNIT, lineCp, metricOuts, freshLine, bestFresh,
     BASE, baseOf, baseAt, heldAt, LINES_CRAFTED, LINES_DROPPED, CRAFT, RUNGS, WEAPONS, MATS, rungOf, rungBill, craftRoad, swap, cheapest, POOLS, POOL_NAMES, TIER, tierOf, LINE_KEYS, BIND_STEPS,
     foldSmall, dmgKey, tries, enhOdds, ampCap, table, nearestIlvl, piece, steps, attemptCost, track, stretches, plan, syncOutcomes, syncRules, bestSync, cheapestSync, syncAdvice, dropKeys, chased,
     STIGMA_CAP, STIGMA_SLOTS, STIGMA_POINTS, SHARD_KINAH, SHARDS_FOR_KINAH, stigmaPts, stigmaCost, skillStep, skillCp, stigmaPlan,
