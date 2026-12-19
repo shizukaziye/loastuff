@@ -453,7 +453,9 @@ check('every Amplify Stone price is a sane number', amps.every((x) => x > 1000 &
   const r6 = K.craftRoad('weapon', 'longsword', -1, 6), r6w = K.craftRoad('weapon', 'longsword', 5, 6), r7 = K.craftRoad('weapon', 'longsword', 5, 7, null, { 6: [1, 1, 0], 7: [0, 0, 0] });
   check('Noble from nothing: craft Wise, then Noble, and Transfer onto the Wise piece', r6.steps.map((x) => x.rung).join() === '4,6' && r6.via === 4 ? 1 : 0, 1, 1);
   check('Noble from a Splendent Wise piece: one craft, no Transfer', r6w.steps.length === 1 && r6w.via === null && !r6w.guess ? 1 : 0, 1, 1);
-  near('typed amounts replace the listed Curse, Mind and part; the rest of the recipe stays', r7.cost, K.MATS.curse[1] + K.MATS.fmind[1] + 2 * K.MATS.base_longsword[1] + 11 * K.MATS.stone[1] + 3 * K.MATS.will[1] + 3 * K.MATS.ego[1] + 21 * K.MATS.ore[1] + 15 * K.MATS.odyle[1], 1);
+  near('typed amounts replace the listed Curse, Mind and part; the rest of the recipe stays', r7.steps[0].cost + r7.steps[1].cost, K.MATS.curse[1] + K.MATS.fmind[1] + 2 * K.MATS.base_longsword[1] + 11 * K.MATS.stone[1] + 3 * K.MATS.will[1] + 3 * K.MATS.ego[1] + 21 * K.MATS.ore[1] + 15 * K.MATS.odyle[1], 1);
+  near('the Noble craft skips the Splendent Noble craft one time in four', r7.cost, r7.steps[0].cost + 0.75 * r7.steps[1].cost, 1);
+  near('a worn Noble piece pays the Splendent Noble craft in full', K.craftRoad('weapon', 'longsword', 6, 7).cost, K.rungBill('weapon', 'longsword', 7).reduce((a, x) => a + x.cost, 0), 1);
   { const nb = K.rungBill('weapon', 'longsword', 6), q = (k) => (nb.find((x) => x.key === k) || {}).qty;
     check('Noble longsword is MetaBot\'s recipe, Artisan\'s piece included', q('base_longsword') === 1 && q('stone') === 7 && q('horn3') === 58 && q('will') === 3 && q('ego') === 3 && q('curse') === 22 && q('ore') === 18 && q('odyle') === 11 && q('fmind') === 4 && !nb.some((x) => x.guess) ? 1 : 0, 1, 1);
     check('a slot MetaBot does not list yet is still a guess', K.rungBill('ring', 'longsword', 6).some((x) => x.guess) && !K.rungBill('chest', 'longsword', 7).some((x) => x.guess) ? 1 : 0, 1, 1);
