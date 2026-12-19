@@ -749,7 +749,7 @@
       if (cr.stones > 0) row(cr.rung >= 6 && !K.isHeroic(tr.piece.ilvl) ? 'Transfer the worn piece onto the Wise piece' : 'Transfer the worn piece onto it', `${cr.stones} Transfer Stone${cr.stones > 1 ? 's' : ''}${K.isHeroic(tr.piece.ilvl) ? ' (Heroic)' : ''}, levels and lines kept`, '', fmtK(cr.move));
       else row('Levels and lines', 'carried up by the Transfer craft', '', fmtK(0));
       if (cr.row.level > cr.from) row(`Enhance and Amplify to ${cr.row.label}`, 'from ' + lvLabel(cr.ilvl, cr.from), '', fmtK(cr.hone));
-      if (cr.guess) row('Estimate', cr.rung >= 6 ? 'Heroic recipe amounts and chances are not confirmed' : 'Heroic chances are not confirmed', '', '');
+      if (cr.guess) row('Estimate', cr.road.guess ? 'Heroic recipe amounts and chances are not confirmed' : 'Heroic chances are not confirmed', '', '');
       if (cr.extra > 0 && cr.line) row(`Its extra line${cr.extra > 1 ? 's' : ''}: ${ruleLines(cr.line).length ? topText(ruleLines(cr.line)[0]) + ' or better' : 'whatever lands'}`, `${trim(cr.extra * cr.line.syncs, 1)} Syncs`, fmtU('cp', cr.lineGain), fmtK(cr.lineCost));
       box.append(h('table', null, tb), goTo('craft'));
     }
@@ -1210,7 +1210,7 @@
   }
 
   /* ---------- crafting ---------- */
-  /* The Heroic recipes' amounts are guesses until someone reads the craft window: three small fields a rung. */
+  /* Heroic recipe amounts: listed for some slots (K.HERO_REAL), guesses for the rest; three small fields a rung. */
   function heroBox(pool, cr) {
     if (!cr.rungs.some((x) => x.rung >= 6)) return null;
     const names = ['Wrathful Curse', 'Fearsome Mind', 'Robust Balaur part'], wrap = h('div', { class: 'ctrl-row' });
@@ -1220,8 +1220,9 @@
       names.forEach((nm, i) => wrap.append(h('label', { class: 'ctrl' }, nm, h('input', { type: 'text', inputmode: 'numeric', size: 3, placeholder: String(d[i]), value: q[i] != null ? String(q[i]) : null,
         onchange: (e) => { const all = (st.heroQty[pool] = st.heroQty[pool] || {}), row = (all[r] = all[r] || [null, null, null]); row[i] = e.target.value === '' ? null : Math.max(0, num(e.target.value)); save(); render(); } }))));
     }
-    return h('details', { class: 'more' }, h('summary', { text: 'Heroic recipe amounts (guesses: type the real ones)' }), wrap,
-      h('p', { class: 'note', text: 'NC’s notes name the materials but no source lists the amounts yet. Type what the craft window shows for this slot; a blank keeps the guess.' }));
+    const real = !!K.HERO_REAL[pool];
+    return h('details', { class: 'more' }, h('summary', { text: real ? 'Heroic recipe amounts' : 'Heroic recipe amounts (guesses: type the real ones)' }), wrap,
+      h('p', { class: 'note', text: real ? 'These are the amounts MetaBot lists for this slot. Type over one if your craft window differs.' : 'No source lists this slot’s Heroic recipe yet, so the amounts are scaled from its Wise recipe the way the listed slots scale. Type what the craft window shows; a blank keeps the guess.' }));
   }
   function renderCraft(c) {
     const M = c.M, m = st.metric, box = clear($('craftCards'));
@@ -1244,7 +1245,7 @@
           tb.append(h('tr', { class: bo === b ? 'best' : null }, h('td', { text: `${bo.ilvl} to ${bo.row.label}` }), h('td', { class: 'r', text: fmtK(bo.mats) }), h('td', { class: 'r', text: fmtK(bo.cost) }), h('td', { class: 'r', text: fmtU(m, bo.gain) }), h('td', { class: 'r', text: bo.gain > 0 ? fmtR(bo.cost / bo.gain / 100) : '—' })));
         }
         const bill = h('ul', { class: 'bill' });
-        for (const s of b.road.steps) bill.append(h('li', null, h('b', { text: `${s.ilvl} ${s.name}: ${fmtK(s.cost)}` }), s.expected < s.cost ? ' (free one time in four) ' : ' ', s.rung >= 6 ? 'the ' + (s.rung === 6 ? 'Wise' : 'Noble') + ' piece, ' : '', s.bill.map((x) => `${x.qty} ${x.name}${x.guess ? ' (guess)' : ''}`).join(', ')));
+        for (const s of b.road.steps) bill.append(h('li', null, h('b', { text: `${s.ilvl} ${s.name}: ${fmtK(s.cost)}` }), s.expected < s.cost ? ' (free one time in four) ' : ' ', s.rung >= 6 ? 'the ' + (s.rung === 6 ? 'Wise' : 'Noble') + ' piece, ' : s.one ? 'the worn piece, ' : '', s.bill.map((x) => `${x.qty} ${x.name}${x.guess ? ' (guess)' : ''}`).join(', ')));
         more = h('details', { class: 'more' }, h('summary', { text: 'Every rung, and the bill' }),
           h('div', { class: 'tbl-wrap' }, h('table', null, h('thead', null, h('tr', null, h('th', { text: 'Rung' }), h('th', { class: 'r', text: 'Materials' }), h('th', { class: 'r', text: 'Whole road' }), h('th', { class: 'r', text: M.gainHead }), h('th', { class: 'r', text: M.short }))), tb)), bill);
       }
@@ -1258,7 +1259,7 @@
       mb.append(h('label', { class: 'mat' }, h('span', { text: K.MATS[k][0] }), h('input', { type: 'text', inputmode: 'numeric', placeholder: fmtN(serverMats()[k] > 0 ? serverMats()[k] : K.MATS[k][1]), value: st.mats[k] != null ? fmtN(st.mats[k]) : null,
         onchange: (e) => { if (e.target.value === '') delete st.mats[k]; else st.mats[k] = Math.max(0, num(e.target.value)); save(); render(); } })));
     }
-    $('craftNote').textContent = `Each card shows the rung with the lowest cost for what it adds. A crafted worn piece continues by Transfer craft: only the crafts above it are billed, its Enhance and Amplify levels and its lines ride up, and there is no Transfer Stone and nothing to Sync. A dropped piece is Transferred onto the new one instead, so its levels and lines come along for ${K.transferStones(102)} Transfer Stones (${fmtK(moveCost(102))} at your worth for a stone) and nothing is Enhanced again; the crafted piece's fifth line arrives at random and gets a Sync plan. A base rung is crafted from an Artisan’s piece, so nothing below it is billed; great success (25%) is taken to hand over the Splendent rung for nothing, and a craft is taken never to fail. Season 2: the two Heroic rungs, Noble (118) and Splendent Noble (126), are Transfer crafts made from the Wise piece, so the road to them is the Wise rung, a Transfer onto it, and then the craft carries levels and lines up (Amplify 5 lands as +20). Their recipe amounts are guesses you can type over in each card, and a Heroic piece’s chances past +15 are the Asian release’s.`;
+    $('craftNote').textContent = `Each card shows the rung with the lowest cost for what it adds. A crafted worn piece continues by Transfer craft: one craft, Artisan’s piece included, takes a Splendent piece straight to the Splendent rung of a higher tier (86 to 102 for the Wise recipe alone), its Enhance and Amplify levels and its lines ride up, and there is no Transfer Stone and nothing to Sync. A dropped piece is Transferred onto the new one instead, so its levels and lines come along for ${K.transferStones(102)} Transfer Stones (${fmtK(moveCost(102))} at your worth for a stone) and nothing is Enhanced again; the crafted piece's fifth line arrives at random and gets a Sync plan. A base rung is crafted from an Artisan’s piece, so nothing below it is billed; great success (25%) is taken to hand over the Splendent rung for nothing, and a craft is taken never to fail. Season 2: the two Heroic rungs, Noble (118) and Splendent Noble (126), are Transfer crafts made from the Wise piece, so the road to them is the Wise rung, a Transfer onto it, and then the craft carries levels and lines up (Amplify 5 lands as +20). Their recipes are MetaBot’s for weapons, breastplate and pauldrons and guesses you can type over for the other slots, and a Heroic piece’s chances past +15 are the Asian release’s.`;
   }
 
   /* ---------- lookup ---------- */

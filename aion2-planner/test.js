@@ -452,9 +452,16 @@ check('every Amplify Stone price is a sane number', amps.every((x) => x > 1000 &
   check('the Heroic Amplify rows are flagged', sw.rows[1].guess && !sw.rows[0].guess ? 1 : 0, 1, 1);
   const r6 = K.craftRoad('weapon', 'longsword', -1, 6), r6w = K.craftRoad('weapon', 'longsword', 5, 6), r7 = K.craftRoad('weapon', 'longsword', 5, 7, null, { 6: [1, 1, 0], 7: [0, 0, 0] });
   check('Noble from nothing: craft Wise, then Noble, and Transfer onto the Wise piece', r6.steps.map((x) => x.rung).join() === '4,6' && r6.via === 4 ? 1 : 0, 1, 1);
-  check('Noble from a Splendent Wise piece: one craft, no Transfer', r6w.steps.length === 1 && r6w.via === null && r6w.guess ? 1 : 0, 1, 1);
-  near('typed amounts replace the guesses: 1 Curse, 1 Mind, then the Artisan\'s piece alone', r7.cost, K.MATS.curse[1] + K.MATS.fmind[1] + K.MATS.base_longsword[1], 1);
-  check('and a typed recipe is no longer a guess', r7.steps[0].guess ? 0 : 1, 1, 1);
+  check('Noble from a Splendent Wise piece: one craft, no Transfer', r6w.steps.length === 1 && r6w.via === null && !r6w.guess ? 1 : 0, 1, 1);
+  near('typed amounts replace the listed Curse, Mind and part; the rest of the recipe stays', r7.cost, K.MATS.curse[1] + K.MATS.fmind[1] + 2 * K.MATS.base_longsword[1] + 11 * K.MATS.stone[1] + 3 * K.MATS.will[1] + 3 * K.MATS.ego[1] + 21 * K.MATS.ore[1] + 15 * K.MATS.odyle[1], 1);
+  { const nb = K.rungBill('weapon', 'longsword', 6), q = (k) => (nb.find((x) => x.key === k) || {}).qty;
+    check('Noble longsword is MetaBot\'s recipe, Artisan\'s piece included', q('base_longsword') === 1 && q('stone') === 7 && q('horn3') === 58 && q('will') === 3 && q('ego') === 3 && q('curse') === 22 && q('ore') === 18 && q('odyle') === 11 && q('fmind') === 4 && !nb.some((x) => x.guess) ? 1 : 0, 1, 1);
+    check('a slot MetaBot does not list yet is still a guess', K.rungBill('ring', 'longsword', 6).some((x) => x.guess) && !K.rungBill('chest', 'longsword', 7).some((x) => x.guess) ? 1 : 0, 1, 1);
+    const g = K.rungBill('guard', 'longsword', 6); check('the guessed guard recipe lands on the weapon amounts', g.find((x) => x.key === 'curse').qty === 22 && g.find((x) => x.key === 'horn3').qty === 58 ? 1 : 0, 1, 1);
+    const k1 = K.craftRoad('weapon', 'longsword', 3, 5), wise = K.rungBill('weapon', 'longsword', 4).reduce((a, x) => a + x.cost, 0);
+    check('a crafted 86 piece Transfer crafts to 102 in one step', k1.steps.length === 1 && k1.steps[0].ilvl === 102 && k1.keep ? 1 : 0, 1, 1);
+    near('and that step is the Wise craft, Artisan\'s piece included', k1.cost, wise, 1);
+    check('a crafted 78 piece still pays the Splendent step', K.craftRoad('weapon', 'longsword', 2, 5).steps.length === 2 ? 1 : 0, 1, 1); }
   check('the ladder has eight rungs, 62 to 126', K.RUNG_ILVL.length * 1000 + K.RUNG_ILVL[7], 8126, 8126);
   check('a dropped Heroic piece holds five lines, a dropped Unique four', K.linesOf(false, 110) * 10 + K.linesOf(false, 102), 54, 54);
   // a gold piece onto a Heroic target: +16 and up are bought on the target
