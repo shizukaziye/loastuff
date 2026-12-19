@@ -617,8 +617,11 @@
       total += exp;
       steps.push({ rung: r, ilvl: RUNG_ILVL[r], name: RUNGS[r], bill, cost, expected: exp, guess: bill.some((x) => x.guess) });
     }
-    // `via`: the rung the worn piece must be Transferred onto before the Transfer craft carries it up (null: none)
-    return { steps, cost: total, via: to >= 6 ? (from < 4 ? 4 : null) : to, guess: steps.some((s) => s.guess) };
+    // `keep`: a crafted piece is held (from >= 0), so the road continues from it: each craft is a Transfer craft that
+    // carries its levels and lines up, with no Transfer Stone and no line to bind again (Shizu, 2026-12-19).
+    // `via`: the rung a dropped piece must be Transferred onto (a Heroic rung is Transfer crafted from Wise); null on a kept road
+    const keep = from >= 0;
+    return { steps, cost: total, keep, via: keep ? null : to >= 6 ? 4 : to, guess: steps.some((s) => s.guess) };
   }
 
   /* A different piece in a slot: what each of its levels would add over the piece worn today, and the Enhance and

@@ -289,6 +289,14 @@ near('True Dragon Lord Longsword bill at listed prices', K.craftRoad('weapon', '
 near('a Splendent rung right after its base craft is paid three times in four', road.steps[1].expected, 0.75 * road.steps[1].cost, 1e-6);
 near('an upgrade from a held base rung is paid in full', K.craftRoad('weapon', 'longsword', 2, 3).cost, K.rungBill('weapon', 'longsword', 3).reduce((a, x) => a + x.cost, 0), 1e-6);
 near('a crafted 86 piece pays only the Wise craft to reach 94', K.craftRoad('weapon', 'longsword', 3, 4).steps.length, 1, 0);
+{ // a crafted piece continues by Transfer craft: no Transfer, on any rung; a dropped piece is Transferred
+  const kept = K.craftRoad('weapon', 'longsword', 3, 5), drop = K.craftRoad('weapon', 'longsword', -1, 5), up = K.craftRoad('weapon', 'longsword', 4, 5);
+  near('a crafted piece continues by Transfer craft with no Transfer', (kept.keep && kept.via === null && up.keep && up.via === null && up.steps.length === 1) ? 1 : 0, 1, 0);
+  near('a dropped piece is Transferred onto the crafted rung', (!drop.keep && drop.via === 5) ? 1 : 0, 1, 0);
+  const h = K.craftRoad('weapon', 'longsword', 1, 6), hd = K.craftRoad('weapon', 'longsword', -1, 6);
+  near('a crafted piece below Wise Transfer crafts through Wise to Noble', (h.keep && h.via === null && h.steps.map((x) => x.rung).join() === '4,6') ? 1 : 0, 1, 0);
+  near('a dropped piece lands on Wise before the Noble craft', (hd.via === 4) ? 1 : 0, 1, 0);
+}
 
 // ---------- Gear Transfer and the gold piece ----------
 near('a Transfer onto item level 102 takes 2 stones (MetaBot, tier 3)', K.transferStones(102), 2, 0);
