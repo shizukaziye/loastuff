@@ -55,7 +55,6 @@
       const P = S.parts[part] = S.parts[part] || { label, order, cp: 0, bits: [] };
       P.cp += cp; S.cp += cp; if (bits) P.bits.push(...bits);
     };
-    const skillsFrom = { gear: 0, arcana: 0, boards: 0 };
     for (const g of d.gear || []) {
       const sl = slotOf[g.pos], x = EXTRA[g.pos];
       if (!g.main) continue;
@@ -76,27 +75,34 @@
       put('fuse', sl.key, sl.name, sl.i, fuse.reduce((a, b) => a + b.cp, 0), fuse);
       const st = (g.stones || []).map((s) => ({ t: `${s.name} ${short(s.value)}`, cp: stoneCp(K, s) }));
       put('stones', sl.key, sl.name, sl.i, st.reduce((a, b) => a + b.cp, 0), st);
-      for (const k of g.skills || []) skillsFrom.gear += k.level || 1;
     }
-    // skill levels: every Active and Passive at its level today (gear lines, Arcana and board nodes are inside it)
+    // Stigma: the five highest
     const stig = (d.skills || []).filter((k) => k.kind === 'stigma' && k.level > 0).sort((a, b) => b.level - a.level).slice(0, K.STIGMA_SLOTS);
     for (const k of stig) { const cp = K.skillCp('stigma', Math.min(K.STIGMA_CAP, k.level)); put('stigma', k.name, k.name, -k.level, cp, [{ t: `Level ${k.level}`, cp }]); }
+    // Active and Passive levels, split by where they come from. A skill's level as NC lists it already holds the
+    // levels its Soul Binding lines, Arcana lines and Daevanion nodes add; the rest is trained. Each level counts
+    // at the skill's average (its Combat Power / its level), so the four shares add up to the skill.
+    const from = { sb: {}, ar: {}, dv: {} }, add = (m, name, n) => { m[name] = (m[name] || 0) + n; };
+    for (const g of d.gear || []) if (slotOf[g.pos]) for (const k of g.skills || []) add(from.sb, k.name, k.level || 1);
+    for (const c of d.arcana || []) for (const k of c.skills || []) add(from.ar, k.name, k.level || 0);
+    for (const b of d.boards || []) for (const n of b.nodes || []) if (n.o && n.t === 'SkillLevel') add(from.dv, String(n.e[0] || '').replace(/\s*\+\s*\d+$/, ''), 1);
     for (const k of d.skills || []) {
       if (k.kind === 'stigma' || !(k.level > 0)) continue;
-      const cp = K.skillCp(k.kind, k.level);
-      put(k.kind === 'passive' ? 'passive' : 'active', k.name, k.name, 0, cp, [{ t: `Level ${k.level}`, cp }]);
+      const kind = k.kind === 'passive' ? 'passive' : 'active', cp = K.skillCp(kind, k.level), Kind = kind === 'passive' ? 'Passive' : 'Active';
+      const n = { sb: from.sb[k.name] || 0, ar: from.ar[k.name] || 0, dv: from.dv[k.name] || 0 }, got = n.sb + n.ar + n.dv, f = got > k.level ? k.level / got : 1;
+      for (const src of ['sb', 'ar', 'dv']) if (n[src]) put(src + Kind, k.name, k.name, 0, cp * n[src] * f / k.level, [{ t: `+${n[src]} of level ${k.level}`, cp: cp * n[src] * f / k.level }]);
+      const own = Math.max(0, k.level - got);
+      if (own) put(kind, k.name, k.name, 0, cp * own / k.level, [{ t: `${own} of level ${k.level}`, cp: cp * own / k.level }]);
     }
     for (const b of d.boards || []) {
-      let cp = 0, sk = 0;
-      for (const n of b.nodes || []) { if (!n.o) continue; if (n.t === 'SkillLevel') sk++; else if (n.t === 'Stat') for (const e of n.e) cp += effect(K, e); }
-      skillsFrom.boards += sk;
+      let cp = 0;
+      for (const n of b.nodes || []) if (n.o && n.t === 'Stat') for (const e of n.e) cp += effect(K, e);
       put('boards', 'b' + b.name, b.name, b.id, cp, [{ t: `${b.open} of ${b.total} nodes`, cp }]);
     }
     const sets = {};
     for (const c of d.arcana || []) {
       const pts = c.stat ? num(c.stat.value) + num(c.stat.extra) : 0, cp = c.stat ? statCp(K, c.stat.id, pts) : 0;
       put('arcana', 'p' + c.pos, 'Card ' + (c.pos - 40), c.pos, cp, [{ t: `${c.name}: ${c.stat ? c.stat.name.replace(/\s*\[.*$/, '') + ' ' + pts : 'no stat'}`, cp }]);
-      for (const k of c.skills || []) skillsFrom.arcana += k.level || 0;
       if (c.set) sets[c.set.name] = c.set.count;
     }
     for (const name in sets) {
@@ -108,40 +114,50 @@
     const T = d.titles || {};
     for (const t of T.worn || []) { const cp = (t.equip || []).reduce((a, e) => a + effect(K, e), 0); put('titles', t.kind || t.name, t.kind || 'Title', 0, cp, [{ t: t.name, cp }]); }
     if (T.owned) put('owned', 'n', 'Titles owned', 0, T.owned * TITLE_AVG, [{ t: `${T.owned} of ${T.total}`, cp: T.owned * TITLE_AVG }]);
-    return { out, skillsFrom };
+    return { out };
   }
 
-  const ROWS = [
-    ['ilvl', 'Item level', 'Base stats of each worn piece'], ['enh', 'Enhance', ''], ['amp', 'Amplify', ''], ['sync', 'Sync lines', 'Soul Binding lines'],
-    ['fuse', 'Soul Fuse lines', 'The extra line on a fused piece'], ['stones', 'Manastones', 'Manastones and Soulstones'],
-    ['extra', 'Runes, Amulet, Belt', ''], ['active', 'Active skill levels', 'Levels from gear lines, Arcana and boards are counted here'],
-    ['passive', 'Passive skill levels', 'Levels from gear lines, Arcana and boards are counted here'], ['stigma', 'Stigma', 'The five highest'],
-    ['boards', 'Daevanion stat nodes', 'Skill nodes are counted under skill levels'], ['arcana', 'Arcana', 'Pantheon points and the set; skill lines are counted under skill levels'],
-    ['titles', 'Titles worn', ''], ['owned', 'Titles owned', 'A count times an average: an estimate']
+  /* the chart: mega categories, each a list of rows [key, name, note] */
+  const LV = 'Each level counts at the skill\'s average, so a skill\'s four shares (trained, Soul Binding, Arcana, Daevanion) add up to it';
+  const CATS = [
+    ['gear', 'Gear', [['ilvl', 'Item level', 'Base stats of each worn piece'], ['enh', 'Enhance', ''], ['amp', 'Amplify', ''], ['stones', 'Manastones', 'Manastones and Soulstones']]],
+    ['bind', 'Soul Binding', [['sync', 'Stat lines', 'Sync lines'], ['fuse', 'Soul Fuse lines', 'The extra line on a fused piece'], ['sbActive', 'Active skill lines', LV], ['sbPassive', 'Passive skill lines', LV]]],
+    ['skills', 'Skills', [['active', 'Active levels trained', LV], ['passive', 'Passive levels trained', LV], ['stigma', 'Stigma', 'The five highest']]],
+    ['daevanion', 'Daevanion', [['boards', 'Stat nodes', 'By board'], ['dvActive', 'Active skill nodes', LV], ['dvPassive', 'Passive skill nodes', LV]]],
+    ['arcana', 'Arcana', [['arcana', 'Pantheon points and set', ''], ['arActive', 'Active skill lines', LV], ['arPassive', 'Passive skill lines', LV]]],
+    ['extra', 'Runes, Amulet, Belt', [['extra', 'Runes, Amulet, Belt', '']]],
+    ['titles', 'Titles', [['titles', 'Worn', ''], ['owned', 'Owned', 'A count times an average: an estimate']]]
   ];
+  const BY_SIZE = { active: 1, passive: 1, sbActive: 1, sbPassive: 1, dvActive: 1, dvPassive: 1, arActive: 1, arPassive: 1 };
 
-  /* a, b: two lookup answers. Returns { cp, gap, rows: [{ key, name, note, a, b, d, est, parts: [{ label, a, b, d, A: bits, B: bits }] }],
-     seen: { a, b, d }, rest (the gap nothing above explains), skills: { a, b } } with d = a - b, rows sorted by |d|. */
+  /* a, b: two lookup answers. Returns { cp, gap, cats: [{ key, name, a, b, d, rows }], rows (every row, flat),
+     seen: { a, b, d }, rest (the gap nothing above explains) } with d = a - b; cats and their rows sorted by |d|.
+     A row: { key, cat, name, note, a, b, d, est, parts: [{ label, a, b, d, A: bits, B: bits }] }. */
   function compare(K, a, b) {
     const cpA = a.character.cp || 0, cpB = b.character.cp || 0;
     K.tune((cpA + cpB) / 2 || 0);
-    const A = sources(K, a), B = sources(K, b), rows = [];
+    const A = sources(K, a), B = sources(K, b), rows = [], cats = [];
     let sa = 0, sb = 0;
-    for (const [key, name, note] of ROWS) {
-      const x = A.out[key] || { cp: 0, parts: {} }, y = B.out[key] || { cp: 0, parts: {} };
-      const keys = Object.keys(Object.assign({}, x.parts, y.parts));
-      const parts = keys.map((k) => { const p = x.parts[k], q = y.parts[k]; return { label: (p || q).label, order: (p || q).order, a: p ? p.cp : 0, b: q ? q.cp : 0, d: (p ? p.cp : 0) - (q ? q.cp : 0), A: p ? p.bits : [], B: q ? q.bits : [] }; });
-      const bySize = key === 'active' || key === 'passive';
-      parts.sort((p, q) => (bySize ? Math.abs(q.d) - Math.abs(p.d) : p.order - q.order) || (p.label < q.label ? -1 : 1));
-      rows.push({ key, name, note, a: x.cp, b: y.cp, d: x.cp - y.cp, est: key === 'owned', parts });
-      sa += x.cp; sb += y.cp;
+    for (const [ck, cname, list] of CATS) {
+      const C = { key: ck, name: cname, a: 0, b: 0, d: 0, rows: [] };
+      for (const [key, name, note] of list) {
+        const x = A.out[key] || { cp: 0, parts: {} }, y = B.out[key] || { cp: 0, parts: {} };
+        const keys = Object.keys(Object.assign({}, x.parts, y.parts));
+        const parts = keys.map((k) => { const p = x.parts[k], q = y.parts[k]; return { label: (p || q).label, order: (p || q).order, a: p ? p.cp : 0, b: q ? q.cp : 0, d: (p ? p.cp : 0) - (q ? q.cp : 0), A: p ? p.bits : [], B: q ? q.bits : [] }; });
+        parts.sort((p, q) => (BY_SIZE[key] ? Math.abs(q.d) - Math.abs(p.d) : p.order - q.order) || (p.label < q.label ? -1 : 1));
+        const row = { key, cat: ck, name, note, a: x.cp, b: y.cp, d: x.cp - y.cp, est: key === 'owned', parts };
+        rows.push(row); C.rows.push(row); C.a += x.cp; C.b += y.cp;
+      }
+      C.d = C.a - C.b; sa += C.a; sb += C.b;
+      C.rows.sort((p, q) => Math.abs(q.d) - Math.abs(p.d));
+      cats.push(C);
     }
-    rows.sort((p, q) => Math.abs(q.d) - Math.abs(p.d));
+    cats.sort((p, q) => Math.abs(q.d) - Math.abs(p.d));
     const gap = cpA - cpB;
-    return { cp: (cpA + cpB) / 2, gap, rows, seen: { a: sa, b: sb, d: sa - sb }, rest: gap - (sa - sb), skills: { a: A.skillsFrom, b: B.skillsFrom } };
+    return { cp: (cpA + cpB) / 2, gap, cats, rows, seen: { a: sa, b: sb, d: sa - sb }, rest: gap - (sa - sb) };
   }
 
-  const api = { STAT, ROWS, TITLE_AVG, weight, statCp, stoneCp, effect, sources, compare };
+  const api = { STAT, CATS, TITLE_AVG, weight, statCp, stoneCp, effect, sources, compare };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.A2CMP = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
