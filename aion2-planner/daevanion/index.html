@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aion 2 Daevanion Optimizer — Loseii</title>
+<meta name="description" content="Type an Aion 2 character and a crystal count: the page reads its Daevanion boards and draws the nodes that add the most Combat Power, for Marchutan, the four stat boards and Ariel.">
+<meta property="og:title" content="Aion 2 Daevanion Optimizer">
+<meta property="og:description" content="The Daevanion nodes that add the most Combat Power for your crystals: Marchutan, the stat boards and Ariel.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://www.loseii.com/aion2-planner/daevanion/">
+<link rel="canonical" href="https://www.loseii.com/aion2-planner/daevanion/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<!-- No build. Bump a file's ?v= pin whenever that file changes. kpd.js is the planner's model: keep its pin equal to
+     the one in ../index.html. -->
+<link rel="stylesheet" href="/shared/tokens.css?v=1">
+<link rel="preload" href="/aion2-damage-math/fonts/marcellus-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/aion2-damage-math/style.css?v=1">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+
+<header class="mast">
+  <div class="mast-in dv-mast">
+    <div>
+      <p class="eyebrow">Combat Power · Daevanion · Global client</p>
+      <h1>Aion 2 Daevanion Optimizer</h1>
+      <p class="lede">Type a character and your crystals. Gold nodes are the ones to open.</p>
+    </div>
+  </div>
+</header>
+
+<main class="dv-wrap">
+  <form class="panel dv-form" id="form" autocomplete="off">
+    <div class="who">
+      <label for="name">Character</label>
+      <input type="text" id="name" spellcheck="false" maxlength="24" placeholder="Name">
+      <label class="sr" for="server">Server</label>
+      <select id="server"></select>
+    </div>
+    <button class="btn go" type="submit" id="go">Read boards</button>
+    <p class="dv-note" id="note" role="status"></p>
+  </form>
+
+  <section id="out" hidden>
+    <div class="dv-top">
+      <p class="dv-who" id="who"></p>
+      <div class="tabs" id="tabs" role="tablist" aria-label="Board"></div>
+    </div>
+
+    <div class="panel dv-board">
+      <div class="ctrl-row">
+        <label class="ctrl" for="crystals">Crystals
+          <input type="number" id="crystals" min="0" step="1" inputmode="numeric">
+        </label>
+        <div class="quick" id="quick" aria-label="Crystal counts"></div>
+        <label class="chk"><input type="checkbox" id="reset"> Allow reset</label>
+        <label class="chk"><input type="checkbox" id="order"> Number the order</label>
+        <button class="btn sm" type="button" id="unpin" hidden>Clear pins</button>
+      </div>
+
+      <div class="facts" id="facts"></div>
+      <p class="dv-run" id="run" role="status"></p>
+
+      <div class="maps" id="maps"></div>
+      <p class="hover" id="hover" aria-live="polite"></p>
+      <p class="legend" id="legend"></p>
+
+      <table class="dv-t" id="sum"><tbody></tbody></table>
+
+      <details class="vals" id="valsBox">
+        <summary>Combat Power per node</summary>
+        <table class="dv-v" id="vals"><thead></thead><tbody></tbody></table>
+        <p class="dv-foot" id="valsNote"></p>
+      </details>
+      <p class="dv-foot" id="foot"></p>
+    </div>
+  </section>
+
+  <p class="dv-back"><a href="../">Aion 2 CP Planner</a> · <a href="../compare/">CP Compare</a></p>
+</main>
+
+<footer>
+  <p>Built for PvE on the Global client. Numbers are as read in December 2026; a patch can change them.</p>
+  <p>By Shizukaziye. Unofficial fan tool, not affiliated with or endorsed by NCSOFT Corporation. AION is a registered trademark of NCSOFT Corporation.</p>
+</footer>
+
+<script src="../kpd.js?v=26" defer></script>
+<script src="optimizer.js?v=1" defer></script>
+<script src="page.js?v=1" defer></script>
+<script src="https://www.loseii.com/nav.js" defer></script>
+<script src="https://www.loseii.com/social-bar.js" defer></script>
+</body>
+</html>
