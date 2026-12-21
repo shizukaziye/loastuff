@@ -159,13 +159,23 @@ None has a Kinah price, so none is in the target solver. The lookup function now
 - Crafts never fail (the client has success tables by proficiency that are not read).
 - A weapon's base Attack is a longsword's. Dropped and crafted pieces at one item level hold the same base stats where both were read (86).
 - Precision on a Sync line is set at 25 Combat Power a point on a 276,000 character (a guess, about a quarter of Might). It was first set equal to Might, which put a Precision 33 line above Damage Boost 6.8%.
-- Combat Power for lines with no stat in the model (Accuracy, HP, Defense, Regen) is 0.
+- Restoration Penetration (a Marchutan node) is not read and counts as 0.
 
 ## Not charted
 
-- Raising a piece's Soul Binding Rate to 100% (ten Binds: 2.13M Kinah and 408 Soul Codex). How the rate maps to a line's value is not published.
+- The Kinah price of raising a piece's Soul Binding Rate (ten Binds from 0%: 2.13M Kinah and 408 Soul Codex). The Combat Power side is charted (`bindGain`, the Soul Fuse table); how many Binds a piece part of the way up needs is not read, so Bind is not a step in the target plan.
 - Manastones (Damage Math prices them), the belt, the amulet and runes.
 - Gear below Unique or below item level 62. The cards say so and let you chart a piece there anyway.
+
+## The 2026-12-21 audit: nothing that gives Combat Power counts as 0
+
+A reader asked whether Accuracy, Move Speed and the Soul Binding Rate were ignored (the page said so). Everything was read again in Aion 2 Maps' Build Analyzer on one 297,220 Ranger: every slot's Sync tab, four Daevanion boards and 25 titles.
+
+- **Sync lines.** The full lists from the 2026-12-17 audit were never merged; they are in now. Seven lines read +0 there and are 0 here: Willpower, Intelligence, Flight Power, Incoming Heal, Status Effect Chance, Status Effect Resist, Multi-hit Resist. `test.js` fails if any other line in `POOLS` has no weight.
+- **Boards, titles, wings** (`BOARD_W`, `effectCp`). Newly priced: Endurance (a +1% node reads 45), Restoration (24), Endurance Penetration (15), Stamina (1 a point), Block Penetration (4), HP Potion Recovery increase (16.7 for 1%), HP Potion Recovery (about 1), Front and Back Defense, and the spellings gear uses for stats the boards name differently. HP increase is ten Constitution (read 32 for 1%), not 250 HP; Weapon Damage Tolerance is read (187), no longer a guess; the Damage Tolerance cap moved from 175 to 190. Read as +0 and left out on purpose: every PvP stat, Status Effect, Power Shard Damage Bonus, Flight Speed, Combat and Out-of-Combat Natural HP Regen, Out-of-Combat MP and Stamina Regen.
+- **Compare.** A stat name its own list lacks now falls back to `LINE_KEYS` and `BOARD_W`, so the Belt's HP Potion Recovery increase and Restoration count.
+- **Soul Binding Rate.** The analyzer's wording: a new line comes in lower and Soul Binding raises it to the top of its range. NC's rate is the average place of a piece's stat lines in their ranges (checked on five pieces, within 2 points). `bindGain(pool, ilvl, lines, rate)` gives what each line gains; the Soul Fuse table shows it per piece.
+- **Seen, not changed** (one character is not a refit): at 297,000 Defense reads 1.02 a point against 1.19 here, Defense increase 139 against 159, Precision 13.8 against 12.1, Might 95 against 88.
 
 ## Tests (`test.js`)
 

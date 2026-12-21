@@ -387,7 +387,7 @@ near('Stigma points for one to 20', K.stigmaCost(0, 20), 75, 0);
   const mp = K.boardPlan(rb, [], 'marchutan', 4);
   near('board: Marchutan is its own pool', mp.total, 7, 0);
   near('board: 4 Marchutan crystals buy the Weapon Damage Boost', mp.best.gain, K.effectCp('Weapon Damage Boost +1.5%').cp, 0.01, 2);
-  check('board: Weapon Damage Tolerance is a marked guess', K.effectCp('Weapon Damage Tolerance +1.5%').guess ? 1 : 0, 1, 1);
+  check('board: Weapon Damage Tolerance is read, not a guess', K.effectCp('Weapon Damage Tolerance +1.5%').guess ? 1 : 0, 0, 0);
 }
 
 // a piece holds each stat once: the second reroll cannot be priced on the stat the first is after
@@ -495,6 +495,33 @@ check('every Amplify Stone price is a sane number', amps.every((x) => x > 1000 &
   const gp = K.goldPlan({ pc: K.piece('guard', { ilvl: 118, enh: 15 }), outs, held: 0, lines: 5, price: 1000000, stone: 3000000, prices: { enh: 30, amp: 100000, ampH: 200000 } });
   const g15 = gp.options.find((o) => o.level === 15 && o.rule.need === 0), g17 = gp.options.find((o) => o.level === 17 && o.rule.need === 0);
   check('gold onto Heroic: +15 comes on the bought piece, +16 and +17 are paid on the target', g15.amp === 0 && g17.amp > 0 && g17.hone === g15.hone && g15.stones === 1 ? 1 : 0, 1, 1);
+}
+
+// 2026-12-21: every stat read against Aion 2 Maps' Build Analyzer on a 297,220 Ranger (Sync tab, boards, titles)
+{
+  K.tune(297220);
+  const cp = (d) => K.effectCp(d).cp;
+  near('Accuracy +98 on a bow reads 684', K.lineCp('acc', 98), 684, 25, 0);
+  near('a node of Endurance +1% reads 45', cp('Endurance +1%'), 45, 5, 0);
+  near('a node of Restoration +1% reads 24', cp('Restoration +1%'), 24, 3, 0);
+  near('a node of Endurance Penetration +1% reads 15', cp('Endurance Penetration +1%'), 15, 1, 0);
+  near('HP increase 1.5% on an Amplify line reads 48', cp('HP increase +1.5%'), 48, 5, 0);
+  near('Weapon Damage Tolerance 7.32% reads 1,368', K.lineCp('wTol', 7.32), 1368, 40, 0);
+  near('Stamina +100 on a title reads 100', cp('Stamina +100'), 100, 1, 0);
+  near('Block Penetration +5 reads 20', cp('Block Penetration +5'), 20, 1, 0);
+  near('HP Potion Recovery increase +1.5% reads 25', cp('HP Potion Recovery increase +1.5%'), 25, 1, 0);
+  near('Front Defense +30 on a title reads 3', cp('Front Defense +30'), 3, 0.5, 1);
+  check('PvP, Status Effect, Power Shard and Flight Speed read 0', cp('PvP Accuracy +20') + cp('Status Effect Resist +1%') + cp('Power Shard Damage Bonus +1') + cp('Flight Speed +0.5%'), 0, 0);
+  // the lines a Sync can land that add nothing: the analyzer shows the same seven at +0
+  const zero = new Set(); for (const pool in K.POOLS) for (const ln of K.POOLS[pool]) if (!(K.CPL[ln.k] > 0)) zero.add(ln.k);
+  check('only seven Sync lines add no Combat Power', [...zero].sort().join(' ') === 'flight heal int multiResist statusHit statusResist will' ? 1 : 0, 1, 1);
+  // Soul Binding Rate: a helm at 84.5% with one line short of its top
+  const helm = [{ name: 'Critical Hit', value: '39' }, { name: 'Attack increase', value: '2.1%' }, { name: 'Attack', value: '28' }, { name: 'Double Chance', value: '1.9%' }];
+  const bg = K.bindGain('helm', 86, helm, 84.5);
+  check('binding the helm to 100% raises only Double Chance', bg.lines.length === 1 && bg.lines[0].name === 'Double Chance' ? 1 : 0, 1, 1);
+  near('and that is worth 1.9% to 2.08% of Double Chance', bg.cp, 0.18 * K.CPL.dbl, 0.01, 0);
+  check('a piece at 100% gains nothing from Bind', K.bindGain('helm', 86, helm, 100).cp, 0, 0);
+  K.tune(0);
 }
 
 console.log(fails ? `\n${fails} check(s) failed` : '\nall checks pass');

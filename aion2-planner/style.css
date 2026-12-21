@@ -91,6 +91,13 @@ tr.in .bar i { background: var(--accent-fill); }
 .seg { display: inline-flex; border: 1px solid var(--mast-line); border-radius: 99px; padding: 3px; margin: 0 0 22px; background: rgba(255, 255, 255, .03); }
 .seg button { background: transparent; border: 0; border-radius: 99px; padding: 6px 18px; min-height: 34px; cursor: pointer; color: var(--mast-ink-2); font-size: .88rem; }
 .seg button[aria-pressed="true"] { background: var(--mast-accent); color: #14110a; font-weight: 600; }
+.tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; max-width: 620px; margin: 0 0 22px; }
+.tool { display: block; border: 1px solid var(--mast-line); border-radius: 10px; padding: 11px 14px 12px; background: rgba(255, 255, 255, .04); color: var(--mast-ink-2); text-decoration: none; }
+.tool b { display: block; font-family: var(--font-display); font-weight: 400; font-size: 1.12rem; color: var(--mast-accent); margin: 0 0 3px; }
+.tool b::after { content: " →"; }
+.tool span { display: block; font-size: .84rem; line-height: 1.35; }
+.tool:hover, .tool:focus-visible { border-color: var(--mast-accent); background: rgba(255, 255, 255, .08); }
+@media (max-width: 520px) { .tools { grid-template-columns: 1fr; } }
 
 /* ---------- the target ---------- */
 .tg-head { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 14px; margin: 0 0 14px; }

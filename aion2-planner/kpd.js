@@ -203,7 +203,7 @@
     const spd = 20 + 1.57 * k;                       // 1% Combat Speed or Double Chance: E x (1 + Attack increase) / 10
     const inc = Math.max(20, 3.15 * k - 59);         // 1% Attack increase: E x M / 10
     const defInc = Math.max(15, 0.6 * k - 19.5);     // 1% Defense increase
-    const tol = Math.min(175, 51 + 0.495 * k);       // 1% Damage Tolerance (all, weapon or PvE): none read above 173
+    const tol = Math.min(190, 51 + 0.495 * k);       // 1% Damage Tolerance (all, weapon or PvE): none read above 188 (a 297,000 Ranger, 2026-12-21)
     const critInc = 28 + 0.17 * k, con = 1.94 + 0.0049 * k, endure = 13.3 + 0.12 * k, resto = 6.3 + 0.062 * k;
     const precision = 6.8 + 0.0177 * k;
     Object.assign(CPL, {
@@ -220,7 +220,12 @@
       endure, resto, endurePen: 14.8, pveDef: 0.2, bossDef: 0.1,
       // Sync lines under their own keys: Front and Back Attack are separate lines, Weapon Damage Tolerance reads as
       // Damage Tolerance (179 for 1% at 290,000), the three positional Defenses read alike (0.107 a point)
-      flatFront: 5, flatBack: 5, wTol: tol, frontDef: 0.107, backDef: 0.107, critDef: 0.107
+      flatFront: 5, flatBack: 5, wTol: tol, frontDef: 0.107, backDef: 0.107, critDef: 0.107,
+      hpInc: 10 * con, // 1% HP increase is ten points of Constitution's HP half: an armour Amplify line reads 32 at 297,000
+      // small stats titles and the Belt carry, READ 2026-12-21 as "for owning it" on titles a 297,000 Ranger lacks:
+      // Stamina +100 adds 100, Block Penetration +5 adds 20, HP Potion Recovery increase +1.5% adds 25 (+1%: 17),
+      // HP Potion Recovery +4 adds 3. Flat on the one character read.
+      stamina: 1, blockPen: 4, potionInc: 16.7, potion: 1
     });
     CPW.atk = CPL.atk; CPW.db = CPL.db; CPW.def = CPL.def; CPW.hp = CPL.hp;
     CPW.armourAmp = 0.5 * tol + 5 * con; // an armour Amplify level: 0.5% Damage Tolerance and 0.5% HP increase
@@ -905,7 +910,8 @@
      the same weight it gives that stat on gear: read on four characters' unopened nodes, 2026-12-15. PvE Damage
      Tolerance stands at Damage Tolerance's weight (a Rune's own steps show it: +54 for 0.5% at 114,000) and Boss
      Damage Tolerance at 0.67 of it (one Cleric). PvP and Status Effect stats and Multi-hit Resist add nothing, which
-     is why Azphel's board is worth almost no Combat Power. */
+     is why Azphel's board is worth almost no Combat Power. Checked again 2026-12-21 on a 297,000 Ranger's boards:
+     every PvP node and both Status Effect nodes read +0, and nothing else on them does. */
   const NODE_COST = { Common: 1, Rare: 2, Legend: 3, Unique: 4 };
   const BOARD_W = {
     'attack bonus': 'atk', 'pve attack': 'pveAtk', 'boss attack': 'bossAtk', 'critical hit': 'critHit', 'critical hit resist': 'critResist',
@@ -918,9 +924,20 @@
     'accuracy bonus': 'acc', 'evasion bonus': 'evasion', 'block': 'block', 'defense (other)': 'def', 'front attack': 'flatPos', 'back attack': 'flatPos',
     'critical attack': 'flatCrit', 'front attack critical hit': 'flatPosCrit', 'back attack critical hit': 'flatPosCrit', 'natural hp regen': 'hpRegen',
     'natural mp regen': 'mpRegen', 'move speed': 'moveSpeed',
-    // Marchutan (Season 2, 2026-12-16). GUESSED, nobody has priced these: Weapon Damage Tolerance as Damage Tolerance,
-    // 1% HP increase as 250 HP. Endurance, Restoration and their Penetrations are not in the table and count as 0.
-    'weapon damage tolerance': ['tol', 1], 'hp increase': ['hp', 250]
+    // Marchutan (Season 2). READ 2026-12-21 in the Build Analyzer on a 297,000 Ranger: a node of Endurance +1% adds 45,
+    // Restoration +1% 24, Endurance Penetration +1% 15; Weapon Damage Tolerance reads 187 for 1% on a Sync line and
+    // HP increase 32 on an Amplify line. Restoration Penetration is NOT read (its nodes were only seen summed with
+    // the road to them) and counts as 0.
+    'weapon damage tolerance': 'wTol', 'hp increase': 'hpInc', 'endurance': 'endure', 'restoration': 'resto', 'endurance penetration': 'endurePen',
+    // spellings gear, stones and Sync lines use, so a title, wing or node that names a stat this way is not dropped
+    'attack': 'atk', 'defense': 'def', 'accuracy': 'acc', 'evasion': 'evasion', 'front defense': 'frontDef', 'back defense': 'backDef',
+    'critical damage defense': 'critDef', 'defense increase': 'defInc', 'double resist': 'dblResist', 'perfect resist': 'perfectResist',
+    'front attack damage boost': 'posDb', 'back attack damage boost': 'posDb', 'max attack': 'maxAtk', 'critical hit increase': 'critInc',
+    'constitution': 'con', 'dexterity': 'dex', 'might': 'might', 'precision': 'precision',
+    // titles (2026-12-21). The same read gives +0 for Power Shard Damage Bonus, Flight Speed, Combat and Out-of-Combat
+    // Natural HP Regen, Out-of-Combat Natural MP and Stamina Regen: those stay out of the table on purpose.
+    'stamina': 'stamina', 'block penetration': 'blockPen', 'hp potion recovery increase': 'potionInc', 'hp potion recovery': 'potion',
+    'combat natural mp regen': 'mpRegen'
   };
   /* The pools, by the board's name: board ids differ by class (a Cleric's are 71 to 77, a Ranger's 31 to 37). */
   const BOARD_GROUPS = { stat: ['Nezekan', 'Zikel', 'Vaizel', 'Triniel'], ariel: ['Ariel'], azphel: ['Azphel'], marchutan: ['Marchutan'] };
@@ -1059,6 +1076,26 @@
 
   // Raising a Unique piece's Soul Binding Rate to 100%: ten Binds
   const BIND_STEPS = [[30000, 10], [42000, 12], [59000, 16], [83000, 21], [117000, 27], [164000, 36], [230000, 46], [322000, 60], [451000, 78], [632000, 102]];
+  /* What binding a piece to 100% adds. Aion 2 Maps' Build Analyzer (2026-12-21): "a new line comes in lower and Soul
+     Binding raises it" to the top of its range, and the Soul Binding Rate NC shows is the average place of a piece's
+     stat lines in their ranges (a helm at 84.5% held three lines at the top and one 45% up; gloves, boots, a cloak and
+     greaves agree within 2 points). So the gain is each stat line going from the value it reads to the slot list's
+     top at the piece's item level. +1 skill lines do not move. NC rounds a percent line to 0.1, so a line within the
+     rounding of its top counts as there, and so does a flat line one point short. `est` marks Heroic pieces: their tops are estimates (TIER). */
+  function bindGain(pool, ilvl, lines, rate) {
+    const f = pool === 'bracelet' ? 1 : tierOf(Number(ilvl) || 94), out = { cp: 0, lines: [], est: isHeroic(Number(ilvl)) };
+    if (!Array.isArray(lines) || !POOLS[pool] || (rate != null && Number(rate) >= 100)) return out;
+    for (const ln of lines) {
+      const key = LINE_KEYS[String(ln.name || '').trim().toLowerCase()], row = key && POOLS[pool].find((x) => x.k === key);
+      if (!row) continue;
+      const v = parseFloat(ln.value) || 0, top = PCT[key] ? Math.round(row.hi * f * 100) / 100 : Math.round(row.hi * f);
+      // a flat line's top is a rounded estimate away from item level 86 (the analyzer's tops sit a point either side),
+      // so a single point short is not counted
+      const gap = top - v - (PCT[key] ? 0.05 : 1);
+      if (gap > 1e-9) { const cp = lineCp(key, top - v); out.cp += cp; out.lines.push({ name: ln.name, value: v, top, pct: !!PCT[key], cp }); }
+    }
+    return out;
+  }
 
   /* ---------- the slots outside the sixteen: Runes (23, 24), Amulet (22), Belt (17) ----------
      NC's lookup returns these at any Enhance level, so XTAB is exact for the items read (2026-12-15, levels 0 to 10,
@@ -1188,7 +1225,7 @@
   const stoneType = (slotKey) => (SLOT[slotKey] && (SLOT[slotKey].fam === 'jewel' || SLOT[slotKey].fam === 'bracelet') ? 'soul' : 'mana');
 
   const api = { RUNG_ILVL, isHeroic, enhMax, HERO_CRAFT, HERO_REAL, heroQty, linesOf, rungFrom, TRANSFER_HEROIC_WORTH, transferCost, TRANSFER_WORTH, transferStones, GOLD_ILVL, GOLD_LINES, GOLD_PRICE, goldKey, isGoldSlot, enhanceBill, pieceRules, goldPlan, leftoverSync, stoneMark, triesBy, STONE_PRICE, STONE_FEE, stoneType, STONES, STONE_MAX_TRIES, STONE_LINES, stoneVal, stoneSetCp, stoneDist, stoneRules, XPOS, extraTrack, ILVLS, ENH_ODDS, AMP_ODDS, ENH_COST, AMP_COST, GAINS, SLOTS, SLOT, CPW, CPL, CPL_GUESS, tune, CP_UNIT, lineCp, metricOuts, freshLine, bestFresh,
-    BASE, baseOf, baseAt, heldAt, LINES_CRAFTED, LINES_DROPPED, CRAFT, RUNGS, WEAPONS, MATS, rungOf, rungBill, craftRoad, swap, cheapest, POOLS, POOL_NAMES, TIER, tierOf, LINE_KEYS, BIND_STEPS,
+    BASE, baseOf, baseAt, heldAt, LINES_CRAFTED, LINES_DROPPED, CRAFT, RUNGS, WEAPONS, MATS, rungOf, rungBill, craftRoad, swap, cheapest, POOLS, POOL_NAMES, TIER, tierOf, LINE_KEYS, BIND_STEPS, bindGain,
     foldSmall, dmgKey, tries, enhOdds, ampCap, table, nearestIlvl, piece, steps, attemptCost, track, stretches, plan, syncOutcomes, syncRules, bestSync, cheapestSync, syncAdvice, dropKeys, chased,
     STIGMA_CAP, STIGMA_SLOTS, STIGMA_POINTS, SHARD_KINAH, SHARDS_FOR_KINAH, stigmaPts, stigmaCost, skillStep, skillCp, stigmaPlan,
     NODE_COST, BOARD_W, BOARD_GROUPS, CRYSTALS, boardIds, effectCp, boardModel, nodeGain, nodeLoss, reach, bestBoard, boardPlan };

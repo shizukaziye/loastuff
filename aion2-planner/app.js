@@ -1000,11 +1000,16 @@
   const effCp = (list) => (list || []).reduce((a, e) => a + K.effectCp(e).cp, 0);
   function renderFuse(c) {
     const head = clear($('fuseTbl').tHead), body = clear($('fuseTbl').tBodies[0]);
-    head.append(h('tr', null, h('th', { text: 'Piece' }), h('th', { class: 'r', text: 'Soul Binding' }), h('th', { text: 'Fuse line' }), h('th', { class: 'r', text: 'A line on average' }), h('th', { class: 'r', text: 'Best line' })));
-    let all = 0, n = 0;
+    head.append(h('tr', null, h('th', { text: 'Piece' }), h('th', { class: 'r', text: 'Soul Binding' }), h('th', { class: 'r', text: 'Bound to 100%' }), h('th', { text: 'Fuse line' }), h('th', { class: 'r', text: 'A line on average' }), h('th', { class: 'r', text: 'Best line' })));
+    let all = 0, n = 0, bound = 0, short = 0;
     for (const tr of c.tracks) {
       const g = st.gear[tr.piece.slot]; if (g.fused == null || tr.piece.ilvl < 54) continue;
       const row = h('tr', { class: g.fused ? '' : 'in' }, h('td', { class: 'nw' }, h('b', { text: tr.slot.name })), h('td', { class: 'r', text: g.rate != null ? trim(g.rate, 1) + '%' : '—' }));
+      // Bind: every stat line the piece holds climbs to the top of its range
+      const bg = K.bindGain(tr.slot.pool, tr.piece.ilvl, g.lines, g.rate);
+      if (bg.cp > 0) { bound += bg.cp; short++; }
+      row.append(h('td', { class: 'r' }, bg.cp > 0 ? h('b', { text: (bg.est ? 'about +' : '+') + fmtN(bg.cp) }) : h('span', { class: 'dim', text: g.rate != null && g.rate < 100 ? '+0' : '—' }),
+        bg.lines.length ? h('span', { class: 'sub', text: bg.lines.map((l) => `${l.name.replace(/ \[.*/, '')} ${trim(l.value, 2)}${l.pct ? '%' : ''} to ${trim(l.top, 2)}${l.pct ? '%' : ''}`).join(', ') }) : null));
       if (g.fused) row.append(h('td', { class: 'dim', text: 'has it' }), h('td'), h('td'));
       else {
         // the Fuse line draws stat lines only (the analyzer lists no skill for it), and never a stat the piece holds
@@ -1017,8 +1022,9 @@
       }
       body.append(row);
     }
-    if (!body.firstChild) body.append(h('tr', null, h('td', { colspan: 5, class: 'dim', text: 'Look up a character to see which pieces have their Fuse line.' })));
-    $('fuseNote').textContent = n ? `${n} piece${n === 1 ? '' : 's'} without a Fuse line: +${fmtN(all)} on average if each takes what lands. One Fuse is 2 Philosopher’s Stones: Revelation and 1,000,000 Kinah, at 100% Soul Binding. The line is taken to roll from the slot’s Sync list, which is a guess, and it does not carry over on a transfer.` : '';
+    if (!body.firstChild) body.append(h('tr', null, h('td', { colspan: 6, class: 'dim', text: 'Look up a character to see each piece’s Soul Binding Rate and Fuse line.' })));
+    const bindNote = short ? `Binding ${short} piece${short === 1 ? '' : 's'} to 100% adds +${fmtN(bound)}: a line comes in below the top of its range and each Bind raises it, so the gain is every stat line climbing to its top (+1 skill lines do not move). Ten Binds from 0% cost 2.13M Kinah and 408 Soul Codex on a Unique piece; how many a piece part of the way up still needs is not read, so there is no Kinah price here. Heroic tops are estimates. ` : '';
+    $('fuseNote').textContent = bindNote + (n ? `${n} piece${n === 1 ? '' : 's'} without a Fuse line: +${fmtN(all)} on average if each takes what lands. One Fuse is 2 Philosopher’s Stones: Revelation and 1,000,000 Kinah, at 100% Soul Binding. The line is taken to roll from the slot’s Sync list, which is a guess, and it does not carry over on a transfer.` : '');
   }
   function renderArcana() {
     const head = clear($('arcTbl').tHead), body = clear($('arcTbl').tBodies[0]), byName = {};

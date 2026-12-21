@@ -8,8 +8,8 @@ const ATK = K.effectCp('Attack Bonus +3').cp, RES = K.effectCp('Critical Hit Res
 ok(ATK > RES && WDB > 3 * ATK, 'the weights the boards below lean on');
 
 /* a board from rows of text: S start, a Attack Bonus, r Critical Hit Resist, W a Weapon Damage Boost core (4 crystals),
-   e Endurance (3 crystals, no Combat Power), . nothing; a capital A or R is already open */
-const KIND = { a: ['Common', 'Attack Bonus +3'], r: ['Common', 'Critical Hit Resist +5'], w: ['Unique', 'Weapon Damage Boost +1.5%'], e: ['Legend', 'Endurance +1%'] };
+   e Status Effect Resist (3 crystals, no Combat Power), . nothing; a capital A or R is already open */
+const KIND = { a: ['Common', 'Attack Bonus +3'], r: ['Common', 'Critical Hit Resist +5'], w: ['Unique', 'Weapon Damage Boost +1.5%'], e: ['Legend', 'Status Effect Resist +1%'] };
 function board(rows) {
   const nodes = []; let id = 0;
   rows.forEach((row, r) => [...row].forEach((ch, c) => {
