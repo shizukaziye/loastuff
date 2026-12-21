@@ -99,6 +99,7 @@
     if (!Array.isArray(a)) return null;
     return a.slice(0, 8).filter((x) => x && typeof x.name === 'string').map((x) => ({ name: x.name.slice(0, 40), value: Number(x.value) || 0, pct: !!x.pct }));
   }
+  const cleanSkills = (a) => (Array.isArray(a) ? a.slice(0, 8).filter((x) => x && typeof x.name === 'string').map((x) => ({ name: x.name.slice(0, 60) })) : null);
   const cleanStones = (a) => (Array.isArray(a) ? a.slice(0, 6).filter((x) => x && typeof x.id === 'string').map((x) => ({ id: x.id.slice(0, 40), name: String(x.name || '').slice(0, 40), value: parseFloat(x.value) || 0 })) : null);
   const stoneKey = (type, kind) => type + ':' + kind;
   /* Arcana, titles and wings: what the lookup read (arcana, titles, wing) and what the player ticked
@@ -165,7 +166,7 @@
     if (d.gear) for (const s of K.SLOTS) {
       const g = d.gear[s.key]; if (!g) continue;
       const pc = K.piece(s.key, g);
-      b.gear[s.key] = { ilvl: pc.ilvl, enh: pc.enh, amp: pc.amp, cap: pc.cap, name: typeof g.name === 'string' ? g.name.slice(0, 60) : '', off: typeof g.off === 'string' ? g.off.slice(0, 120) : '', lines: cleanLines(g.lines), crafted: typeof g.crafted === 'boolean' ? g.crafted : null, rate: g.rate >= 0 && g.rate !== null ? Number(g.rate) : null, fused: typeof g.fused === 'boolean' ? g.fused : null, stones: cleanStones(g.stones), stoneSlots: Math.max(0, Math.min(6, Math.round(Number(g.stoneSlots) || 0))),
+      b.gear[s.key] = { ilvl: pc.ilvl, enh: pc.enh, amp: pc.amp, cap: pc.cap, name: typeof g.name === 'string' ? g.name.slice(0, 60) : '', off: typeof g.off === 'string' ? g.off.slice(0, 120) : '', lines: cleanLines(g.lines), crafted: typeof g.crafted === 'boolean' ? g.crafted : null, rate: g.rate >= 0 && g.rate !== null ? Number(g.rate) : null, fused: typeof g.fused === 'boolean' ? g.fused : null, stones: cleanStones(g.stones), skills: cleanSkills(g.skills), stoneSlots: Math.max(0, Math.min(6, Math.round(Number(g.stoneSlots) || 0))),
         real: g.real && g.real.ilvl > 0 ? { ilvl: Math.round(Number(g.real.ilvl)), enh: Math.max(0, Math.min(20, Math.round(Number(g.real.enh) || 0))), amp: Math.max(0, Math.min(5, Math.round(Number(g.real.amp) || 0))) } : null };
     }
     return b;
@@ -199,6 +200,24 @@
   function save() { keep(); clearTimeout(saveT); saveT = setTimeout(flush, 400); }
   window.addEventListener('pagehide', () => { keep(); flush(); });
 
+  /* ---------- +1 skill lines ----------
+     A piece's skill line gives the skill's top level, so it is worth that level's step (K.skillStep): 1,000 for a
+     level 20 Active, 100 for a level 9 one. Aion 2 Maps prices them the same way (Gale Arrow +1 on a ring: 1,000 at
+     level 20). The "+1 to a skill" a Sync can land is the average next level over the character's skills of the kind
+     the slot rolls: its lists show Actives on weapon, guard and rings, Passives on armour, necklace and earrings.
+     A figure typed in "A +1 skill line is worth" replaces both where the skill list was not read. */
+  const skillKind = (pool) => (pool === 'weapon' || pool === 'guard' || pool === 'ring' ? 'active' : 'passive');
+  function skillOutCp(pool) {
+    if (st.skillCp > 0 || pool === 'bracelet') return st.skillCp;
+    const list = (st.skills || []).filter((k) => k.kind === skillKind(pool));
+    return list.length ? list.reduce((a, k) => a + K.skillStep(k.kind, (k.level || 0) + 1), 0) / list.length : 0;
+  }
+  function skillLineCp(name, pool) {
+    const k = (st.skills || []).find((x) => x.name === name && x.kind !== 'stigma');
+    return k && k.level > 0 ? K.skillStep(k.kind, k.level) : skillOutCp(pool);
+  }
+  const syncOpts = (pool, tier) => ({ tier, skill: st.skill / 100, skillCp: skillOutCp(pool) });
+
   /* ---------- the sums ---------- */
   function ctx() {
     K.tune(st.cp); // Combat Power per stat grows with the character's own
@@ -231,7 +250,8 @@
     const out = {};
     for (const tr of c.tracks) {
       const pc = tr.piece, g = st.gear[pc.slot];
-      const o = { tier: pc.ilvl, skill: st.skill / 100, skillCp: st.skillCp, cost: st.prices.sync, lam: st.lam[metric], lines: g.lines, held: metric === 'dmg' ? st.held / 100 : 0, metric };
+      const o = Object.assign(syncOpts(tr.slot.pool, pc.ilvl), { cost: st.prices.sync, lam: st.lam[metric], lines: g.lines, held: metric === 'dmg' ? st.held / 100 : 0, metric,
+        skillLines: g.lines ? (g.skills || []).map((k) => ({ name: k.name, cp: skillLineCp(k.name, tr.slot.pool) })) : null });
       const first = K.syncAdvice(A, c.s, c.p, tr.slot.pool, o), list = [first], taken = [];
       // a piece holds each stat once, so a later line is priced without the stat an earlier reroll is after
       if (first.known) for (let r = 1; r < first.count; r++) {
@@ -264,7 +284,7 @@
         // A worn Heroic drop cannot go down onto a Unique piece: it moves onto the finished Noble piece instead.
         const land = road.keep ? null : K.isHeroic(pc.ilvl) ? ilvl : road.via, move = land == null ? 0 : moveCost(K.RUNG_ILVL[land] || land), moveStones = land == null ? 0 : K.transferStones(K.RUNG_ILVL[land] || land);
         let line = null, fresh = null;
-        if (extra > 0) { fresh = K.freshLine(K.dropKeys(K.metricOuts(K.syncOutcomes(A, c.s, c.p, pool, { tier: ilvl, skill: st.skill / 100, skillCp: st.skillCp }), metric), full), st.prices.sync); line = K.bestFresh(fresh, lam); }
+        if (extra > 0) { fresh = K.freshLine(K.dropKeys(K.metricOuts(K.syncOutcomes(A, c.s, c.p, pool, syncOpts(pool, ilvl)), metric), full), st.prices.sync); line = K.bestFresh(fresh, lam); }
         const lineCost = line ? extra * line.kinah : 0, lineGain = line ? extra * line.eGain : 0;
         // a line reads at the item level of the piece it sits on, so the lines held are worth more on the new piece
         const scale = pool === 'bracelet' ? 0 : heldLines * (K.tierOf(ilvl) / K.tierOf(pc.ilvl) - 1);
@@ -312,9 +332,9 @@
     for (const tr of c.tracks) {
       const pc = tr.piece, pool = tr.slot.pool, g = st.gear[pc.slot], a = (c.syncCp[pc.slot] || [])[0];
       if (!K.isGoldSlot(pool) || !a || !a.known) continue;
-      const outs = K.metricOuts(K.syncOutcomes(A, c.s, c.p, pool, { tier: pc.ilvl, skill: st.skill / 100, skillCp: st.skillCp }), 'cp');
+      const outs = K.metricOuts(K.syncOutcomes(A, c.s, c.p, pool, syncOpts(pool, pc.ilvl)), 'cp');
       const lines = K.linesOf(isCrafted(g), pc.ilvl);
-      const held = a.mine.reduce((x, ln) => x + ln.gain, 0) + Math.max(0, lines - a.mine.length) * st.skillCp / K.CP_UNIT; // lines not read are +1 skill lines
+      const held = a.mine.reduce((x, ln) => x + ln.gain, 0) + Math.max(0, lines - a.mine.length) * skillOutCp(pool) / K.CP_UNIT; // lines not read are +1 skill lines
       const price = goldPrice(pool);
       out[pc.slot] = Object.assign(K.goldPlan({ pc, outs, held, lines, price, stone: K.isHeroic(pc.ilvl) ? st.prices.transferH : st.prices.transfer, prices: c.prices }), { track: tr, held, lines, price, mine: a.mine });
     }
@@ -343,7 +363,7 @@
      they end on. Returns the options nothing beats. */
   function goldRoads(c, tr, gp, cr) {
     const pc = tr.piece, pool = tr.slot.pool, U = K.CP_UNIT, wornCrafted = gp.lines > K.GOLD_LINES;
-    const outs = K.metricOuts(K.syncOutcomes(A, c.s, c.p, pool, { tier: pc.ilvl, skill: st.skill / 100, skillCp: st.skillCp }), 'cp');
+    const outs = K.metricOuts(K.syncOutcomes(A, c.s, c.p, pool, syncOpts(pool, pc.ilvl)), 'cp');
     // a rule, then Syncs on what is left: cost and what the four lines are worth together (worn item level)
     const rq = [];
     for (const R of pareto(gp.rules.map((r) => ({ cost: r.pieces * gp.price, cp: r.eGain * U + 1, r }))).map((x) => x.r)) {
@@ -351,7 +371,7 @@
       for (const q of [{ cost: 0, cp: 0, parts: [] }].concat(after)) rq.push({ cost: R.pieces * gp.price + q.cost, cp: R.eGain * U + q.cp + 1, R, q });
     }
     const RQ = thin(pareto(rq), 40), hone = K.enhanceBill(K.GOLD_ILVL, 0, 15, c.prices), all = [];
-    const fifth = (ilvl) => pareto(K.freshLine(K.metricOuts(K.syncOutcomes(A, c.s, c.p, pool, { tier: ilvl, skill: st.skill / 100, skillCp: st.skillCp }), 'cp'), st.prices.sync).map((r) => ({ cost: r.kinah, cp: r.eGain * U + 1, r })));
+    const fifth = (ilvl) => pareto(K.freshLine(K.metricOuts(K.syncOutcomes(A, c.s, c.p, pool, syncOpts(pool, ilvl)), 'cp'), st.prices.sync).map((r) => ({ cost: r.kinah, cp: r.eGain * U + 1, r })));
     const ends = [{ ilvl: pc.ilvl, road: null, five: wornCrafted }].concat(cr ? cr.rungs.map((x) => ({ ilvl: x.ilvl, rung: x.rung, road: x.road, five: true })) : []);
     for (const P of ends) {
       const sw = K.swap(A, c.s, c.p, pc, P.ilvl, c.prices, 15); if (!sw) continue;
@@ -472,7 +492,7 @@
     st.gear[key] = { ilvl: pc.ilvl, enh: pc.enh, amp: pc.amp, cap: pc.cap, name: patch.ilvl != null ? '' : g.name, off: '', lines: patch.ilvl != null ? null : g.lines, crafted: patch.ilvl != null ? null : g.crafted }; // a new item level is another piece
     save(); render();
   }
-  const lineText = (ln) => `${ln.name} ${trim(ln.value)}${ln.pct ? '%' : ''}`;
+  const lineText = (ln) => (ln.skill ? ln.name + ' skill level' : `${ln.name} ${trim(ln.value)}${ln.pct ? '%' : ''}`);
   function card(pick, c) {
     const tr = pick.track, pc = tr.piece, key = pc.slot, M = c.M, g = st.gear[key];
     const done = !tr.rows.length, last = pick.last, flat = tr.slot.fam === 'armour' && st.metric === 'dmg';
@@ -651,7 +671,7 @@
       list.forEach((a, i) => {
         if (a.known) read = true;
         const r = a.pick, name = i === 0 ? h('td', { class: 'nw' }, h('b', { text: tr.slot.name })) : h('td');
-        if (a.known && !a.give) { if (i === 0) body.append(h('tr', null, name, h('td', { colspan: 8, class: 'dim', text: 'Only +1 skill lines, which the page cannot price.' }))); return; }
+        if (a.known && !a.give) { if (i === 0) body.append(h('tr', null, name, h('td', { colspan: 8, class: 'dim', text: st.metric === 'cp' ? 'No lines read on this piece.' : 'Only +1 skill lines, which the damage scale does not price.' }))); return; }
         const give = a.give ? lineText(a.give) : st.metric === 'dmg' && st.held > 0 ? `a line worth ${trim(st.held)}%` : 'a dead line';
         if (!r) { if (i === 0) body.append(h('tr', null, name, h('td', { text: give }), h('td', { colspan: 7, class: 'dim', text: 'Nothing on the list beats it.' }))); return; }
         const ls = ruleLines(r);
@@ -667,7 +687,7 @@
       + (st.metric === 'cp' ? ' Combat Power per line is the average for a character at your Combat Power: see How it works.' : '');
   }
   function renderSync(c) {
-    const M = c.M, m = st.metric, lam = st.lam[m], cost = st.prices.sync, held = m === 'dmg' ? st.held / 100 : 0, opts = { tier: st.tier, skill: st.skill / 100, skillCp: st.skillCp };
+    const M = c.M, m = st.metric, lam = st.lam[m], cost = st.prices.sync, held = m === 'dmg' ? st.held / 100 : 0;
     $('heldCtl').style.display = m === 'dmg' ? '' : 'none';
     clear($('syncTbl').tHead).append(h('tr', null, h('th', { text: 'Slot' }), h('th', { text: 'Keep syncing until you land' }), h('th', { class: 'r', text: 'Syncs' }), h('th', { class: 'r', text: 'Kinah' }), h('th', { class: 'r', text: M.gainHead }), h('th', { class: 'r', text: M.head }), h('th', { text: 'At your price' })));
     clear($('syncRules').tHead).append(h('tr', null, h('th', { text: 'Stop at' }), h('th', { class: 'r', text: 'Chance a Sync' }), h('th', { class: 'r', text: 'Syncs' }), h('th', { class: 'r', text: 'Kinah' }), h('th', { class: 'r', text: M.gainHead }), h('th', { class: 'r', text: M.head })));
@@ -675,7 +695,7 @@
     const body = clear($('syncTbl').tBodies[0]);
     let shown = null;
     for (const pool of Object.keys(K.POOLS)) {
-      const outs = K.metricOuts(K.syncOutcomes(A, c.s, c.p, pool, opts), m), rules = K.syncRules(outs, cost, held);
+      const outs = K.metricOuts(K.syncOutcomes(A, c.s, c.p, pool, syncOpts(pool, st.tier)), m), rules = K.syncRules(outs, cost, held);
       const best = K.bestSync(rules, lam), r = best || K.cheapestSync(rules);
       if (pool === st.pool) shown = { outs, rules, pick: r, best };
       body.append(h('tr', { class: pool === st.pool ? 'on' : null, tabindex: 0, onclick: () => { st.pool = pool; save(); render(); }, onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); st.pool = pool; save(); render(); } } },
@@ -707,7 +727,7 @@
     }
     if (!shown.rules.length) rb.append(h('tr', null, h('td', { colspan: 6, class: 'dim', text: 'No line in this list beats the one you hold.' })));
     $('syncNote').textContent = `Priced at ${fmtK(cost)} Kinah a Sync and judged at ${fmtR(lam)} Kinah ${M.per}. The highlighted row ${shown.best ? 'leaves the most behind at that price' : 'is the cheapest; none pays at that price'}. `
-      + (st.pool === 'bracelet' ? 'Bracelets roll eight deity stats (never Time or Space) and no skill lines; Freedom, Life and Destiny, which the damage model lacks, are folded into one row.' : 'The game may leave out stats the piece already has, which would lift each chance a little.');
+      + (st.pool === 'bracelet' ? 'Bracelets roll eight deity stats (never Time or Space) and no skill lines.' : 'Every line the slot can roll is listed (Aion 2 Maps’ read of the client). A piece never holds a stat twice, so on your own pieces the stats they hold leave the list and the rest get likelier.');
   }
 
   /* ---------- the target ---------- */
@@ -980,14 +1000,21 @@
   const effCp = (list) => (list || []).reduce((a, e) => a + K.effectCp(e).cp, 0);
   function renderFuse(c) {
     const head = clear($('fuseTbl').tHead), body = clear($('fuseTbl').tBodies[0]);
-    head.append(h('tr', null, h('th', { text: 'Piece' }), h('th', { class: 'r', text: 'Soul Binding' }), h('th', { text: 'Fuse line' }), h('th', { class: 'r', text: 'A line on average' }), h('th', { class: 'r', text: 'Best line' })));
-    let all = 0, n = 0;
+    head.append(h('tr', null, h('th', { text: 'Piece' }), h('th', { class: 'r', text: 'Soul Binding' }), h('th', { class: 'r', text: 'Bound to 100%' }), h('th', { text: 'Fuse line' }), h('th', { class: 'r', text: 'A line on average' }), h('th', { class: 'r', text: 'Best line' })));
+    let all = 0, n = 0, bound = 0, short = 0;
     for (const tr of c.tracks) {
       const g = st.gear[tr.piece.slot]; if (g.fused == null || tr.piece.ilvl < 54) continue;
       const row = h('tr', { class: g.fused ? '' : 'in' }, h('td', { class: 'nw' }, h('b', { text: tr.slot.name })), h('td', { class: 'r', text: g.rate != null ? trim(g.rate, 1) + '%' : '—' }));
+      // Bind: every stat line the piece holds climbs to the top of its range
+      const bg = K.bindGain(tr.slot.pool, tr.piece.ilvl, g.lines, g.rate);
+      if (bg.cp > 0) { bound += bg.cp; short++; }
+      row.append(h('td', { class: 'r' }, bg.cp > 0 ? h('b', { text: (bg.est ? 'about +' : '+') + fmtN(bg.cp) }) : h('span', { class: 'dim', text: g.rate != null && g.rate < 100 ? '+0' : '—' }),
+        bg.lines.length ? h('span', { class: 'sub', text: bg.lines.map((l) => `${l.name.replace(/ \[.*/, '')} ${trim(l.value, 2)}${l.pct ? '%' : ''} to ${trim(l.top, 2)}${l.pct ? '%' : ''}`).join(', ') }) : null));
       if (g.fused) row.append(h('td', { class: 'dim', text: 'has it' }), h('td'), h('td'));
       else {
-        const outs = K.metricOuts(K.syncOutcomes(A, c.s, c.p, tr.slot.pool, { tier: tr.piece.ilvl, skill: st.skill / 100, skillCp: st.skillCp }), 'cp');
+        // the Fuse line draws stat lines only (the analyzer lists no skill for it), and never a stat the piece holds
+        const sy = (c.syncCp[tr.piece.slot] || [])[0], stat = K.metricOuts(K.syncOutcomes(A, c.s, c.p, tr.slot.pool, syncOpts(tr.slot.pool, tr.piece.ilvl)), 'cp').filter((x) => !x.skill);
+        const share = stat.reduce((a, x) => a + x.prob, 0) || 1, outs = K.dropKeys(stat.map((x) => Object.assign({}, x, { prob: x.prob / share })), sy && sy.keys ? sy.keys : []);
         const avg = outs.reduce((a, x) => a + x.prob * x.gain, 0) * K.CP_UNIT, top = outs.reduce((m, x) => (x.gain > m.gain ? x : m), outs[0]);
         all += avg; n++;
         row.append(h('td', null, h('b', { class: 'do-roll', text: g.rate >= 100 ? 'ready' : 'missing' }), g.rate < 100 ? h('span', { class: 'sub', text: 'needs 100%' }) : null),
@@ -995,8 +1022,9 @@
       }
       body.append(row);
     }
-    if (!body.firstChild) body.append(h('tr', null, h('td', { colspan: 5, class: 'dim', text: 'Look up a character to see which pieces have their Fuse line.' })));
-    $('fuseNote').textContent = n ? `${n} piece${n === 1 ? '' : 's'} without a Fuse line: +${fmtN(all)} on average if each takes what lands. One Fuse is 2 Philosopher’s Stones: Revelation and 1,000,000 Kinah, at 100% Soul Binding. The line is taken to roll from the slot’s Sync list, which is a guess, and it does not carry over on a transfer.` : '';
+    if (!body.firstChild) body.append(h('tr', null, h('td', { colspan: 6, class: 'dim', text: 'Look up a character to see each piece’s Soul Binding Rate and Fuse line.' })));
+    const bindNote = short ? `Binding ${short} piece${short === 1 ? '' : 's'} to 100% adds +${fmtN(bound)}: a line comes in below the top of its range and each Bind raises it, so the gain is every stat line climbing to its top (+1 skill lines do not move). Ten Binds from 0% cost 2.13M Kinah and 408 Soul Codex on a Unique piece; how many a piece part of the way up still needs is not read, so there is no Kinah price here. Heroic tops are estimates. ` : '';
+    $('fuseNote').textContent = bindNote + (n ? `${n} piece${n === 1 ? '' : 's'} without a Fuse line: +${fmtN(all)} on average if each takes what lands. One Fuse is 2 Philosopher’s Stones: Revelation and 1,000,000 Kinah, at 100% Soul Binding. The line is taken to roll from the slot’s Sync list, which is a guess, and it does not carry over on a transfer.` : '');
   }
   function renderArcana() {
     const head = clear($('arcTbl').tHead), body = clear($('arcTbl').tBodies[0]), byName = {};
@@ -1283,7 +1311,7 @@
         const stn = { stones: cleanStones(g.stones), stoneSlots: g.stoneSlots || 0 };
         if (!ok) { st.gear[sl.key] = { ilvl: 86, enh: 0, amp: 0, cap: 5, name: g.name, stones: stn.stones, stoneSlots: stn.stoneSlots, lines: null, real: g.ilvl > 0 ? { ilvl: g.ilvl, enh: Math.min(20, g.enh || 0), amp: g.amp || 0 } : null, off: `${g.gradeName || g.grade}, item level ${g.ilvl}: not charted. The costs here are read for Unique and Heroic gear at item level 62 and up.` }; skipped.push(g.name); continue; }
         const pc = K.piece(sl.key, { ilvl: g.ilvl, enh: g.enh, amp: g.amp, cap: g.capAmp });
-        st.gear[sl.key] = { ilvl: pc.ilvl, enh: pc.enh, amp: pc.amp, cap: pc.cap, name: g.name, off: '', crafted: null, rate: g.rate, fused: (g.lines || []).some((l) => l.added), stones: stn.stones, stoneSlots: stn.stoneSlots,
+        st.gear[sl.key] = { ilvl: pc.ilvl, enh: pc.enh, amp: pc.amp, cap: pc.cap, name: g.name, off: '', crafted: null, rate: g.rate, fused: (g.lines || []).some((l) => l.added), stones: stn.stones, stoneSlots: stn.stoneSlots, skills: cleanSkills(g.skills),
           lines: cleanLines((g.lines || []).map((l) => ({ name: l.name, value: parseFloat(l.value), pct: /%/.test(String(l.value)) }))) };
       }
       st.extra = cleanExtra(d.gear.filter((g) => K.XPOS[g.pos]).sort((x, y) => y.pos - x.pos).map((g) => ({ pos: g.pos, id: g.id, name: g.name, level: g.enh, cap: g.capEnh, main: g.main, top: g.top || g.main })));

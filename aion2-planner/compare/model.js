@@ -19,9 +19,12 @@
     'might': 'might', 'precision': 'precision', 'time': 'time', 'wisdom': 'wisdom', 'destruction': 'destruction', 'death': 'death', 'illusion': 'illusion',
     'justice': 'justice', 'life': 'life', 'destiny': 'destiny', 'freedom': 'freedom', 'space': 'space',
     'defense': 'def', 'defense bonus': 'def', 'pve defense': 'pveDef', 'boss defense': 'bossDef', 'defense increase': 'defInc', 'hp': 'hp', 'mp': 'mp',
-    'hp increase': ['con', 10], 'damage tolerance': 'tol', 'weapon damage tolerance': 'tol', 'pve damage tolerance': 'tol', 'boss damage tolerance': 'bossTol',
+    'hp increase': ['con', 10], 'damage tolerance': 'tol', 'weapon damage tolerance': 'wTol', 'pve damage tolerance': 'tol', 'boss damage tolerance': 'bossTol',
     'critical damage tolerance': 'critTol', 'critical hit resist': 'critResist', 'evasion': 'evasion', 'evasion bonus': 'evasion', 'pve evasion': 'evasion',
-    'block': 'block', 'natural hp regen': 'hpRegen', 'natural mp regen': 'mpRegen', 'restoration': 'resto', 'endurance': 'endure', 'endurance penetration': 'endurePen'
+    'block': 'block', 'natural hp regen': 'hpRegen', 'natural mp regen': 'mpRegen', 'restoration': 'resto', 'endurance': 'endure', 'endurance penetration': 'endurePen',
+    // Sync lines the list above missed: small, but a dropped piece is full of them
+    'front defense': 'frontDef', 'back defense': 'backDef', 'critical damage defense': 'critDef', 'constitution': 'con', 'dexterity': 'dex',
+    'double resist': 'dblResist', 'perfect resist': 'perfectResist'
   };
   const BOOST_STONE = /damage boost$/; // a stone writes 1% as "+100"
   const SETS = { 'primal vigor': [[2, 60], [4, 150]] }; // PvE Attack at 2 and 4 cards; other sets are not read
@@ -31,7 +34,8 @@
   const clean = (name) => String(name || '').replace(/\s*\[.*$/, '').trim().toLowerCase();
 
   function weight(K, name) {
-    const k = STAT[clean(name)];
+    // a name this list lacks falls back to the planner's own lists (Sync lines, then boards, titles and the Belt)
+    const n = clean(name), k = STAT[n] || K.LINE_KEYS[n] || K.BOARD_W[n];
     if (!k) return 0;
     return Array.isArray(k) ? (K.CPL[k[0]] || 0) * k[1] : K.CPL[k] || 0;
   }
