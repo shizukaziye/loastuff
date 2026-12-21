@@ -3,6 +3,7 @@
    GET /api/aion2-lookup?server=1102&name=Limerent
      -> { ok, character: { name, className, cp, serverId, serverName }, gear: [ one entry per worn piece ],
           skills: [ { id, name, kind: active | passive | stigma, level, equip } ],
+          icons: { skill name: icon file name on NC's asset host },
           boards: [ { id, name, open, total, nodes: [ { id, r, c, g: grade, t: type, o: open, e: [effects] } ] } ] }
 
    It asks NCSOFT's public character lookup (the same calls aion2.plaync.com's own page makes) and hands the page
@@ -90,6 +91,9 @@ async function character(serverId, name) {
   const wing = ((eq.petwing || {}).wing || {}).name || '';
   const skills = ((eq.skill || {}).skillList || []).filter((k) => k.acquired || k.skillLevel > 0)
     .map((k) => ({ id: k.id, name: k.name, kind: k.category === 'Dp' ? 'stigma' : k.category === 'Passive' ? 'passive' : 'active', level: k.skillLevel || 0, equip: k.equip ? 1 : 0 }));
+  // every skill's icon file on NC's asset host (assets.playnccdn.com/static-aion2-gamedata/resources/), by skill name
+  const icons = {};
+  for (const k of (eq.skill || {}).skillList || []) { const m = /\/([\w.-]+\.png)$/.exec(k.icon || ''); if (m && k.name) icons[k.name] = m[1]; }
   // the six Daevanion boards, node by node (empty cells dropped). One call a board.
   const boards = await Promise.all((((info.daevanion || {}).boardList) || []).map(async (b) => {
     const base = { id: b.id, name: b.name, open: b.openNodeCount || 0, total: b.totalNodeCount || 0 };
@@ -100,7 +104,7 @@ async function character(serverId, name) {
     } catch (err) { return Object.assign(base, { error: 'detail' }); }
   }));
   const p = info.profile || {};
-  return { ok: true, read: new Date().toISOString(), skills, boards, arcana, titles, wing,
+  return { ok: true, read: new Date().toISOString(), skills, icons, boards, arcana, titles, wing,
     character: { name: p.characterName || strip(hit.name), className: p.className || '', cp: p.combatPower || 0, level: p.characterLevel || 0, serverId: Number(serverId), serverName: p.serverName || hit.serverName || '' },
     gear };
 }

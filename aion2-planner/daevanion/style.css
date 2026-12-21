@@ -48,6 +48,13 @@
 .cell.long { font-size: calc(var(--fs, 10px) * .74); }
 .cell:hover, .cell:focus-visible { opacity: 1; outline: 2px solid var(--ink-2); outline-offset: 0; }
 .cell.sk { border-radius: 50%; }
+/* a skill node wears the skill's icon (NCSOFT's asset host); the letters under it show if the picture does not load */
+.cell.sk .ic { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; filter: grayscale(1) brightness(.6); }
+.cell.sk.on .ic, .cell.sk.take .ic { filter: none; }
+.cell.sk.drop .ic { filter: grayscale(.6) brightness(.45); }
+.cell.sk:has(.ic) { border-width: 2px; }
+.cell.sk.nil .ic { filter: grayscale(1) brightness(.35); }
+.cell.sk .no { position: absolute; z-index: 1; min-width: 1.5em; padding: .15em .2em; border-radius: 99px; background: rgba(8, 10, 16, .78); color: #fff; }
 .cell.g1 { --g: #8a93a3; } .cell.g2 { --g: #33b27a; } .cell.g3 { --g: #4a9be0; } .cell.g4 { --g: #e09a3a; }
 .cell.on { opacity: 1; color: #10141c; background: var(--g); }
 .cell.take { opacity: 1; color: var(--accent); background: #3a3115; border: 2px solid var(--accent); box-shadow: inset 0 0 0 1px var(--g); }
@@ -74,6 +81,14 @@
 .dv-v th, .dv-v td { padding: 3px 8px; border-top: 1px solid var(--line); text-align: left; }
 .dv-v thead th { border-top: 0; font-size: .68rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
 .dv-v .r { text-align: right; font-variant-numeric: tabular-nums; }
+.dv-v .c { text-align: center; }
+.dv-v tr.nil td { color: var(--muted); } .dv-v tr.nil .skn { text-decoration: line-through; } .dv-v tr.nil .skic img { filter: grayscale(1) brightness(.5); }
+.dv-v .off { display: inline-grid; place-items: center; min-width: 28px; min-height: 26px; cursor: pointer; } .dv-v .off input { width: 15px; min-height: 0; height: 15px; padding: 0; accent-color: var(--accent-fill); }
+.vals-in { display: grid; gap: 14px; justify-items: start; margin-top: 6px; }
+#skBox, .vals-in .dv-v { width: 100%; } .vals-in .dv-v { margin-top: 0; }
+.skn { display: inline-flex; align-items: center; gap: 8px; }
+.skic { position: relative; flex: none; width: 28px; height: 28px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: var(--surface-2); border: 1px solid var(--line-strong); font-size: .6rem; font-weight: 600; color: var(--muted); }
+.skic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .dv-v input { width: 78px; min-height: 26px; padding: 2px 6px; background: var(--surface-2); border: 1px solid var(--line-strong); border-radius: 4px; }
 .dv-v input.typed { border-color: var(--accent-fill); color: var(--accent); }
 .dv-v .guess { color: var(--warn); font-size: .7rem; text-transform: uppercase; letter-spacing: .06em; }

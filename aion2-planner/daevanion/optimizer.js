@@ -44,8 +44,8 @@
     // steps[s][k]: Combat Power of this pool's k-th node of skill s (k from 1); cum is the running total
     names.forEach((k, s) => {
       let cnt = 0; for (let i = 0; i < N; i++) if (P.sk[i] === s && !P.ban[i]) cnt++;
-      const st = [0], cu = [0];
-      for (let j = 1; j <= cnt; j++) { st.push(K.skillStep(M.kindOf[k], M.lv0[k] + j)); cu.push(cu[j - 1] + st[j]); }
+      const st = [0], cu = [0], w = M.skillW && M.skillW[k] != null ? M.skillW[k] : 1; // the page's weight for this skill (0 = useless)
+      for (let j = 1; j <= cnt; j++) { st.push(w * K.skillStep(M.kindOf[k], M.lv0[k] + j)); cu.push(cu[j - 1] + st[j]); }
       P.steps.push(st); P.cum.push(cu);
     });
     // the board as it stands, less what is banned and what a ban cuts off from the start

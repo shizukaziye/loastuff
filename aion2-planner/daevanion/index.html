@@ -16,7 +16,7 @@
 <link rel="stylesheet" href="/shared/tokens.css?v=1">
 <link rel="preload" href="/aion2-damage-math/fonts/marcellus-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/aion2-damage-math/style.css?v=1">
-<link rel="stylesheet" href="style.css?v=1">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 
@@ -25,7 +25,7 @@
     <div>
       <p class="eyebrow">Combat Power · Daevanion · Global client</p>
       <h1>Aion 2 Daevanion Optimizer</h1>
-      <p class="lede">Type a character and your crystals. Gold nodes are the ones to open.</p>
+      <p class="lede">Type a character and your crystals. Gold nodes are the ones to open. Mark a skill useless, or weigh any node your way.</p>
     </div>
   </div>
 </header>
@@ -68,10 +68,14 @@
 
       <table class="dv-t" id="sum"><tbody></tbody></table>
 
-      <details class="vals" id="valsBox">
-        <summary>Combat Power per node</summary>
-        <table class="dv-v" id="vals"><thead></thead><tbody></tbody></table>
-        <p class="dv-foot" id="valsNote"></p>
+      <details class="vals" id="valsBox" open>
+        <summary>Weights: what each skill and stat is worth to you</summary>
+        <div class="vals-in">
+          <button class="btn sm" type="button" id="unweigh" hidden>Reset weights</button>
+          <div id="skBox"><table class="dv-v" id="skills"><thead></thead><tbody></tbody></table></div>
+          <table class="dv-v" id="vals"><thead></thead><tbody></tbody></table>
+          <p class="dv-foot" id="valsNote"></p>
+        </div>
       </details>
       <p class="dv-foot" id="foot"></p>
     </div>
@@ -86,8 +90,8 @@
 </footer>
 
 <script src="../kpd.js?v=26" defer></script>
-<script src="optimizer.js?v=1" defer></script>
-<script src="page.js?v=1" defer></script>
+<script src="optimizer.js?v=2" defer></script>
+<script src="page.js?v=2" defer></script>
 <script src="https://www.loseii.com/nav.js" defer></script>
 <script src="https://www.loseii.com/social-bar.js" defer></script>
 </body>
