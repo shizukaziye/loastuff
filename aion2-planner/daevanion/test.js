@@ -1,0 +1,85 @@
+/* node aion2-planner/daevanion/test.js — the Daevanion Optimizer's search on small boards with known answers. */
+'use strict';
+const K = require('../kpd.js'), O = require('./optimizer.js');
+let fails = 0, n = 0;
+const ok = (c, m) => { n++; if (!c) { fails++; console.error('FAIL ' + m); } };
+K.tune(200000);
+const ATK = K.effectCp('Attack Bonus +3').cp, RES = K.effectCp('Critical Hit Resist +5').cp, WDB = K.effectCp('Weapon Damage Boost +1.5%').cp;
+ok(ATK > RES && WDB > 3 * ATK, 'the weights the boards below lean on');
+
+/* a board from rows of text: S start, a Attack Bonus, r Critical Hit Resist, W a Weapon Damage Boost core (4 crystals),
+   e Endurance (3 crystals, no Combat Power), . nothing; a capital A or R is already open */
+const KIND = { a: ['Common', 'Attack Bonus +3'], r: ['Common', 'Critical Hit Resist +5'], w: ['Unique', 'Weapon Damage Boost +1.5%'], e: ['Legend', 'Endurance +1%'] };
+function board(rows) {
+  const nodes = []; let id = 0;
+  rows.forEach((row, r) => [...row].forEach((ch, c) => {
+    if (ch === '.') return;
+    if (ch === 'S') { nodes.push({ id: ++id, r, c, g: 'None', t: 'Start', o: 0, e: [] }); return; }
+    const k = KIND[ch.toLowerCase()]; nodes.push({ id: ++id, r, c, g: k[0], t: 'Stat', o: ch !== ch.toLowerCase() && ch !== 'W' ? 1 : 0, e: [k[1]] });
+  }));
+  return K.boardModel([{ id: 37, name: 'Marchutan', nodes }], [], [37]);
+}
+const joined = (M, open) => { // every open node reaches the start through open nodes
+  const seen = new Set(M.nodes.filter((x) => x.start).map((x) => x.i)), st = [...seen];
+  while (st.length) for (const v of M.nodes[st.pop()].nb) if (open[v] && !seen.has(v)) { seen.add(v); st.push(v); }
+  return M.nodes.every((x) => !open[x.i] || seen.has(x.i));
+};
+const spent = (M, open) => M.nodes.reduce((a, x) => a + (open[x.i] && !x.start ? x.cost : 0), 0);
+
+// 1. the greedy rule walks into the Attack nodes; the best 7 crystals are three Resist nodes and the core behind them
+{
+  const M = board(['aaaaSrrrw']), g = O.prep(K, M, {}), s = O.grow(g, { open: Uint8Array.from(g.now.open), cnt: Int16Array.from(g.now.cnt), spent: 0 }, 7);
+  const r = O.best(K, M, 7, { rounds: 300 });
+  ok(Math.abs(O.cp(g, s) - (4 * ATK + 3 * RES)) < 1e-6, 'greedy takes the four Attack nodes first');
+  ok(Math.abs(r.gain - (3 * RES + WDB)) < 1e-6 && r.spent === 7, 'the search finds the core: ' + r.gain);
+  ok(joined(M, r.open) && r.take.length === 4 && r.drop.length === 0, 'one joined road of four nodes');
+  ok(Math.abs(O.best(K, M, 11, { rounds: 300 }).gain - (4 * ATK + 3 * RES + WDB)) < 1e-6, 'and with 11 crystals it takes everything');
+}
+// 2. reset or not: two Resist nodes are open, the Attack nodes are on the other side
+{
+  const M = board(['aaSRR']);
+  const keep = O.best(K, M, 2, { keep: true, rounds: 200 }), free = O.best(K, M, 2, { rounds: 200 });
+  ok(keep.gain === 0 && keep.drop.length === 0 && keep.take.length === 0, 'no reset: nothing to do with 2 crystals');
+  ok(Math.abs(free.gain - 2 * (ATK - RES)) < 1e-6 && free.drop.length === 2 && free.take.length === 2, 'reset: both Resist nodes move to Attack');
+  const more = O.best(K, M, 3, { keep: true, rounds: 200 });
+  ok(more.take.length === 1 && more.drop.length === 0 && Math.abs(more.gain - ATK) < 1e-6, 'no reset, one more crystal: one Attack node');
+  ok(O.best(K, M, 1, { keep: true, rounds: 50 }).budget === 2, 'no reset never plans under what is spent');
+  ok(O.best(K, M, 1, { rounds: 50 }).spent === 1, 'reset can plan under what is spent');
+}
+// 3. pins: a banned node blocks the road behind it, a must node is held even when it adds nothing
+{
+  const M = board(['aaSrrw', '..e...']), at = (r, c) => M.nodes.find((x) => x.r === r && x.c === c).i;
+  const ban = O.best(K, M, 6, { ban: [at(0, 3)], rounds: 200 });
+  ok(!ban.open[at(0, 3)] && !ban.open[at(0, 5)] && Math.abs(ban.gain - 2 * ATK) < 1e-6, 'a banned node and what is behind it stay closed');
+  const must = O.best(K, M, 5, { must: [at(1, 2)], rounds: 200 });
+  ok(must.open[at(1, 2)] && must.missed.length === 0 && Math.abs(must.gain - 2 * ATK) < 1e-6, 'a must node is opened, the rest goes to Attack');
+  const far = O.best(K, M, 2, { must: [at(0, 5)], rounds: 100 });
+  ok(far.missed.length === 1 && far.spent <= 2, 'a must node out of reach is reported, the budget holds');
+  const wasBan = board(['aSRR']), b2 = O.best(K, wasBan, 3, { keep: true, ban: [wasBan.nodes.find((x) => x.c === 2).i], rounds: 100 });
+  ok(b2.drop.length === 2 && b2.take.length === 1, 'banning an open node closes it and what hung off it');
+}
+// 4. a bigger board: joined, inside the budget, never under the greedy rule, the same every time
+{
+  const rows = ['wra.arw', 'r.a.a.r', 'aaaSaaa', 'r.e.a.r', 'wra.arw'], M = board(rows);
+  for (const B of [3, 8, 14, 22]) {
+    const r = O.best(K, M, B, { rounds: 600 }), again = O.best(K, M, B, { rounds: 600 });
+    const g = O.prep(K, M, {}), s = O.grow(g, { open: Uint8Array.from(g.now.open), cnt: Int16Array.from(g.now.cnt), spent: 0 }, B);
+    ok(joined(M, r.open) && spent(M, r.open) === r.spent && r.spent <= B, `B=${B}: joined and inside the budget`);
+    ok(r.gain >= O.cp(g, s) - 1e-6, `B=${B}: no worse than greedy`);
+    ok(r.gain === again.gain && r.open.join() === again.open.join(), `B=${B}: the same answer twice`);
+    ok(Math.abs(r.gain - M.value(M.state(r.open))) < 1e-6, `B=${B}: the gain is the planner model's own value`);
+    const ord = O.order(K, M, r);
+    ok(ord.length === r.take.length && ord.every((i, k) => M.nodes[i].nb.some((v) => M.nodes[v].start || ord.indexOf(v) > -1 && ord.indexOf(v) < k)), `B=${B}: the order opens each node next to one already open`);
+  }
+}
+// 5. skill nodes: the level is worth what the planner says, on a board with two nodes of one skill
+{
+  const nd = (id, c, g, t, e) => ({ id, r: 0, c, g, t, o: 0, e: [e] });
+  const M = K.boardModel([{ id: 31, name: 'Nezekan', nodes: [{ id: 1, r: 0, c: 0, g: 'None', t: 'Start', o: 0, e: [] }, nd(2, 1, 'Legend', 'SkillLevel', 'Snipe +1'), nd(3, 2, 'Legend', 'SkillLevel', 'Snipe +1')] }],
+    [{ name: 'Snipe', kind: 'active', level: 18 }], [31]);
+  const r = O.best(K, M, 6, { rounds: 50 });
+  ok(r.gain === K.skillStep('active', 19) + K.skillStep('active', 20) && r.spent === 6, 'two Active levels, 19 and 20: ' + r.gain);
+  ok(O.best(K, M, 5, { rounds: 50 }).gain === K.skillStep('active', 19), 'one level when the second does not fit');
+}
+console.log(fails ? `${fails} of ${n} checks failed` : `aion2-planner/daevanion: ${n} checks passed`);
+process.exit(fails ? 1 : 0);

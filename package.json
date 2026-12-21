@@ -17,7 +17,7 @@
     "check:loseii": "node loa-gpd/tools/verify-loseii-score.js",
     "check:aion2-math": "node aion2-damage-math/test.js",
     "check:aion2-genus": "node aion2-genus/test.js",
-    "check:aion2-planner": "node aion2-planner/test.js",
+    "check:aion2-planner": "node aion2-planner/test.js && node aion2-planner/daevanion/test.js",
     "check:aion2-roster": "node aion2-roster/test.js",
     "check:py": "npm run check:py:market && npm run check:py:astrogem && npm run check:py:crafting && npm run check:py:hellkey",
     "check:py:market": "python tools/marketlib.py",
