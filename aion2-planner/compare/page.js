@@ -57,7 +57,7 @@
     keep(); $('go').disabled = true; note('Reading both characters…');
     try {
       const [a, b] = await Promise.all([read(st.sa, st.a), read(st.sb, st.b)]);
-      last = { a, b, r: M.compare(K, a, b) }; open.clear(); note(''); render();
+      last = { a, b, r: M.compare(K, a, b) }; note(''); render();
     } catch (e) { note(e.message, true); }
     $('go').disabled = false;
   }
@@ -95,18 +95,25 @@
       h('div', { class: 'gap ' + lead }, h('b', { text: lead === 'z' ? 'Level' : '+' + fmt(Math.abs(r.gap)) }), h('span', { text: lead === 'z' ? '' : (lead === 'a' ? A : B) + ' ahead' })),
       side('b', b.character));
     $('headA').textContent = '◂ ' + A + ' ahead'; $('headB').textContent = B + ' ahead ▸';
-    const max = Math.max(1, Math.abs(r.rest), Math.abs(r.gap), ...r.rows.map((x) => Math.abs(x.d)));
+    const max = Math.max(1, Math.abs(r.rest), Math.abs(r.gap), ...r.cats.map((x) => Math.abs(x.d)));
     const chart = clear($('chart'));
-    for (const row of r.rows) {
-      const isOpen = open.has(row.key);
-      const el = bar(row.name, row.est ? 'estimate' : '', row.d, max, isOpen ? 'open' : '', () => { if (open.has(row.key)) open.delete(row.key); else open.add(row.key); render(); });
-      if (isOpen) el.append(detail(row, A, B));
+    const flip = (k) => () => { if (open.has(k)) open.delete(k); else open.add(k); render(); };
+    const sub = (row, cls) => {
+      const k = 'r:' + row.key, on = open.has(k);
+      const el = bar(row.name, row.est ? 'estimate' : '', row.d, max, cls + (on ? ' open' : ''), flip(k));
+      if (on) el.append(detail(row, A, B));
+      return el;
+    };
+    for (const cat of r.cats) {
+      if (cat.rows.length === 1) { chart.append(sub(cat.rows[0], 'cat')); continue; }
+      const k = 'c:' + cat.key, on = open.has(k);
+      const el = bar(cat.name, '', cat.d, max, 'cat' + (on ? ' open' : ''), flip(k));
+      if (on) el.append(h('div', { class: 'subs' }, cat.rows.map((row) => sub(row, 'sub'))));
       chart.append(el);
     }
     chart.append(bar('Not in the lookup', 'pets, closet, wings owned, Pantheon', r.rest, max, 'rest flat'));
     chart.append(bar('Combat Power', '', r.gap, max, 'total flat'));
-    const sk = (s) => `${s.gear} from gear lines, ${s.arcana} from Arcana, ${s.boards} from Daevanion`;
-    $('foot').textContent = `Bars are estimates on the planner's weights at ${fmt(r.cp)} Combat Power; the last two rows are exact. Skill levels: ${A} has ${sk(r.skills.a)}; ${B} has ${sk(r.skills.b)}.`;
+    $('foot').textContent = `Bars are estimates on the planner's weights at ${fmt(r.cp)} Combat Power; the last two rows are exact. Click a category to split it, and a row inside it for the pieces.`;
     $('out').hidden = false;
     document.title = `${A} vs ${B} — Aion 2 CP Compare`;
   }

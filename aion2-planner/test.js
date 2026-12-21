@@ -413,8 +413,20 @@ check('every Amplify Stone price is a sane number', amps.every((x) => x > 1000 &
   near('compare: a fused line sits in its own row', row('fuse').d, 32 * K.CPL.might, 1e-6);
   near('compare: a +100 Boost stone is 1%', row('stones').d, K.CPL.db, 1e-6);
   near('compare: Stigma and skill levels', row('stigma').d + row('active').d, K.skillCp('stigma', 20) + K.skillCp('active', 12), 1e-6);
+  {
+    // a skill's level split by where it comes from: 12 levels, 2 from a Soul Binding line, 3 from Arcana, 1 board node
+    const g = pc({ skills: [{ name: 'A', level: 2 }] });
+    const c = who(200000, [g], { skills: [{ name: 'A', kind: 'active', level: 12 }], arcana: [{ pos: 41, name: 'Card', skills: [{ name: 'A', level: 3 }] }],
+      boards: [{ id: 31, name: 'Nezekan', open: 1, total: 1, nodes: [{ id: 1, r: 1, c: 1, g: 'Legend', t: 'SkillLevel', o: 1, e: ['A +1'] }] }] });
+    const r2 = C.compare(K, c, b), row2 = (k) => r2.rows.find((x) => x.key === k), all = K.skillCp('active', 12);
+    near('compare: a skill line on gear takes its share of the skill', row2('sbActive').d, all * 2 / 12, 1e-6);
+    near('compare: the four shares add up to the skill', row2('sbActive').d + row2('arActive').d + row2('dvActive').d + row2('active').d, all, 1e-6);
+    const bind = r2.cats.find((x) => x.key === 'bind');
+    near('compare: a category is the sum of its rows', bind.d, bind.rows.reduce((t, x) => t + x.d, 0), 1e-9);
+    check('compare: every row sits in one category', r2.cats.reduce((t, x) => t + x.rows.length, 0), r2.rows.length, r2.rows.length);
+  }
   near('compare: what is counted and what is not add up to the gap', r.seen.d + r.rest, r.gap, 1e-6);
-  check('compare: rows are sorted by size', r.rows.every((x, i) => !i || Math.abs(r.rows[i - 1].d) >= Math.abs(x.d)) ? 1 : 0, 1, 1);
+  check('compare: categories are sorted by size', r.cats.every((x, i) => !i || Math.abs(r.cats[i - 1].d) >= Math.abs(x.d)) ? 1 : 0, 1, 1);
   K.tune(0);
 }
 
