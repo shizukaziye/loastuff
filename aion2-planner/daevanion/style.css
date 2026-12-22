@@ -81,6 +81,8 @@
 .pb.p150[aria-pressed="true"] { background: #173a2a; border-color: #33b27a; }
 .prio input { margin-left: 5px; width: 62px; }
 .dv-v .own { color: var(--accent); }
+.dv-track { margin: 0 0 6px; font-size: .84rem; color: var(--ink-2); }
+.dv-v td.up { color: #4fd08f; font-weight: 600; } .dv-v td.down { color: #e0605a; font-weight: 600; }
 /* which board and how to show it */
 .viewbar { display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: center; justify-content: space-between; }
 .tabs.sub { gap: 4px; align-items: center; } .tabs.sub .tab { min-height: 28px; padding: 2px 11px; font-size: .8rem; }
