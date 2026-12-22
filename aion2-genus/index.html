@@ -206,14 +206,14 @@
         <h2>How it works</h2>
       </div>
       <div class="prose">
-        <p><strong>The press.</strong> Analyze re-rolls every slot you have not locked. It costs 4 Soul Crystals and 1,000 Kinah, however many slots it rolls, plus a charge for the locks. The charge grows fast: a press costs 4 crystals with nothing locked, 80 with four locks and 160 with five. Every crystal comes with 250 Kinah. Until 22 December 2026 this page charged 4 crystals for each open slot, 36 with nothing locked, as two guides print it; the client's own table has the flat 4, so every plan here now costs less and waits longer before its first lock.</p>
+        <p><strong>The press.</strong> Analyze re-rolls every slot you have not locked. It costs 4 Soul Crystals and 1,000 Kinah for each slot it rolls, plus a charge for the locks. The charge grows fast: a press costs 36 crystals with nothing locked, 96 with four locks and 172 with five. Every crystal comes with 250 Kinah, so a press with eight locks is 400 crystals and 100,000 Kinah. These are read in game.</p>
       </div>
       <div class="tbl-wrap two">
         <table>
           <thead><tr><th>Slots locked</th><th class="r">0</th><th class="r">1</th><th class="r">2</th><th class="r">3</th><th class="r">4</th><th class="r">5</th><th class="r">6</th><th class="r">7</th><th class="r">8</th></tr></thead>
           <tbody>
             <tr><td>Lock charge</td><td class="r">0</td><td class="r">8</td><td class="r">16</td><td class="r">36</td><td class="r">76</td><td class="r">156</td><td class="r">236</td><td class="r">316</td><td class="r">396</td></tr>
-            <tr><td>Whole press</td><td class="r">4</td><td class="r">12</td><td class="r">20</td><td class="r">40</td><td class="r">80</td><td class="r">160</td><td class="r">240</td><td class="r">320</td><td class="r">400</td></tr>
+            <tr><td>Whole press</td><td class="r">36</td><td class="r">40</td><td class="r">44</td><td class="r">60</td><td class="r">96</td><td class="r">172</td><td class="r">248</td><td class="r">324</td><td class="r">400</td></tr>
           </tbody>
         </table>
       </div>
@@ -246,8 +246,8 @@
       </ul>
       <h3>Checks</h3>
       <ul class="src">
-        <li>One chosen line costs 4 crystals a press until it shows: the solver returns exactly 4 divided by the line's chance.</li>
-        <li>Raid Relay prices a board with four chosen Heroic lines at 25,500 Soul Crystals and four Unique-or-better lines at 6,300, on 4 crystals for each open slot. The solver matched both on that pricing (25,489 and 6,347). On the flat 4 the same boards cost about 13,000 and 3,200.</li>
+        <li>Press costs match the game: 36, 40, 44, 60, 96, 172, 248, 324 and 400 crystals for 0 to 8 locks.</li>
+        <li>Raid Relay prices a board with four chosen Heroic lines at 25,500 Soul Crystals and four Unique-or-better lines at 6,300. The solver here returns 25,489 and 6,347.</li>
         <li>Eight thousand boards played roll by roll with the solver's rules cost within 2% of what it predicts and gain within 1%.</li>
       </ul>
     </section>
@@ -255,9 +255,9 @@
     <section id="sources">
       <div class="sec-head"><h2>Sources</h2></div>
       <ul class="src">
-        <li><a href="https://aion2maps.com/guides/pet-genus/">Aion 2 Maps, Pet Genus</a> and its <a href="https://aion2maps.com/guides/tool-genus/">Pet Genus calculator</a>: the Global client's press cost (4 crystals and 1,000 Kinah, flat), lock charges, Insight experience, and every slot's lines with their Unique and Heroic ranges.</li>
+        <li><a href="https://aion2maps.com/guides/pet-genus/">Aion 2 Maps, Pet Genus</a> and its <a href="https://aion2maps.com/guides/tool-genus/">Pet Genus calculator</a>: the Global client's lock charges, Insight experience, and every slot's lines with their Unique and Heroic ranges.</li>
         <li><a href="https://probability.plaync.com/aion2">NCSOFT, probability disclosure</a> (Korean service): grade odds by Insight level, the grade drawn before the line, and values drawn evenly inside a range. Korea's boards hold different lines from Global's.</li>
-        <li><a href="https://raidrelay.com/aion-2-genus-insight-guide">Raid Relay, Genus Insight guide</a>: lock charges, grade odds and three presets. Its cost table charges 4 crystals for each open slot, which this page no longer follows.</li>
+        <li><a href="https://raidrelay.com/aion-2-genus-insight-guide">Raid Relay, Genus Insight guide</a>: the press cost table (4 crystals for each open slot), lock charges, grade odds, the finished-board costs and three presets.</li>
         <li><a href="https://aion2data.com/guides/pets">Aion2Data, pet guide</a> and its pages for each genus: every slot's list of lines with Heroic ranges, and the count of bosses by genus.</li>
         <li><a href="https://aion2tierlist.com/guides/aion-2-genus-insight-guide">AION 2 Tier List, Genus Insight guide</a>: value ranges read in the Insight windows, after the videos of Grobs and XifanGG.</li>
         <li><a href="https://timesaver.gg/blog/aion-2-accuracy-cap">Timesaver, Accuracy and Crit Cap for Ludra</a>: Ludra's 1,200 Accuracy and 1,700 Critical Hit, the Critical Hit Resist the sheets start from.</li>
@@ -278,7 +278,7 @@
 
 <script src="/aion2-damage-math/model.js?v=2" defer></script>
 <script src="/aion2-damage-math/presets.js?v=2" defer></script>
-<script src="genus.js?v=5" defer></script>
+<script src="genus.js?v=6" defer></script>
 <script src="app.js?v=4" defer></script>
 <script src="https://www.loseii.com/nav.js" defer></script>
 <script src="https://www.loseii.com/social-bar.js" defer></script>

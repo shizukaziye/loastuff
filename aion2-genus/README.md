@@ -20,13 +20,13 @@ The page also loads three files from `/aion2-damage-math/`: `style.css` (the loo
 
 ## The game's numbers (`genus.js`, top of file)
 
-- A press costs 4 Soul Crystals and 1,000 Kinah, flat, plus a lock charge: 0, 8, 16, 36, 76, 156, 236, 316, 396 for 0 to 8 locks (`PRESS_BASE`, `LOCK_EXTRA`). The whole press is 4, 12, 20, 40, 80, 160, 240, 320, 400, and Kinah is 250 a crystal throughout.
+- A press costs 4 Soul Crystals and 1,000 Kinah for each open slot, plus a lock charge: 0, 8, 16, 36, 76, 156, 236, 316, 396 for 0 to 8 locks (`PRESS_BASE`, `LOCK_EXTRA`). The whole press is 36, 40, 44, 60, 96, 172, 248, 324, 400, and Kinah is 250 a crystal throughout. Shizu reads these in game.
 - At Insight 10 a slot rolls Heroic 5% and Unique 15%. The grade is drawn first, then the line, evenly from the slot's list for that grade: 10 lines in slots 1, 3, 5, 6, 9; 12 in slots 2 and 8; 14 in slots 4 and 7 (12 on Special). The value is drawn evenly from the line's range.
 - `LINES` holds each line's Heroic and Unique range; `BOARDS`, `S15`, `S369`, `S7M`, `S7S` hold the lists.
 
 **The 2026-12-22 recheck** (Shizu asked for every assumption to be checked against what has been learned since November):
 
-- **The press cost was wrong.** The page charged 4 crystals for each open slot (36 with nothing locked), which Raid Relay and AION 2 Tier List print. Aion 2 Maps' read of the Global client (`/guides/tool-genus/`, the JSON in the page, and its Pet Genus and Hidden Cubes guides) has 4 crystals and 1,000 Kinah a press whatever is open; most other guides agree, and only the flat 4 makes the totals round (4, 12, 20, 40, 80, 160 ... 400 crystals; 1,000, 3,000, 5,000, 10,000 ... 100,000 Kinah). It also fits Insight: 250,000 experience at 100 a press is 10,000 crystals a board on the flat price and 90,000 on the other. Not yet read in game by us: the Analyze button with nothing locked shows it.
+- **The press cost: a mistake made and undone the same day.** The recheck switched the page to a flat 4 crystals a press (4, 12, 20, 40 ... 400) after reading Aion 2 Maps' calculator data ("analyze: 4 crystals, 1,000 Kinah") as a price for the whole press. That reading was wrong: Shizu confirmed in game that a press costs 4 crystals for each open slot (36 with nothing locked; 400 crystals and 100,000 Kinah with eight locks), which is also what Raid Relay prints and what the same data says when the 4 is taken per slot. The page was on the flat price for about an hour (genus.js pin 5) and is back on the per-slot price from pin 6. Lesson: a number the player can read on the Analyze button is not changed on the strength of a guide.
 - **Ranges.** Every Unique and Heroic range now comes from that same client read. Four were off: PvE Accuracy at Unique is 20 to 40 (was 15 to 30) and PvE, Boss and Critical Attack at Unique are 8 to 16 (were 6 to 12). Penetration at Unique (75 to 150) and Front and Back Attack are not in its list (`uRead: false`).
 - **Odds and even rolls.** NCSOFT's own disclosure for Korea (`probability.plaync.com/api/aion2/...`, version 2026-12-15) gives the same grade odds by Insight level, says the grade is drawn before the line, and says a range is drawn evenly. Korea's boards hold different lines (the Damage Boost lines sit in slots 3 and 9 of the genus boards, their tolerance twins in slot 6), so its line lists do not apply to Global.
 - **Critical Hit increase** multiplies a Critical Hit line (`valuer`'s `ci`, from the sheet's `critInc`); Front and Back Attack Critical Hit are added after it. Crit amounts in the solver are points after the increase.
@@ -84,8 +84,8 @@ All values are `100 x ln(damage after / damage before)`, so they add.
 
 ## Checks (`test.js`)
 
-- Press costs against the client's table: 4, 12, 20, 40, 80, 160, 240, 320, 400.
-- One chosen line costs 4 divided by its chance, by hand. Four chosen lines cost about 13,000 (Heroic) and 3,200 (Unique or better). Raid Relay's 25,500 and 6,300 for the same boards are on 4 crystals for each open slot; the solver matched them on that pricing (25,489 and 6,347), so the mechanics agree and only the price of a press differs.
+- Press costs as read in game: 36, 40, 44, 60, 96, 172, 248, 324, 400.
+- Raid Relay's finished-board table: four chosen Heroic lines 25,500 and four Unique-or-better lines 6,300; the solver returns 25,489 and 6,347.
 - Line values on Paroxysmal's sheet: front and back shares, the accuracy formula by hand, crit-only lines at today's crit and at the cap, and Max Attack against Attack Bonus on a Korean and a Global sheet.
 - The books balance: price x gain - cost equals the value the solver reports.
 - Boards played roll by roll with true continuous rolls and the solver's rules: bill, gain and net within a few percent of what it expects. This is the test of the grids.
