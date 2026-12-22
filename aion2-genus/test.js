@@ -10,33 +10,41 @@ function check(label, got, lo, hi, d = 0) {
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${label.padEnd(58)} ${got.toFixed(d).padStart(11)}   want ${lo.toFixed(d)} to ${hi.toFixed(d)}`);
 }
 
-// ---------- 1. press costs read in the client ----------
-check('press, nothing locked', G.pressCost(0), 36, 36);
-check('press, 4 locked', G.pressCost(4), 96, 96);
-check('press, 5 locked', G.pressCost(5), 172, 172);
-check('press, 7 locked', G.pressCost(7), 324, 324);
+// ---------- 1. press costs: the Global client's table as Aion 2 Maps reads it. 4 crystals a press, flat, plus the
+// lock charge, which makes the round ladder 4, 12, 20, 40, 80, 160, 240, 320, 400 ----------
+[4, 12, 20, 40, 80, 160, 240, 320, 400].forEach((c, n) => check('press, ' + n + ' locked', G.pressCost(n), c, c));
+// Kinah follows at 250 a crystal: 1,000 a press and 100,000 with eight locks
+check('Kinah, nothing locked', G.pressCost(0) * G.KINA_PER_CRYSTAL, 1000, 1000);
+check('Kinah, 8 locked', G.pressCost(8) * G.KINA_PER_CRYSTAL, 100000, 100000);
 
-// ---------- 2. Raid Relay's finished-board table: four chosen lines (slots 4, 1, 5, 7), any value ----------
+// ---------- 2. boards with chosen lines, any value. One line: 4 crystals a press until it shows, by hand.
+// Four lines (slots 4, 1, 5, 7): Raid Relay prints 25,500 and 6,300 for these, but on 4 crystals for each open slot
+// (36 a press with nothing locked). On the flat 4 the same boards cost about half. ----------
 function chosen(p15, p4, p7) {
   const BIG = 1e9, one = (p) => [{ p, v: BIG, vc: 0, vp: 0 }];
   const sol = G.solveBoard([one(p15), [], one(p4), one(p7)], 0);
   return G.forward(sol, 0).cost;
 }
-check('four chosen Heroic lines, monster board (RR 25,500)', chosen(0.05 / 10, 0.05 / 14, 0.05 / 14), 25000, 25800);
-check('four chosen Unique or better (RR 6,300)', chosen(0.2 / 10, 0.2 / 14, 0.2 / 14), 6150, 6450);
-check('Special board is about 2,400 cheaper (RR)', chosen(0.05 / 10, 0.05 / 14, 0.05 / 14) - chosen(0.05 / 10, 0.05 / 12, 0.05 / 12), 2000, 2800);
+{
+  const BIG = 1e9, p4 = 0.2 / 14, sol = G.solveBoard([[], [], [{ p: p4, v: BIG, vc: 0, vp: 0 }], []], 0);
+  check('one chosen Unique-or-better line in slot 4 = 4 / chance', G.forward(sol, 0).cost, 4 / p4 - 0.01, 4 / p4 + 0.01, 2);
+}
+check('four chosen Heroic lines, monster board', chosen(0.05 / 10, 0.05 / 14, 0.05 / 14), 12800, 13300);
+check('four chosen Unique or better', chosen(0.2 / 10, 0.2 / 14, 0.2 / 14), 3150, 3330);
+check('Special board is cheaper', chosen(0.05 / 10, 0.05 / 14, 0.05 / 14) - chosen(0.05 / 10, 0.05 / 12, 0.05 / 12), 700, 1300);
 
 // ---------- 3. line values on Paroxysmal's sheet against Ludra, with Marking Shot's 300 Critical Hit ----------
-// Defaults: you fight from the front and land 85% of hits there (the rest from behind), 1,000 Accuracy against a boss
-// that stops parrying at 1,200, and Critical Hit and Accuracy count at half.
+// You fight from the front and land 85% of hits there (the rest from behind), and Critical Hit and Accuracy count at
+// half. The page starts with Accuracy level with the boss's Block; these checks take a character 200 short of it.
 const inputs = Object.assign({}, PRESETS.paroxysmal.values, { critBuff: 300 });
-const opts = {};
+const opts = { acc: 1000, block: 1200 };
+check('by default Accuracy is level with the Block', G.valuer(A2, inputs, {}).accHead, 0, 0);
 const val = G.valuer(A2, inputs, opts), uv = G.units0(val);
 check('Double Chance 3%', uv.u.dbl * 3, 2.5, 2.9, 2);
 check('PvE Damage Boost 4% against 65% tolerance', uv.u.pveDb * 4, 3.2, 3.7, 2);
 check('Critical Hit 30, first line, full damage', uv.u.critHit * 30, 2.3, 2.9, 2);
 check('Damage Boost 3%', uv.u.db * 3, 2.4, 2.8, 2);
-check('PvE Attack 20', uv.u.pveAtk * 20, 0.30, 0.42, 3);
+check('PvE Attack 20', val.lin.pveAtk * 20, 0.30, 0.42, 3);
 check('Attack Bonus 16', uv.u.atkBonus * 16, 0.28, 0.42, 3);
 check('Max Attack 20', uv.u.maxAtk * 20, 0.28, 0.42, 3);
 check('Critical Hit to the cap', val.critHead, 425, 427);
@@ -47,7 +55,7 @@ check('past the cap a point of Critical Hit is worth nothing', val.critMarg(430)
 // front and back: 85% of hits from the front leaves 15% for the back, and the other way round at 70%
 check('Front Attack Damage Boost 3% at 85% of hits', uv.u.frontDb * 3, 2.45, 2.60, 2);
 check('Back Attack Damage Boost 3% on the other 15%', uv.u.backDb * 3, 0.40, 0.50, 2);
-const valB = G.valuer(A2, inputs, { stance: 'back' }), uvB = G.units0(valB);
+const valB = G.valuer(A2, inputs, Object.assign({}, opts, { stance: 'back' })), uvB = G.units0(valB);
 check('from behind: Back Attack Damage Boost 3% at 70%', uvB.u.backDb * 3, 2.0, 2.2, 2);
 check('from behind: Front Attack Damage Boost 3% on the other 30%', uvB.u.frontDb * 3, 0.85, 0.95, 2);
 // accuracy: 200 short x 6.7 per 100 = 13.4% parried; 85% of hits can be parried; a parry halves the hit
@@ -59,22 +67,30 @@ check('Accuracy Bonus 40, full damage', uv.u.acc * 40, 1.1, 1.3, 2);
 // lines that pay only on crits are worth what the crit rate at the end of the plan makes them worth
 check('Critical Damage Boost 3% at today\'s 7% crit', uv.u.critDb * 3, 0.15, 0.27, 2);
 check('Critical Damage Boost 3% at the 50% cap', G.units(val, 0, 0, 0, val.critHead).u.critDb * 3, 0.95, 1.10, 2);
-// PvE Attack, Boss Attack, Front Attack, Back Attack and Critical Attack are left out on purpose: no slot offers them to the solver
+// PvE Attack, Boss Attack, Front Attack, Back Attack and Critical Attack are left out on purpose. Front, Back and
+// Critical Attack are in no slot's list; PvE Attack and Boss Attack are listed in slots 1 and 5 and priced at nothing
+// until the visitor switches them in (opts.bossAtk).
 {
   let offered = 0;
-  for (const b of G.BOARD_KEYS) for (let i = 1; i <= 9; i++) for (const id of G.poolOf(b, G.SLOT_CLASS[i]).lines) if (G.LEFT_OUT.indexOf(id) >= 0) offered++;
-  check('left-out attack lines offered to the solver', offered, 0, 0);
+  for (const b of G.BOARD_KEYS) for (let i = 1; i <= 9; i++) for (const id of G.poolOf(b, G.SLOT_CLASS[i]).lines) if (G.LEFT_OUT.indexOf(id) >= 0 && G.BOSS_ATK.indexOf(id) < 0) offered++;
+  check('Front, Back and Critical Attack offered to the solver', offered, 0, 0);
   check('slots 1 and 5 still roll ten lines', G.poolOf('cogni', 's15').size, 10, 10);
   const p = G.plan(A2, inputs, opts, 20000, null, {});
   let locks = 0;
   for (const id of G.LEFT_OUT) locks += p.per.cogni.unit(id) > 0 && G.poolOf('cogni', 's15').lines.indexOf(id) >= 0 ? 1 : 0;
   check('left-out attack lines the plan can lock', locks, 0, 0);
+  // switched in, both are priced, the plan can lock them, and the same price buys more
+  const on = Object.assign({}, opts, { bossAtk: true }), q = G.plan(A2, inputs, on, 20000, null, {});
+  check('switched in: PvE Attack and Boss Attack are priced', (q.per.cogni.unit('pveAtk') > 0 ? 1 : 0) + (q.per.cogni.unit('bossAtk') > 0 ? 1 : 0), 2, 2);
+  check('switched in: Front, Back and Critical Attack still are not', ['frontAtk', 'backAtk', 'critAtk'].filter((id) => G.poolOf('cogni', 's15').lines.indexOf(id) >= 0).length, 0, 0);
+  check('switched in: the same price buys more damage', q.total - p.total, 0.01, 1.5, 2);
+  check('switched in: a PvE Attack 20 roll is level with Attack Bonus 16, ratio', (val.lin.pveAtk * 20) / (val.lin.atkBonus * 16), 0.9, 1.2, 2);
 }
 // "Max Attack, then Attack Bonus" is Korean endgame advice, and the model agrees on a Korean sheet. On a Global
 // sheet the two sit within a tenth of each other. (PvE and Boss Attack come out level with them in this model, but the
 // one Global test has Boss Attack lower than the formula gives it, so they are left out.)
 {
-  const k = G.units0(G.valuer(A2, PRESETS.kr.values, {})).u;
+  const k = G.valuer(A2, PRESETS.kr.values, {}).lin;
   check('Korean sheet: Max Attack 20 beats Attack Bonus 16, ratio', (k.maxAtk * 20) / (k.atkBonus * 16), 1.3, 2.5, 2);
   check('Korean sheet: Attack Bonus 16 beats PvE Attack 20, ratio', (k.atkBonus * 16) / (k.pveAtk * 20), 1.1, 2.5, 2);
   check('this sheet: Max Attack 20 against Attack Bonus 16, ratio', (uv.u.maxAtk * 20) / (uv.u.atkBonus * 16), 0.9, 1.1, 2);
@@ -165,7 +181,7 @@ check('spread brackets the mean', (p100.spread.lo < p100.cost && p100.spread.hi 
 }
 // at full weight the plan chases more Critical Hit and Accuracy for the same price
 {
-  const h = G.plan(A2, inputs, opts, 6000, null, {}), f = G.plan(A2, inputs, Object.assign({}, opts, { capWeight: 100 }), 6000, null, {});
+  const h = G.plan(A2, inputs, opts, 800, null, {}), f = G.plan(A2, inputs, Object.assign({}, opts, { capWeight: 100 }), 800, null, {});
   check('half weight buys less Critical Hit than full weight, ratio', h.critAdd / f.critAdd, 0.3, 0.97, 2);
 }
 // the same plan from a cold start and from a neighbour's prices must agree
