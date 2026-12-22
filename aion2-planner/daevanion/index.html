@@ -15,8 +15,8 @@
      the one in ../index.html. -->
 <link rel="stylesheet" href="/shared/tokens.css?v=1">
 <link rel="preload" href="/aion2-damage-math/fonts/marcellus-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/aion2-damage-math/style.css?v=4">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="/aion2-damage-math/style.css?v=5">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 
@@ -25,7 +25,7 @@
     <div>
       <p class="eyebrow">Combat Power · Daevanion · Global client</p>
       <h1>Aion 2 Daevanion Optimizer</h1>
-      <p class="lede">Type a character and your crystals. Gold nodes are the ones to open. Mark a skill useless, or weigh any node your way.</p>
+      <p class="lede">Type a character and your crystals. Gold nodes are the ones to open. Set a priority on any skill or stat, then press Calculate.</p>
       <nav class="tools" aria-label="Combat Power tools">
         <a class="tool" href="../"><b>CP Planner</b><span>The cheapest steps to a Combat Power target.</span></a>
         <a class="tool" href="../compare/"><b>CP Compare</b><span>Two characters side by side: where the gap comes from.</span></a>
@@ -62,6 +62,7 @@
         <label class="chk"><input type="checkbox" id="reset"> Allow reset</label>
         <label class="chk"><input type="checkbox" id="order"> Number the order</label>
         <button class="btn sm" type="button" id="unpin" hidden>Clear pins</button>
+        <button class="btn go" type="button" id="calc">Calculate</button>
       </div>
 
       <div class="facts" id="facts"></div>
@@ -78,9 +79,12 @@
       <table class="dv-t" id="sum"><tbody></tbody></table>
 
       <details class="vals" id="valsBox" open>
-        <summary>Weights: what each skill and stat is worth to you</summary>
+        <summary>Priorities: what each skill and stat is worth to you</summary>
         <div class="vals-in">
-          <button class="btn sm" type="button" id="unweigh" hidden>Reset weights</button>
+          <div class="vals-bar">
+            <label class="chk"><input type="checkbox" id="custom"> Custom weights</label>
+            <button class="btn sm" type="button" id="unweigh" hidden>Reset priorities</button>
+          </div>
           <div id="skBox"><table class="dv-v" id="skills"><thead></thead><tbody></tbody></table></div>
           <div id="capBox"><table class="dv-v" id="caps"><thead></thead><tbody></tbody></table></div>
           <table class="dv-v" id="vals"><thead></thead><tbody></tbody></table>
@@ -101,7 +105,7 @@
 
 <script src="../kpd.js?v=29" defer></script>
 <script src="optimizer.js?v=4" defer></script>
-<script src="page.js?v=4" defer></script>
+<script src="page.js?v=5" defer></script>
 <script src="https://www.loseii.com/nav.js" defer></script>
 <script src="https://www.loseii.com/social-bar.js" defer></script>
 </body>

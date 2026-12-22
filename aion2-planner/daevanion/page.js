@@ -39,13 +39,14 @@
   const short = (d) => { const k = effName(d).toLowerCase(); return SHORT[k] || effName(d).slice(0, 4); };
   const initials = (s) => String(s).split(/[\s-]+/).filter(Boolean).map((w) => w[0].toUpperCase()).join('').slice(0, 4);
 
-  let st = { name: '', server: '1102', pool: 'marchutan', keep: false, order: false, crystals: {}, pins: {}, vals: {}, skw: {}, caps: {}, view: 'plan', one: '' }; // vals: Combat Power typed over a stat node; skw: weight of a skill in percent
+  let st = { name: '', server: '1102', pool: 'marchutan', keep: false, order: false, crystals: {}, pins: {}, vals: {}, skw: {}, sw: {}, caps: {}, view: 'plan', one: '', custom: false }; // sw: weight of a stat node in percent, like skw // vals: Combat Power typed over a stat node; skw: weight of a skill in percent
   let data = null;      // the lookup's answer
   let view = null;      // { pool, M, labels, S, res, ord, timer }
 
   function load() {
     try { Object.assign(st, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { /* a fresh start */ }
-    for (const k of ['crystals', 'pins', 'vals', 'skw', 'caps']) if (!st[k] || typeof st[k] !== 'object') st[k] = {};
+    for (const k of ['crystals', 'pins', 'vals', 'skw', 'sw', 'caps']) if (!st[k] || typeof st[k] !== 'object') st[k] = {};
+    for (const k in st.vals) if (st.vals[k] === 0) { st.sw[k] = 0; delete st.vals[k]; } // "Useless" used to be a typed 0
     const q = new URLSearchParams(location.search);
     if (q.get('name')) st.name = q.get('name').trim().slice(0, 24);
     if (/^\d{4}$/.test(q.get('server') || '')) st.server = q.get('server');
@@ -95,7 +96,11 @@
   function has(key) { return K.boardIds(data.boards, key).some((id) => (data.boards.find((b) => b.id === id) || {}).nodes); }
 
   const typed = (label) => { const x = st.vals[label]; return x !== null && x !== '' && x >= 0 ? Number(x) : null; };
-  const weight = (skill) => { const x = st.skw[skill]; return x !== null && x !== '' && x >= 0 ? Number(x) / 100 : 1; };
+  const pct = (map, k) => { const x = map[k]; return x !== null && x !== '' && x >= 0 ? Number(x) : 100; };
+  const weight = (skill) => pct(st.skw, skill) / 100;
+  /* the four priorities: a weight in percent on what the planner says a node is worth */
+  const PRIO = [[0, 'Zero'], [50, 'Low'], [100, 'Mid'], [150, 'High']];
+  const prioName = (w) => { const p = PRIO.find((x) => x[0] === Math.round(w)); return p ? p[1] : Math.round(w) + '%'; };
   function iconOf(skill) { const f = data && data.icons && data.icons[skill]; return f && /^[\w.-]+\.png$/.test(f) ? ICONS + f : null; }
   function icon(skill, cls) { // the skill's picture; if it does not load, the letters under it stay
     const src = iconOf(skill); if (!src) return null;
@@ -114,7 +119,7 @@
     const labels = new Map(), skills = new Map();
     let own = false;
     for (const n of M.nodes) {
-      n.stat0 = n.stat;
+      n.stat0 = n.fix = n.stat;
       if (n.start) continue;
       if (n.skill) {
         let S = skills.get(n.skill); if (!S) skills.set(n.skill, S = { name: n.skill, kind: M.kindOf[n.skill], cost: n.cost, count: 0, open: 0 });
@@ -124,14 +129,17 @@
       const t = typed(n.label);
       let L = labels.get(n.label); if (!L) labels.set(n.label, L = { label: n.label, cost: n.cost, base: n.stat, guess: n.guess, count: 0, open: 0 });
       L.count++; if (n.was) L.open++;
-      if (t !== null) { n.stat = t; own = true; }
+      if (t !== null) n.stat = t;
+      n.fix = n.stat; // the planner's Combat Power for the node, or the number typed over it: what "real" counts
+      const w = pct(st.sw, n.label); if (w !== 100) { n.stat *= w / 100; own = true; }
+      L.w = w;
     }
-    // a skill's weight scales every level this pool adds to it. `value` is what the search climbs; `real` is the
-    // planner's own Combat Power for the same board, whatever was typed.
+    // a skill's weight scales every level this pool adds to it. `value` is what the search climbs (the adjusted
+    // score); `real` is the Combat Power of the same board with every priority at Mid and no cap.
     M.skillW = {}; for (const k in M.lv0) { M.skillW[k] = weight(k); if (M.skillW[k] !== 1) own = true; }
     const sum = (s, mine) => {
       let t = 0;
-      for (const n of M.nodes) if (s.open[n.i] && !n.skill) t += mine ? n.stat : n.stat0;
+      for (const n of M.nodes) if (s.open[n.i] && !n.skill) t += mine ? n.stat : n.fix;
       for (const k in s.cnt) t += (mine ? M.skillW[k] : 1) * (K.skillCp(M.kindOf[k], M.lv0[k] + s.cnt[k]) - K.skillCp(M.kindOf[k], M.lv0[k]));
       return t;
     };
@@ -199,7 +207,7 @@
     const { M, labels, skills, caps } = build(key), B = budget(key, M), pin = pins(key), must = [], ban = [];
     for (const n of M.nodes) { const p = pin[nodeKey(n)]; if (p === 'must') must.push(n.i); else if (p === 'ban') ban.push(n.i); }
     const S = O.search(K, M, B, { keep: st.keep, must, ban, seed: 7 });
-    view = { pool: key, M, labels, skills, caps, S, B, res: S.result(), ord: null, timer: null, pin, done: false };
+    view = { pool: key, M, labels, skills, caps, S, B, res: S.result(), ord: null, timer: null, pin, done: false, stale: false, next: null };
     $('crystals').value = B; $('reset').checked = !st.keep; $('order').checked = !!st.order;
     $('unpin').hidden = !Object.keys(pin).length;
     const v = view, total = ROUNDS[key] || 2400;
@@ -217,7 +225,20 @@
   }
   function status() {
     const v = view; if (!v) return;
-    $('run').textContent = v.done ? '' : `Searching… ${Math.min(99, Math.round(v.S.result().rounds / (ROUNDS[v.pool] || 2400) * 100))}%`;
+    $('run').textContent = v.stale ? 'Settings changed since this plan. Press Calculate when you are ready.' : v.done ? '' : `Searching… ${Math.min(99, Math.round(v.S.result().rounds / (ROUNDS[v.pool] || 2400) * 100))}%`;
+    $('run').className = 'dv-run' + (v.stale ? ' stale' : '');
+    $('calc').className = 'btn go' + (v.stale ? ' hot' : ''); $('calc').disabled = !v.stale && !v.done;
+    $('maps').classList.toggle('stale', !!v.stale);
+  }
+  /* A setting changed (a priority, a cap, the crystals, a pin): nothing is searched until Calculate is pressed. The
+     plan on the screen stays, marked as old, and the tables show the new settings. */
+  function changed() {
+    keepState();
+    const v = view; if (!v || !data) return;
+    if (v.timer) { clearTimeout(v.timer); v.timer = null; }
+    v.stale = true; v.done = true; v.pin = pins(v.pool); v.next = build(v.pool);
+    $('unpin').hidden = !Object.keys(v.pin).length;
+    draw(); drawWeights();
   }
 
   function cellLabel(n) {
@@ -229,11 +250,11 @@
     if (n.start) return 'Start';
     const now = v.M.now(), open = v.res.open[n.i];
     const w = n.skill ? v.M.skillW[n.skill] : 1;
-    let cpv = n.skill ? w * K.nodeGain(v.M, now, n, true) : n.stat, capNote = '';
-    if (n.grp != null) { const g = v.M.groups[n.grp]; let c = 0; for (const i of g.idx) if (now.open[i]) c++; const step = g.steps[n.was ? c : c + 1] || 0; cpv += step; capNote = step < 0.05 ? ` · ${g.cap.name} is past your cap` : ` · ${g.cap.name} capped`; }
+    const cpv = n.skill ? K.nodeGain(v.M, now, n, true) : n.fix, pw = n.skill ? w * 100 : pct(st.sw, n.label); let capNote = '';
+    if (n.grp != null) { const g = v.M.groups[n.grp]; let c = 0; for (const i of g.idx) if (now.open[i]) c++; const step = g.steps[n.was ? c : c + 1] || 0; capNote = step < 0.05 ? ` · ${g.cap.name} is past your cap` : ` · ${g.cap.name} capped`; }
     const what = n.was && open ? 'open, keep' : n.was ? 'close it' : open ? 'open it' : 'leave closed';
     const pin = v.pin[nodeKey(n)];
-    return `${n.label} · ${n.cost} crystal${n.cost > 1 ? 's' : ''} · ${n.skill && n.was ? 'skill level' : '+' + fmt(cpv) + ' Combat Power'}${n.guess ? ' (a guess)' : ''}${capNote}${w === 0 ? ' · marked useless' : w !== 1 ? ` · weight ${Math.round(w * 100)}%` : ''} · ${what}${pin === 'must' ? ' · pinned: always open' : pin === 'ban' ? ' · pinned: never open' : ''}`;
+    return `${n.label} · ${n.cost} crystal${n.cost > 1 ? 's' : ''} · ${n.skill && n.was ? 'skill level' : '+' + fmt(cpv) + ' Combat Power'}${n.guess ? ' (a guess)' : ''}${capNote}${pw !== 100 ? ` · ${prioName(pw)} priority` : ''} · ${what}${pin === 'must' ? ' · pinned: always open' : pin === 'ban' ? ' · pinned: never open' : ''}`;
   }
   const HINT = 'Point at a node to read it. Click one to pin it: always open, then never open, then back.';
   const GRADE = { Common: 'g1', Rare: 'g2', Legend: 'g3', Unique: 'g4' };
@@ -250,8 +271,8 @@
     const signed = (x) => (x >= 0.5 ? '+' : x <= -0.5 ? '−' : '') + (Math.abs(x) >= 0.5 ? fmt(Math.abs(x)) : 'no gain');
     const real0 = M.real(now), real = M.real(M.state(r.open)) - real0; // Combat Power by the planner's numbers, whatever the weights
     fact('Open now', '+' + fmt(real0), `${fmt(now.spent)} of ${fmt(M.total)} crystals`);
-    if (M.own) fact(`Best at ${fmt(r.budget)} crystals · your weights`, signed(r.gain), `${fmt(r.spent)} spent · the planner’s numbers: ${signed(real)}`, r.gain >= 0.5);
-    else fact(`Best at ${fmt(r.budget)} crystals`, signed(r.gain), `${fmt(r.spent)} spent · ${fmt(data.character.cp)} → ${fmt(data.character.cp + r.gain)}`, r.gain >= 0.5);
+    fact(`Best at ${fmt(r.budget)} crystals`, signed(real), `${fmt(r.spent)} spent · ${fmt(data.character.cp)} → ${fmt(data.character.cp + real)}`, real >= 0.5);
+    if (M.own) fact('Adjusted score', signed(r.gain), 'what the search went by: your priorities and caps');
     fact('Change', `open ${r.take.length}`, r.drop.length ? `close ${r.drop.length} · reset ${fmt(r.drop.length * 500)} Kinah` : 'nothing to close');
     const all = M.real(M.state(M.nodes.map(() => true)));
     fact('Every node', '+' + fmt(all - real0), `${fmt(M.total - now.spent)} more crystals`);
@@ -259,7 +280,8 @@
     // crystal buttons
     const pool = poolOf(v.pool), quick = clear($('quick'));
     const counts = [...new Set([now.spent, K.CRYSTALS[v.pool] || 0, ...pool.more, M.total].filter((x) => x > 0))].sort((a, b) => a - b);
-    for (const n of counts) quick.append(h('button', { type: 'button', class: 'btn sm' + (n === v.B ? ' on' : ''), title: n === now.spent ? 'What is spent now' : n === M.total ? 'The whole board' : n === K.CRYSTALS[v.pool] ? 'What the game hands out today' : null,
+    const Bshow = v.stale ? budget(v.pool, M) : v.B; $('crystals').value = Bshow;
+    for (const n of counts) quick.append(h('button', { type: 'button', class: 'btn sm' + (n === Bshow ? ' on' : ''), title: n === now.spent ? 'What is spent now' : n === M.total ? 'The whole board' : n === K.CRYSTALS[v.pool] ? 'What the game hands out today' : null,
       onclick: () => setCrystals(n) }, fmt(n)));
     // the boards
     // which boards, and how: the plan, or one side of it
@@ -271,7 +293,7 @@
     const views = clear($('views'));
     views.append(h('span', { class: 'k', text: 'Show' }), ...VIEWS.map((x) => h('button', { type: 'button', class: 'tab', title: x[2], 'aria-pressed': st.view === x[0] ? 'true' : 'false', onclick: () => { st.view = x[0]; keepState(); draw(); } }, x[1])));
     const mode = st.view, ids = M.ids.filter((id) => !st.one || (M.nodes.find((n) => n.board === id) || {}).boardName === st.one);
-    const maps = clear($('maps')); maps.className = 'maps n' + ids.length + ' v-' + mode;
+    const maps = clear($('maps')); maps.className = 'maps n' + ids.length + ' v-' + mode + (v.stale ? ' stale' : '');
     for (const id of ids) {
       const ns = M.nodes.filter((n) => n.board === id); if (!ns.length) continue;
       const r0 = Math.min(...ns.map((n) => n.r)), c0 = Math.min(...ns.map((n) => n.c)), cols = Math.max(...ns.map((n) => n.c)) - c0 + 1;
@@ -282,12 +304,12 @@
         if (!n.start) { tot += n.cost; if (n.was) was += n.cost; if (open) to += n.cost; if (open && !n.was) take++; if (!open && n.was) drop++; }
         let on = n.was && open, drp = n.was && !open, tk = !n.was && open;
         if (mode === 'after') { on = open; drp = tk = false; } else if (mode === 'now') { on = n.was; drp = tk = false; } else if (mode === 'open') { on = n.was; drp = false; }
-        const cls = 'cell ' + (n.start ? 'start' : (GRADE[n.grade] || 'g1') + (on ? ' on' : '') + (drp ? ' drop' : '') + (tk ? ' take' : '') + (n.skill ? ' sk' : '') + (n.skill && M.skillW[n.skill] === 0 ? ' nil' : '') + (pin ? ' pin-' + pin : ''));
+        const cls = 'cell ' + (n.start ? 'start' : (GRADE[n.grade] || 'g1') + (on ? ' on' : '') + (drp ? ' drop' : '') + (tk ? ' take' : '') + (n.skill ? ' sk' : '') + (n.skill && weight(n.skill) === 0 ? ' nil' : '') + (pin ? ' pin-' + pin : ''));
         const text = st.order && v.ord && v.ord[n.i] ? String(v.ord[n.i]) : cellLabel(n);
         const tip = describe(n, v);
         const cell = h(n.start ? 'span' : 'button', { class: cls + (text.length > 5 ? ' long' : ''), type: n.start ? null : 'button', style: `grid-row:${n.r - r0 + 1};grid-column:${n.c - c0 + 1}`, title: tip, 'aria-label': tip,
           onmouseenter: () => { $('hover').textContent = tip; }, onfocus: () => { $('hover').textContent = tip; },
-          onclick: n.start ? null : () => { const p = v.pin[nodeKey(n)]; setPin(v.pool, n, !p ? 'must' : p === 'must' ? 'ban' : null); keepState(); start(); $('hover').textContent = describe(n, view); } },
+          onclick: n.start ? null : () => { const p = v.pin[nodeKey(n)]; setPin(v.pool, n, !p ? 'must' : p === 'must' ? 'ban' : null); changed(); $('hover').textContent = describe(n, view); } },
           n.skill && iconOf(n.skill) ? [h('span', { class: 'tx', text: cellLabel(n) }), icon(n.skill), st.order && v.ord && v.ord[n.i] ? h('span', { class: 'no', text: v.ord[n.i] }) : null] : text);
         grid.append(cell);
       }
@@ -315,7 +337,7 @@
     if (r.take.length) tb.append(h('tr', null, h('th', { text: 'Open' }), h('td', null, chips(r.take, '+'))));
     if (r.drop.length) tb.append(h('tr', null, h('th', { text: 'Close' }), h('td', null, chips(r.drop, '−'))));
     if (r.missed.length) tb.append(h('tr', null, h('th', { text: 'Out of reach' }), h('td', null, `${r.missed.length} pinned node${r.missed.length > 1 ? 's' : ''} cannot be joined to the start with these crystals`)));
-    $('foot').textContent = 'The route chases Combat Power only, at your weights. It is the best one a search found: checked against an exact solver it matched the proven best on Marchutan at 45 crystals, but it is not a proof. '
+    $('foot').textContent = 'The route chases Combat Power, at your priorities and caps. It is the best one a search found: checked against an exact solver it matched the proven best on Marchutan at 45 crystals, but it is not a proof. '
       + (v.pool === 'marchutan' ? 'On Marchutan, HP increase is a guess, and Endurance, Restoration and their Penetrations count as 0 Combat Power.' : v.pool === 'stat' ? 'The four boards share one pool of crystals.' : '');
   }
 
@@ -323,57 +345,62 @@
      Drawn once a search starts, not as it improves, so a box being typed in is never redrawn under the cursor. */
   function drawWeights() {
     const v = view; if (!v) return;
-    const again = () => { keepState(); start(); };
-    const off = (on, label, set) => h('label', { class: 'off' }, h('input', { type: 'checkbox', checked: on, 'aria-label': label + ' is useless', onchange: (e) => { set(e.target.checked); again(); } }));
+    const W = v.next || v, custom = !!st.custom; // the tables follow the settings, even while the plan is an older one
+    $('custom').checked = custom;
+    /* Zero, Low, Mid, High; with custom weights on, a percent box beside them */
+    const prio = (map, key, label) => {
+      const w = pct(map, key), set = (x) => { if (x === 100) delete map[key]; else map[key] = x; changed(); };
+      return h('span', { class: 'prio' }, PRIO.map(([x, nm]) => h('button', { type: 'button', class: 'pb p' + x, 'aria-pressed': w === x ? 'true' : 'false', title: `${nm} priority: ${x}% of its Combat Power`, 'aria-label': `${nm} priority for ${label}`, onclick: () => set(x) }, nm)),
+        custom ? h('input', { type: 'number', min: 0, max: 999, step: 5, value: Math.round(w), 'aria-label': 'Weight of ' + label + ' in percent', class: PRIO.some((q) => q[0] === w) ? null : 'typed',
+          onchange: (e) => { const x = e.target.value.trim(); set(x === '' || !(Number(x) >= 0) ? 100 : Math.min(999, Number(x))); } }) : PRIO.some((q) => q[0] === w) ? null : h('span', { class: 'dim', text: ' ' + Math.round(w) + '%' }));
+    };
     // skills
-    const sk = [...v.skills.values()].sort((a, b) => (a.kind === b.kind ? a.name.localeCompare(b.name) : a.kind === 'active' ? -1 : 1));
+    const sk = [...W.skills.values()].sort((a, b) => (a.kind === b.kind ? a.name.localeCompare(b.name) : a.kind === 'active' ? -1 : 1));
     $('skBox').hidden = !sk.length;
-    clear($('skills').tHead).append(h('tr', null, h('th', { text: 'Skill' }), h('th', { text: 'Kind' }), h('th', { class: 'r', text: 'Level' }), h('th', { class: 'r', text: 'On the board' }), h('th', { class: 'r', text: 'Next level' }), h('th', { class: 'r', text: 'Weight %' }), h('th', { class: 'c', text: 'Useless' })));
-    const sb = clear($('skills').tBodies[0]), now = v.M.now();
+    clear($('skills').tHead).append(h('tr', null, h('th', { text: 'Skill' }), h('th', { text: 'Kind' }), h('th', { class: 'r', text: 'Level' }), h('th', { class: 'r', text: 'On the board' }), h('th', { class: 'r', text: 'Next level' }), h('th', { text: custom ? 'Priority and weight %' : 'Priority' })));
+    const sb = clear($('skills').tBodies[0]), now = W.M.now();
     for (const S of sk) {
-      const w = v.M.skillW[S.name], lv = v.M.lv0[S.name] + (now.cnt[S.name] || 0), next = S.open < S.count ? K.skillStep(S.kind, lv + 1) : 0;
-      const inp = h('input', { type: 'number', min: 0, max: 999, step: 5, value: Math.round(w * 100), 'aria-label': 'Weight of ' + S.name + ' in percent', class: w !== 1 ? 'typed' : null,
-        onchange: (e) => { const x = e.target.value.trim(); if (x === '' || Number(x) === 100 || !(Number(x) >= 0)) delete st.skw[S.name]; else st.skw[S.name] = Math.min(999, Number(x)); again(); } });
+      const w = weight(S.name), lv = W.M.lv0[S.name] + (now.cnt[S.name] || 0), next = S.open < S.count ? K.skillStep(S.kind, lv + 1) : 0;
       sb.append(h('tr', { class: w === 0 ? 'nil' : null }, h('td', null, h('span', { class: 'skn' }, h('span', { class: 'skic' }, h('span', { text: initials(S.name) }), icon(S.name)), S.name)),
         h('td', { text: S.kind === 'passive' ? 'Passive' : 'Active' }), h('td', { class: 'r num', text: lv }), h('td', { class: 'r', text: `${S.open} / ${S.count}` }),
-        h('td', { class: 'r num', text: next ? '+' + fmt(next * w) : 'all open' }), h('td', { class: 'r' }, inp),
-        h('td', { class: 'c' }, off(w === 0, S.name, (on) => { if (on) st.skw[S.name] = 0; else delete st.skw[S.name]; }))));
+        h('td', { class: 'r num', text: next ? '+' + fmt(next) : 'all open' }), h('td', null, prio(st.skw, S.name, S.name))));
     }
     // caps
-    const cs = [...v.caps.values()];
+    const cs = [...W.caps.values()];
     $('capBox').hidden = !cs.length;
     clear($('caps').tHead).append(h('tr', null, h('th', { text: 'Cap' }), h('th', { class: 'r', text: 'A node' }), h('th', { class: 'r', text: 'On the board' }), h('th', { class: 'r', text: 'You have' }), h('th', { class: 'r', text: 'Cap' }), h('th', { text: '' })));
     const cb = clear($('caps').tBodies[0]);
     for (const C of cs) {
       const key = charKey() + '/' + C.name;
       const box = (f, label) => h('input', { type: 'number', min: 0, step: 1, value: C[f] == null ? '' : C[f], placeholder: f === 'have' ? 'sheet' : 'none', 'aria-label': label + ' of ' + C.name, class: (f === 'have' ? C.on : C.own) ? 'typed' : null,
-        onchange: (e) => { const c = st.caps[key] = st.caps[key] || {}; const x = e.target.value.trim(); if (x === '' || !(Number(x) >= 0)) delete c[f]; else c[f] = Number(x); if (!Object.keys(c).length) delete st.caps[key]; again(); } });
+        onchange: (e) => { const c = st.caps[key] = st.caps[key] || {}; const x = e.target.value.trim(); if (x === '' || !(Number(x) >= 0)) delete c[f]; else c[f] = Number(x); if (!Object.keys(c).length) delete st.caps[key]; changed(); } });
       let say = 'no cap';
       if (!C.same) say = 'node sizes differ here: no cap on this pool';
-      else if (C.on) { const d = Number(C.have) - Number(C.cap); say = d >= 0 ? `past the cap by ${fmt(d)}: ${Math.min(C.open, Math.floor(d / C.amt))} open node${Math.min(C.open, Math.floor(d / C.amt)) === 1 ? '' : 's'} to spare, more is worth nothing` : `${fmt(-d)} short: the next ${Math.ceil(-d / C.amt)} node${Math.ceil(-d / C.amt) === 1 ? '' : 's'} count`; }
+      else if (C.on) { const d = Number(C.have) - Number(C.cap), spare = Math.min(C.open, Math.floor(d / C.amt)); say = d >= 0 ? `past the cap by ${fmt(d)}: ${spare} open node${spare === 1 ? '' : 's'} to spare, more is worth nothing` : `${fmt(-d)} short: the next ${Math.ceil(-d / C.amt)} node${Math.ceil(-d / C.amt) === 1 ? '' : 's'} count`; }
       else if (C.cap != null) say = 'type what your character sheet shows to turn the cap on';
       cb.append(h('tr', null, h('td', { text: C.name }), h('td', { class: 'r num', text: '+' + C.amt }), h('td', { class: 'r', text: `${C.open} / ${C.count}` }), h('td', { class: 'r' }, box('have', 'What you have')), h('td', { class: 'r' }, box('cap', 'Cap')), h('td', { class: 'dim', text: say })));
     }
     // stat nodes
-    clear($('vals').tHead).append(h('tr', null, h('th', { text: 'Stat node' }), h('th', { class: 'r', text: 'Crystals' }), h('th', { class: 'r', text: 'On the board' }), h('th', { class: 'r', text: 'Combat Power' }), h('th', { class: 'r', text: 'A crystal' }), h('th', { class: 'c', text: 'Useless' })));
+    clear($('vals').tHead).append(h('tr', null, h('th', { text: 'Stat node' }), h('th', { class: 'r', text: 'Crystals' }), h('th', { class: 'r', text: 'On the board' }), h('th', { class: 'r', text: 'Combat Power' }), h('th', { class: 'r', text: 'A crystal' }), h('th', { text: custom ? 'Priority and weight %' : 'Priority' })));
     const vb = clear($('vals').tBodies[0]);
-    const rows = [...v.labels.values()].map((L) => Object.assign(L, { cp: typed(L.label) !== null ? typed(L.label) : L.base }));
+    const rows = [...W.labels.values()].map((L) => Object.assign(L, { cp: typed(L.label) !== null ? typed(L.label) : L.base }));
     rows.sort((a, b) => b.base / b.cost - a.base / a.cost || a.label.localeCompare(b.label));
     for (const L of rows) {
-      const own = L.cp !== L.base;
-      const inp = h('input', { type: 'number', min: 0, step: 1, value: Math.round(L.cp * 10) / 10, 'aria-label': 'Combat Power of ' + L.label, class: own ? 'typed' : null,
-        onchange: (e) => { const x = e.target.value.trim(); if (x === '' || Math.abs(Number(x) - L.base) < 0.06) delete st.vals[L.label]; else st.vals[L.label] = Math.max(0, Number(x)); again(); } });
-      vb.append(h('tr', { class: own && L.cp === 0 ? 'nil' : null }, h('td', null, L.label, L.guess && !own ? h('span', { class: 'guess', text: ' guess' }) : null), h('td', { class: 'r', text: L.cost }), h('td', { class: 'r', text: `${L.open} / ${L.count}` }), h('td', { class: 'r' }, inp), h('td', { class: 'r num', text: (L.cp / L.cost).toFixed(1) }),
-        h('td', { class: 'c' }, L.base > 0 ? off(own && L.cp === 0, L.label, (on) => { if (on) st.vals[L.label] = 0; else delete st.vals[L.label]; }) : null)));
+      const own = L.cp !== L.base, w = pct(st.sw, L.label);
+      const inp = custom ? h('input', { type: 'number', min: 0, step: 1, value: Math.round(L.cp * 10) / 10, 'aria-label': 'Combat Power of ' + L.label, class: own ? 'typed' : null,
+        onchange: (e) => { const x = e.target.value.trim(); if (x === '' || Math.abs(Number(x) - L.base) < 0.06) delete st.vals[L.label]; else st.vals[L.label] = Math.max(0, Number(x)); changed(); } }) : h('span', { class: 'num' + (own ? ' own' : ''), text: (Math.round(L.cp * 10) / 10).toLocaleString('en-US') });
+      vb.append(h('tr', { class: w === 0 ? 'nil' : null }, h('td', null, L.label, L.guess && !own ? h('span', { class: 'guess', text: ' guess' }) : null), h('td', { class: 'r', text: L.cost }), h('td', { class: 'r', text: `${L.open} / ${L.count}` }), h('td', { class: 'r' }, inp), h('td', { class: 'r num', text: (L.cp / L.cost).toFixed(1) }),
+        h('td', null, L.cp > 0 || own ? prio(st.sw, L.label, L.label) : null)));
     }
-    const mine = Object.keys(st.skw).length + Object.keys(st.vals).length + Object.keys(st.caps).length;
+    const mine = Object.keys(st.skw).length + Object.keys(st.sw).length + Object.keys(st.vals).length + Object.keys(st.caps).length;
     $('unweigh').hidden = !mine;
-    $('valsNote').textContent = (sk.length ? 'A skill node is worth the level it adds: 100 to 300 a level, more at levels 12, 16 and 20 of an Active. Its weight scales that: 0 for a skill you never press, 200 for one you want twice as much. ' : '')
-      + (cs.length ? 'A cap: type the stat as your character sheet shows it (the lookup does not give it). Its nodes then count only up to the cap, so past it they are worth nothing and the plan spends those crystals elsewhere. The caps start from a boss with 1,250 Critical Hit Resist: 1,750 Critical Hit is a 50% crit rate, the most there is. Type over a cap to change it. ' : '')
-      + 'Type over a stat node’s Combat Power to price it your way; clear the box to go back. The planner’s values follow this character’s Combat Power. Weights are kept in this browser for every character.';
+    $('valsNote').textContent = 'Priorities weigh what the planner says a node is worth: Zero 0%, Low 50%, Mid 100%, High 150%. Custom weights adds a percent box, and lets you type over a stat node’s Combat Power. '
+      + (sk.length ? 'A skill node is worth the level it adds: 100 to 300 a level, more at levels 12, 16 and 20 of an Active. ' : '')
+      + (cs.length ? 'A cap: type the stat as your character sheet shows it (the lookup does not give it). Its nodes then count only up to the cap. The caps start from a boss with 1,250 Critical Hit Resist: 1,750 Critical Hit is a 50% crit rate, the most there is. ' : '')
+      + 'Combat Power on this page is always the real number, with everything at Mid; the adjusted score is what your priorities and caps make of it. Settings are kept in this browser for every character.';
   }
 
-  function setCrystals(n) { st.crystals[charKey() + '/' + st.pool] = Math.max(0, Math.round(Number(n) || 0)); keepState(); start(); }
+  function setCrystals(n) { st.crystals[charKey() + '/' + st.pool] = Math.max(0, Math.round(Number(n) || 0)); changed(); }
 
   function init() {
     load();
@@ -382,10 +409,12 @@
     fetch('../prices.json').then((r) => r.json()).then((d) => { if (d && d.servers) fillServers(d.servers); }).catch(() => {});
     $('form').addEventListener('submit', (e) => { e.preventDefault(); run(); });
     $('crystals').addEventListener('change', (e) => { if (data) setCrystals(e.target.value); });
-    $('reset').addEventListener('change', (e) => { st.keep = !e.target.checked; keepState(); if (data) start(); });
+    $('reset').addEventListener('change', (e) => { st.keep = !e.target.checked; changed(); });
     $('order').addEventListener('change', (e) => { st.order = e.target.checked; keepState(); if (view) { view.ord = null; draw(); } });
-    $('unpin').addEventListener('click', () => { if (!data) return; delete st.pins[pinKey(st.pool)]; keepState(); start(); });
-    $('unweigh').addEventListener('click', () => { st.vals = {}; st.skw = {}; st.caps = {}; keepState(); if (data) start(); });
+    $('unpin').addEventListener('click', () => { if (!data) return; delete st.pins[pinKey(st.pool)]; changed(); });
+    $('unweigh').addEventListener('click', () => { st.vals = {}; st.skw = {}; st.sw = {}; st.caps = {}; changed(); });
+    $('custom').addEventListener('change', (e) => { st.custom = e.target.checked; keepState(); drawWeights(); });
+    $('calc').addEventListener('click', () => { if (data) start(); });
     $('maps').addEventListener('mouseleave', () => { $('hover').textContent = HINT; });
     if (st.name) run();
   }
