@@ -271,11 +271,12 @@
     best = copy(best);
     let cur = copy(best), curV = bestV, it = 0, stuck = 0;
     const base = cp(P, P.now), CYCLE = 400, T0 = Math.max(5, (cp(P, best) - base) * 0.02), maxCut = Math.max(8, Math.round(B / 3));
+    let pol = 0, polSince = 0, polDone = false; // the polish pass: where it is, how long since it found anything
     let tree = null; // a spanning tree that holds `cur`, or null when `cur` came from somewhere else
     function step(n) {
       let better = false;
       for (let k = 0; k < n; k++, it++) {
-        const ph = it % CYCLE; if (ph === 0) { cur = copy(best); curV = bestV; tree = null; }
+        const ph = it % CYCLE; if (ph === 0) { if (it && polish().better) better = true; cur = copy(best); curV = bestV; tree = null; }
         const mv = it % 8, temp = T0 * (1 - ph / CYCLE);
         let t, undo = null, viaTree = false;
         if (mv === 3 || mv === 5) { // tear a piece out, grow it back with noise
@@ -294,9 +295,27 @@
         if (t.spent < B) { const before = t.spent; grow(P, t, B); if (t.spent !== before) viaTree = false; }
         const v = score(P, t);
         if (v >= curV - temp * rand()) { cur = t; curV = v; if (!viaTree) tree = null; } else if (undo) undo();
-        if (v > bestV + 1e-9) { best = copy(t); bestV = v; better = true; }
+        if (v > bestV + 1e-9) { best = copy(t); bestV = v; better = true; polDone = false; polSince = 0; }
       }
       return better;
+    }
+    /* The last pass, once the rounds are done: close each open node in turn (with whatever then hangs loose) and
+       spend what that frees by the greedy rule; keep any board that scores higher, and go round again until a whole
+       pass finds nothing. It is what takes out a weak node the walk left in for no reason (a 5 Combat Power Critical
+       Hit Resist beside a skill that is joined another way). `ms` is how long to work; true once it has finished. */
+    function polish(ms) {
+      const t0 = Date.now(); let better = false;
+      while (!polDone) {
+        if (ms != null && Date.now() - t0 >= ms) return { done: false, better };
+        const i = pol; pol = (pol + 1) % P.N;
+        if (best.open[i] && !P.lock[i] && !P.must[i]) {
+          const t = copy(best); del(P, t, i); joined(P, t);
+          let ok = true; for (let j = 0; j < P.N; j++) if ((P.lock[j] || P.must[j]) && best.open[j] && !t.open[j]) { ok = false; break; }
+          if (ok) { grow(P, t, B); const v = score(P, t); if (v > bestV + 1e-9) { best = t; bestV = v; better = true; polSince = 0; } }
+        }
+        if (++polSince > P.N) polDone = true;
+      }
+      return { done: true, better };
     }
     function result() {
       const take = [], drop = [], missed = [];
@@ -308,10 +327,10 @@
       const value = cp(P, best), was = M.now();
       return { open: Array.from(best.open, Boolean), cp: value, base: M.value(was), gain: value - M.value(was), spent: best.spent, was: was.spent, budget: B, take, drop, missed, rounds: it };
     }
-    return { step, result, P };
+    return { step, polish, result, P };
   }
   /* run the search to the end in one go (tests, and small boards) */
-  function best(K, M, budget, o) { const S = search(K, M, budget, o); S.step((o && o.rounds) || 2000); return S.result(); }
+  function best(K, M, budget, o) { const S = search(K, M, budget, o); S.step((o && o.rounds) || 2000); S.polish(); return S.result(); }
 
   /* The order to open `take` in, from the board as it will stand after the closes: the road with the most Combat
      Power a crystal first, inside the plan only. Returns node indexes. */

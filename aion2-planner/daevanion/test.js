@@ -105,5 +105,14 @@ const spent = (M, open) => M.nodes.reduce((a, x) => a + (open[x.i] && !x.start ?
   const z = O.best(K, far, 3, { rounds: 100 });
   ok(F.every((x) => !z.open[x.i]) && z.spent === 1, 'a stat past its cap is left closed');
 }
+// 8. the polish pass: nothing worthless is left hanging at the end of the plan, on a board with worthless nodes about
+{
+  const M = board(['ea.ae', 'aaSaa', 'ea.ae', 'aa.aa']);
+  for (const B of [5, 9, 13]) {
+    const r = O.best(K, M, B, { rounds: 400 });
+    const spare = M.nodes.filter((x) => !x.start && r.open[x.i] && x.stat === 0 && x.nb.filter((v) => r.open[v]).length <= 1);
+    ok(!spare.length, `B=${B}: no worthless end node in the plan`);
+  }
+}
 console.log(fails ? `${fails} of ${n} checks failed` : `aion2-planner/daevanion: ${n} checks passed`);
 process.exit(fails ? 1 : 0);
