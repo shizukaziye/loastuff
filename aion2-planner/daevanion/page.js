@@ -19,7 +19,7 @@
     for (const c of kids.flat(Infinity)) { if (c == null || c === false) continue; n.append(c.nodeType ? c : document.createTextNode(String(c))); }
     return n;
   }
-  const clear = (n) => { while (n.firstChild) n.removeChild(n.firstChild); return n; };
+  const clear = (n) => { n.replaceChildren(); return n; };
 
   /* the pools, in the order of the tabs. `more` are crystal counts worth a button besides what exists today and
      the whole board (Marchutan: 90 once Dying Dramata's Nest opens). */
@@ -39,13 +39,13 @@
   const short = (d) => { const k = effName(d).toLowerCase(); return SHORT[k] || effName(d).slice(0, 4); };
   const initials = (s) => String(s).split(/[\s-]+/).filter(Boolean).map((w) => w[0].toUpperCase()).join('').slice(0, 4);
 
-  let st = { name: '', server: '1102', pool: 'marchutan', keep: false, order: false, crystals: {}, pins: {}, vals: {}, skw: {} }; // vals: Combat Power typed over a stat node; skw: weight of a skill in percent
+  let st = { name: '', server: '1102', pool: 'marchutan', keep: false, order: false, crystals: {}, pins: {}, vals: {}, skw: {}, caps: {}, view: 'plan', one: '' }; // vals: Combat Power typed over a stat node; skw: weight of a skill in percent
   let data = null;      // the lookup's answer
   let view = null;      // { pool, M, labels, S, res, ord, timer }
 
   function load() {
     try { Object.assign(st, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { /* a fresh start */ }
-    for (const k of ['crystals', 'pins', 'vals', 'skw']) if (!st[k] || typeof st[k] !== 'object') st[k] = {};
+    for (const k of ['crystals', 'pins', 'vals', 'skw', 'caps']) if (!st[k] || typeof st[k] !== 'object') st[k] = {};
     const q = new URLSearchParams(location.search);
     if (q.get('name')) st.name = q.get('name').trim().slice(0, 24);
     if (/^\d{4}$/.test(q.get('server') || '')) st.server = q.get('server');
@@ -102,6 +102,7 @@
     return h('img', { class: cls || 'ic', src, alt: '', loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer', onerror: (e) => e.target.remove() });
   }
 
+  const CAPPED = /accuracy|^(pv[ep] )?critical hit$/i; // the stats a cap can be put on
   function build(key) {
     K.tune(data.character.cp);
     const M = K.boardModel(data.boards, data.skills, K.boardIds(data.boards, key));
@@ -130,8 +131,40 @@
       for (const k in s.cnt) t += (mine ? M.skillW[k] : 1) * (K.skillCp(M.kindOf[k], M.lv0[k] + s.cnt[k]) - K.skillCp(M.kindOf[k], M.lv0[k]));
       return t;
     };
-    M.value = (s) => sum(s, true); M.real = (s) => sum(s, false); M.own = own;
-    return { M, labels, skills };
+    /* Caps: a stat that stops counting past a number (Accuracy, Critical Hit). You type what the character sheet
+       shows and the number you want; the board's nodes of that stat then count only up to it, and are worth nothing
+       past it. A capped stat goes to the search as a group priced by how many of its nodes are open. A node with two
+       capped stats sits in the first one's group; its other stat counts in full, or not at all when already past its cap. */
+    const caps = new Map();
+    for (const n of M.nodes) {
+      if (n.start || n.skill) continue;
+      for (const d of n.label.split(', ')) {
+        const m = /^(.*?)\s*\+\s*([\d.,]+)$/.exec(d); if (!m || !CAPPED.test(m[1])) continue;
+        let C = caps.get(m[1]); if (!C) caps.set(m[1], C = { name: m[1], amt: Number(m[2].replace(/,/g, '')), same: true, nodes: [], count: 0, open: 0 });
+        const amt = Number(m[2].replace(/,/g, '')); if (amt !== C.amt) C.same = false;
+        const whole = K.effectCp(d).cp;
+        C.nodes.push({ n, part: n.stat0 > 0 ? n.stat * whole / n.stat0 : 0 }); C.count++; if (n.was) C.open++;
+      }
+    }
+    M.groups = [];
+    for (const C of caps.values()) {
+      const c = st.caps[charKey() + '/' + C.name] || {}, have = Number(c.have), cap = Number(c.cap);
+      C.have = c.have; C.cap = c.cap; C.on = c.have !== '' && c.cap !== '' && c.have != null && c.cap != null && have >= 0 && cap >= 0 && C.same;
+      if (!C.on) continue;
+      own = true;
+      const g = { name: 'cap:' + C.name, idx: [], steps: [0], cap: C }; let ppt = 0, mine = 0;
+      for (const x of C.nodes) {
+        if (x.n.grp != null) { if (have >= cap) x.n.stat -= x.part; continue; }
+        x.n.grp = M.groups.length; x.n.stat -= x.part; g.idx.push(x.n.i); ppt = ppt || x.part / C.amt; if (x.n.was) mine++;
+      }
+      const base = have - mine * C.amt; // the stat with none of this group's nodes open
+      for (let j = 1; j <= g.idx.length; j++) g.steps.push(ppt * (Math.min(base + j * C.amt, cap) - Math.min(base + (j - 1) * C.amt, cap)));
+      g.cum = [0]; for (let j = 1; j < g.steps.length; j++) g.cum.push(g.cum[j - 1] + g.steps[j]);
+      M.groups.push(g);
+    }
+    const capped = (s) => { let t = 0; for (const g of M.groups) { let c = 0; for (const i of g.idx) if (s.open[i]) c++; t += g.cum[c]; } return t; };
+    M.value = (s) => sum(s, true) + capped(s); M.real = (s) => sum(s, false); M.own = own;
+    return { M, labels, skills, caps };
   }
   function budget(key, M) {
     const now = M.now().spent;
@@ -158,10 +191,10 @@
     if (view && view.timer) clearTimeout(view.timer);
     const key = st.pool;
     if (!has(key)) { view = null; clear($('maps')); clear($('facts')); $('run').textContent = `${poolOf(key).name} is not on this character yet.`; return; }
-    const { M, labels, skills } = build(key), B = budget(key, M), pin = pins(key), must = [], ban = [];
+    const { M, labels, skills, caps } = build(key), B = budget(key, M), pin = pins(key), must = [], ban = [];
     for (const n of M.nodes) { const p = pin[nodeKey(n)]; if (p === 'must') must.push(n.i); else if (p === 'ban') ban.push(n.i); }
     const S = O.search(K, M, B, { keep: st.keep, must, ban, seed: 7 });
-    view = { pool: key, M, labels, skills, S, B, res: S.result(), ord: null, timer: null, pin, done: false };
+    view = { pool: key, M, labels, skills, caps, S, B, res: S.result(), ord: null, timer: null, pin, done: false };
     $('crystals').value = B; $('reset').checked = !st.keep; $('order').checked = !!st.order;
     $('unpin').hidden = !Object.keys(pin).length;
     const v = view, total = ROUNDS[key] || 2400;
@@ -190,13 +223,16 @@
     if (n.start) return 'Start';
     const now = v.M.now(), open = v.res.open[n.i];
     const w = n.skill ? v.M.skillW[n.skill] : 1;
-    const cpv = n.skill ? w * K.nodeGain(v.M, now, n, true) : n.stat;
+    let cpv = n.skill ? w * K.nodeGain(v.M, now, n, true) : n.stat, capNote = '';
+    if (n.grp != null) { const g = v.M.groups[n.grp]; let c = 0; for (const i of g.idx) if (now.open[i]) c++; const step = g.steps[n.was ? c : c + 1] || 0; cpv += step; capNote = step < 0.05 ? ` · ${g.cap.name} is past your cap` : ` · ${g.cap.name} capped`; }
     const what = n.was && open ? 'open, keep' : n.was ? 'close it' : open ? 'open it' : 'leave closed';
     const pin = v.pin[nodeKey(n)];
-    return `${n.label} · ${n.cost} crystal${n.cost > 1 ? 's' : ''} · ${n.skill && n.was ? 'skill level' : '+' + fmt(cpv) + ' Combat Power'}${n.guess ? ' (a guess)' : ''}${w === 0 ? ' · marked useless' : w !== 1 ? ` · weight ${Math.round(w * 100)}%` : ''} · ${what}${pin === 'must' ? ' · pinned: always open' : pin === 'ban' ? ' · pinned: never open' : ''}`;
+    return `${n.label} · ${n.cost} crystal${n.cost > 1 ? 's' : ''} · ${n.skill && n.was ? 'skill level' : '+' + fmt(cpv) + ' Combat Power'}${n.guess ? ' (a guess)' : ''}${capNote}${w === 0 ? ' · marked useless' : w !== 1 ? ` · weight ${Math.round(w * 100)}%` : ''} · ${what}${pin === 'must' ? ' · pinned: always open' : pin === 'ban' ? ' · pinned: never open' : ''}`;
   }
   const HINT = 'Point at a node to read it. Click one to pin it: always open, then never open, then back.';
   const GRADE = { Common: 'g1', Rare: 'g2', Legend: 'g3', Unique: 'g4' };
+  const VIEWS = [['plan', 'Plan', 'What is open, what to open and what to close'], ['open', 'To open', 'Only the nodes to open, without the red ones to close'], ['diff', 'Changes only', 'Only what changes; the rest is faded'],
+    ['after', 'New board', 'The board once the plan is done'], ['now', 'Board now', 'The board as it is today']];
 
   function draw() {
     const v = view; if (!v) return;
@@ -220,8 +256,17 @@
     for (const n of counts) quick.append(h('button', { type: 'button', class: 'btn sm' + (n === v.B ? ' on' : ''), title: n === now.spent ? 'What is spent now' : n === M.total ? 'The whole board' : n === K.CRYSTALS[v.pool] ? 'What the game hands out today' : null,
       onclick: () => setCrystals(n) }, fmt(n)));
     // the boards
-    const maps = clear($('maps')); maps.className = 'maps n' + M.ids.length;
-    for (const id of M.ids) {
+    // which boards, and how: the plan, or one side of it
+    const names = M.ids.map((id) => (M.nodes.find((n) => n.board === id) || {}).boardName).filter(Boolean);
+    if (names.indexOf(st.one) < 0) st.one = '';
+    const sub = clear($('sub')); sub.hidden = names.length < 2;
+    if (names.length > 1) for (const nm of [''].concat(names)) sub.append(h('button', { type: 'button', class: 'tab', 'aria-pressed': st.one === nm ? 'true' : 'false', onclick: () => { st.one = nm; keepState(); draw(); } }, nm || 'All ' + names.length));
+    if (!VIEWS.some((x) => x[0] === st.view)) st.view = 'plan';
+    const views = clear($('views'));
+    views.append(h('span', { class: 'k', text: 'Show' }), ...VIEWS.map((x) => h('button', { type: 'button', class: 'tab', title: x[2], 'aria-pressed': st.view === x[0] ? 'true' : 'false', onclick: () => { st.view = x[0]; keepState(); draw(); } }, x[1])));
+    const mode = st.view, ids = M.ids.filter((id) => !st.one || (M.nodes.find((n) => n.board === id) || {}).boardName === st.one);
+    const maps = clear($('maps')); maps.className = 'maps n' + ids.length + ' v-' + mode;
+    for (const id of ids) {
       const ns = M.nodes.filter((n) => n.board === id); if (!ns.length) continue;
       const r0 = Math.min(...ns.map((n) => n.r)), c0 = Math.min(...ns.map((n) => n.c)), cols = Math.max(...ns.map((n) => n.c)) - c0 + 1;
       const grid = h('div', { class: 'map', style: `--cols:${cols}` });
@@ -229,7 +274,9 @@
       for (const n of ns) {
         const open = r.open[n.i], pin = v.pin[nodeKey(n)];
         if (!n.start) { tot += n.cost; if (n.was) was += n.cost; if (open) to += n.cost; if (open && !n.was) take++; if (!open && n.was) drop++; }
-        const cls = 'cell ' + (n.start ? 'start' : (GRADE[n.grade] || 'g1') + (n.was && open ? ' on' : '') + (n.was && !open ? ' drop' : '') + (!n.was && open ? ' take' : '') + (n.skill ? ' sk' : '') + (n.skill && M.skillW[n.skill] === 0 ? ' nil' : '') + (pin ? ' pin-' + pin : ''));
+        let on = n.was && open, drp = n.was && !open, tk = !n.was && open;
+        if (mode === 'after') { on = open; drp = tk = false; } else if (mode === 'now') { on = n.was; drp = tk = false; } else if (mode === 'open') { on = n.was; drp = false; }
+        const cls = 'cell ' + (n.start ? 'start' : (GRADE[n.grade] || 'g1') + (on ? ' on' : '') + (drp ? ' drop' : '') + (tk ? ' take' : '') + (n.skill ? ' sk' : '') + (n.skill && M.skillW[n.skill] === 0 ? ' nil' : '') + (pin ? ' pin-' + pin : ''));
         const text = st.order && v.ord && v.ord[n.i] ? String(v.ord[n.i]) : cellLabel(n);
         const tip = describe(n, v);
         const cell = h(n.start ? 'span' : 'button', { class: cls + (text.length > 5 ? ' long' : ''), type: n.start ? null : 'button', style: `grid-row:${n.r - r0 + 1};grid-column:${n.c - c0 + 1}`, title: tip, 'aria-label': tip,
@@ -241,7 +288,11 @@
       maps.append(h('figure', { class: 'mapbox' }, h('figcaption', null, h('b', { text: ns[0].boardName }), h('span', { text: ` ${was} → ${to} of ${tot} crystals · open ${take}${drop ? ', close ' + drop : ''}` })), grid));
     }
     if (!$('hover').textContent) $('hover').textContent = HINT;
-    clear($('legend')).append(h('i', { class: 'cell g1 on' }), 'open, keep', h('i', { class: 'cell g1 take' }), 'open it', h('i', { class: 'cell g1 on drop' }), 'close it', h('i', { class: 'cell g1' }), 'leave closed',
+    const lg = clear($('legend'));
+    if (mode === 'after' || mode === 'now') lg.append(h('i', { class: 'cell g1 on' }), 'open', h('i', { class: 'cell g1' }), 'closed', h('span', { class: 'dim', text: mode === 'now' ? ' · the board as it is today' : ' · the board once the plan is done' }));
+    else if (mode === 'open') lg.append(h('i', { class: 'cell g1 on' }), 'open now', h('i', { class: 'cell g1 take' }), 'open it', h('i', { class: 'cell g1' }), 'closed', h('span', { class: 'dim', text: ' · the nodes to close are not marked here' }));
+    else if (mode === 'diff') lg.append(h('i', { class: 'cell g1 take' }), 'open it', h('i', { class: 'cell g1 on drop' }), 'close it', h('span', { class: 'dim', text: ' · everything that stays as it is is faded' }));
+    else lg.append(h('i', { class: 'cell g1 on' }), 'open, keep', h('i', { class: 'cell g1 take' }), 'open it', h('i', { class: 'cell g1 on drop' }), 'close it', h('i', { class: 'cell g1' }), 'leave closed',
       h('i', { class: 'cell g1 pin-must take' }), 'pinned open', h('i', { class: 'cell g1 pin-ban' }), 'pinned closed',
       h('span', { class: 'dim', text: ' · edge: grey stat, green Passive, blue Active, orange core · round = skill level, greyed while closed' }));
     // what the plan adds, stat by stat
@@ -282,6 +333,21 @@
         h('td', { class: 'r num', text: next ? '+' + fmt(next * w) : 'all open' }), h('td', { class: 'r' }, inp),
         h('td', { class: 'c' }, off(w === 0, S.name, (on) => { if (on) st.skw[S.name] = 0; else delete st.skw[S.name]; }))));
     }
+    // caps
+    const cs = [...v.caps.values()];
+    $('capBox').hidden = !cs.length;
+    clear($('caps').tHead).append(h('tr', null, h('th', { text: 'Cap' }), h('th', { class: 'r', text: 'A node' }), h('th', { class: 'r', text: 'On the board' }), h('th', { class: 'r', text: 'You have' }), h('th', { class: 'r', text: 'Cap' }), h('th', { text: '' })));
+    const cb = clear($('caps').tBodies[0]);
+    for (const C of cs) {
+      const key = charKey() + '/' + C.name;
+      const box = (f, label) => h('input', { type: 'number', min: 0, step: 1, value: C[f] == null ? '' : C[f], placeholder: f === 'have' ? 'sheet' : 'none', 'aria-label': label + ' of ' + C.name, class: C.on ? 'typed' : null,
+        onchange: (e) => { const c = st.caps[key] = st.caps[key] || {}; const x = e.target.value.trim(); if (x === '' || !(Number(x) >= 0)) delete c[f]; else c[f] = Number(x); if (!Object.keys(c).length) delete st.caps[key]; again(); } });
+      let say = 'no cap';
+      if (!C.same) say = 'node sizes differ here: no cap on this pool';
+      else if (C.on) { const d = Number(C.have) - Number(C.cap); say = d >= 0 ? `past the cap by ${fmt(d)}: ${Math.min(C.open, Math.floor(d / C.amt))} open node${Math.min(C.open, Math.floor(d / C.amt)) === 1 ? '' : 's'} to spare, more is worth nothing` : `${fmt(-d)} short: the next ${Math.ceil(-d / C.amt)} node${Math.ceil(-d / C.amt) === 1 ? '' : 's'} count`; }
+      else if (C.have != null || C.cap != null) say = 'type both numbers';
+      cb.append(h('tr', null, h('td', { text: C.name }), h('td', { class: 'r num', text: '+' + C.amt }), h('td', { class: 'r', text: `${C.open} / ${C.count}` }), h('td', { class: 'r' }, box('have', 'What you have')), h('td', { class: 'r' }, box('cap', 'Cap')), h('td', { class: 'dim', text: say })));
+    }
     // stat nodes
     clear($('vals').tHead).append(h('tr', null, h('th', { text: 'Stat node' }), h('th', { class: 'r', text: 'Crystals' }), h('th', { class: 'r', text: 'On the board' }), h('th', { class: 'r', text: 'Combat Power' }), h('th', { class: 'r', text: 'A crystal' }), h('th', { class: 'c', text: 'Useless' })));
     const vb = clear($('vals').tBodies[0]);
@@ -294,9 +360,10 @@
       vb.append(h('tr', { class: own && L.cp === 0 ? 'nil' : null }, h('td', null, L.label, L.guess && !own ? h('span', { class: 'guess', text: ' guess' }) : null), h('td', { class: 'r', text: L.cost }), h('td', { class: 'r', text: `${L.open} / ${L.count}` }), h('td', { class: 'r' }, inp), h('td', { class: 'r num', text: (L.cp / L.cost).toFixed(1) }),
         h('td', { class: 'c' }, L.base > 0 ? off(own && L.cp === 0, L.label, (on) => { if (on) st.vals[L.label] = 0; else delete st.vals[L.label]; }) : null)));
     }
-    const mine = Object.keys(st.skw).length + Object.keys(st.vals).length;
+    const mine = Object.keys(st.skw).length + Object.keys(st.vals).length + Object.keys(st.caps).length;
     $('unweigh').hidden = !mine;
     $('valsNote').textContent = (sk.length ? 'A skill node is worth the level it adds: 100 to 300 a level, more at levels 12, 16 and 20 of an Active. Its weight scales that: 0 for a skill you never press, 200 for one you want twice as much. ' : '')
+      + (cs.length ? 'A cap: type the stat as your character sheet shows it and the number you want. Its nodes then count only up to the cap, so past it they are worth nothing and the plan spends those crystals elsewhere. ' : '')
       + 'Type over a stat node’s Combat Power to price it your way; clear the box to go back. The planner’s values follow this character’s Combat Power. Weights are kept in this browser for every character.';
   }
 
@@ -312,7 +379,7 @@
     $('reset').addEventListener('change', (e) => { st.keep = !e.target.checked; keepState(); if (data) start(); });
     $('order').addEventListener('change', (e) => { st.order = e.target.checked; keepState(); if (view) { view.ord = null; draw(); } });
     $('unpin').addEventListener('click', () => { if (!data) return; delete st.pins[pinKey(st.pool)]; keepState(); start(); });
-    $('unweigh').addEventListener('click', () => { st.vals = {}; st.skw = {}; keepState(); if (data) start(); });
+    $('unweigh').addEventListener('click', () => { st.vals = {}; st.skw = {}; st.caps = {}; keepState(); if (data) start(); });
     $('maps').addEventListener('mouseleave', () => { $('hover').textContent = HINT; });
     if (st.name) run();
   }

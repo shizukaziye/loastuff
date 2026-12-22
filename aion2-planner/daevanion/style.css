@@ -65,6 +65,16 @@
 .cell.pin-must::after { content: '●'; color: #fff; }
 .cell.pin-ban { opacity: .8; border-style: dashed; text-decoration: line-through; }
 .cell.pin-ban::after { content: '×'; color: #e0605a; font-size: calc(var(--fs, 10px) * 1.1); }
+/* which board and how to show it */
+.viewbar { display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: center; justify-content: space-between; }
+.tabs.sub { gap: 4px; align-items: center; } .tabs.sub .tab { min-height: 28px; padding: 2px 11px; font-size: .8rem; }
+.tabs.sub .tab[aria-pressed="true"] { background: var(--accent-wash); border-color: var(--accent-fill); color: var(--ink); font-weight: 600; }
+.tabs.sub .k { font-size: .66rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-right: 4px; }
+.maps.n1 { grid-template-columns: minmax(0, 760px); }
+.maps.v-diff .cell:not(.take):not(.drop):not(.start) { opacity: .16; background: transparent; color: var(--muted); }
+.maps.v-diff .cell.sk:not(.take):not(.drop) .ic { filter: grayscale(1) brightness(.6); }
+.maps.v-diff .cell:not(.take):not(.drop):not(.start):hover { opacity: 1; }
+#capBox { width: 100%; } .dv-v td.dim { font-size: .78rem; }
 .hover { margin: 0; min-height: 1.4em; font-size: .84rem; color: var(--ink-2); }
 .legend { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: .76rem; color: var(--muted); }
 .legend .cell { width: 16px; height: 16px; --fs: 8px; cursor: default; margin-left: 8px; border-radius: 3px; }

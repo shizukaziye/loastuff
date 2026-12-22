@@ -31,8 +31,8 @@
   /* the board as flat arrays, and the search state on it */
   function prep(K, M, o) {
     o = o || {};
-    const N = M.nodes.length, names = Object.keys(M.lv0), sidx = {};
-    names.forEach((k, i) => { sidx[k] = i; });
+    const N = M.nodes.length, skills = Object.keys(M.lv0), groups = M.groups || [], names = skills.concat(groups.map((g) => g.name)), sidx = {};
+    skills.forEach((k, i) => { sidx[k] = i; });
     const P = { K, M, N, cost: new Int16Array(N), stat: new Float64Array(N), sk: new Int16Array(N).fill(-1), start: new Uint8Array(N), was: new Uint8Array(N),
       ban: new Uint8Array(N), must: new Uint8Array(N), lock: new Uint8Array(N), nb: M.nodes.map((n) => n.nb), names, steps: [], cum: [] };
     for (const n of M.nodes) {
@@ -42,12 +42,16 @@
     for (const i of o.ban || []) if (!P.start[i]) P.ban[i] = 1;
     for (const i of o.must || []) if (!P.ban[i]) P.must[i] = 1;
     // steps[s][k]: Combat Power of this pool's k-th node of skill s (k from 1); cum is the running total
-    names.forEach((k, s) => {
+    /* the page's capped stats (`M.groups`: { name, idx: [node], steps: [0, worth of the 1st open node, of the 2nd, ...] }):
+       counted like a skill, by how many of the group's nodes are open; a node's `stat` is then only what the cap leaves out */
+    groups.forEach((g, k) => { for (const i of g.idx) P.sk[i] = skills.length + k; });
+    skills.forEach((k, s) => {
       let cnt = 0; for (let i = 0; i < N; i++) if (P.sk[i] === s && !P.ban[i]) cnt++;
       const st = [0], cu = [0], w = M.skillW && M.skillW[k] != null ? M.skillW[k] : 1; // the page's weight for this skill (0 = useless)
       for (let j = 1; j <= cnt; j++) { st.push(w * K.skillStep(M.kindOf[k], M.lv0[k] + j)); cu.push(cu[j - 1] + st[j]); }
       P.steps.push(st); P.cum.push(cu);
     });
+    groups.forEach((g) => { const st = [0], cu = [0]; for (let j = 1; j <= g.idx.length; j++) { st.push(g.steps[j] || 0); cu.push(cu[j - 1] + st[j]); } P.steps.push(st); P.cum.push(cu); });
     // the board as it stands, less what is banned and what a ban cuts off from the start
     const open = new Uint8Array(N);
     for (let i = 0; i < N; i++) open[i] = P.was[i] && !P.ban[i] ? 1 : 0;
@@ -75,7 +79,7 @@
   /* Combat Power of a board (stats, and each skill's levels at their own price) */
   function cp(P, s) {
     let t = 0;
-    for (let i = 0; i < P.N; i++) if (s.open[i] && P.sk[i] < 0) t += P.stat[i];
+    for (let i = 0; i < P.N; i++) if (s.open[i]) t += P.stat[i];
     for (let k = 0; k < P.names.length; k++) t += P.cum[k][Math.min(s.cnt[k], P.cum[k].length - 1)];
     return t;
   }
@@ -100,7 +104,7 @@
      more. Costs are whole numbers and every step costs at least 1, so the nodes are settled bucket by bucket. */
   function reach(P, s, limit) {
     const N = P.N, cost = new Int16Array(N).fill(32767), gain = new Float64Array(N), prev = new Int32Array(N).fill(-1), avg = skillAvg(P, s);
-    const g = (i) => (P.sk[i] >= 0 ? avg[P.sk[i]] : P.stat[i]) + (P.must[i] ? BIG : 0);
+    const g = (i) => (P.sk[i] >= 0 ? avg[P.sk[i]] : 0) + P.stat[i] + (P.must[i] ? BIG : 0);
     const buckets = []; for (let c = 0; c <= limit; c++) buckets.push([]);
     const relax = (u, base, gbase) => {
       for (const v of P.nb[u]) {
@@ -131,7 +135,7 @@
     }
     return s;
   }
-  const loss = (P, s, i) => (P.sk[i] >= 0 ? P.steps[P.sk[i]][Math.min(s.cnt[P.sk[i]], P.steps[P.sk[i]].length - 1)] : P.stat[i]) + (P.must[i] ? BIG : 0);
+  const loss = (P, s, i) => (P.sk[i] >= 0 ? P.steps[P.sk[i]][Math.min(s.cnt[P.sk[i]], P.steps[P.sk[i]].length - 1)] : 0) + P.stat[i] + (P.must[i] ? BIG : 0);
   /* tear a piece out: one node and whatever hung off it, or a few end nodes (the weakest a crystal first) */
   function tear(P, s, rand, maxCut) {
     const openIdx = []; for (let i = 0; i < P.N; i++) if (s.open[i] && !P.lock[i]) openIdx.push(i);
@@ -203,7 +207,7 @@
     const N = P.N, par = new Int32Array(N).fill(-2), ord = [], avg = skillAvg(P, s), val = new Float64Array(N);
     for (let i = 0; i < N; i++) {
       if (P.start[i] || P.ban[i]) continue;
-      val[i] = (P.sk[i] >= 0 ? (s.open[i] ? loss(P, s, i) - (P.must[i] ? BIG : 0) : avg[P.sk[i]]) : P.stat[i]) + (P.must[i] || P.lock[i] ? BIG : 0) + (P.now.open[i] ? EPS : -EPS);
+      val[i] = (P.sk[i] >= 0 ? (s.open[i] ? loss(P, s, i) - (P.must[i] ? BIG : 0) : avg[P.sk[i]] + P.stat[i]) : P.stat[i]) + (P.must[i] || P.lock[i] ? BIG : 0) + (P.now.open[i] ? EPS : -EPS);
     }
     for (let i = 0; i < N; i++) if (P.start[i]) { par[i] = -1; ord.push(i); }
     for (let h = 0; h < ord.length; h++) for (const v of T[ord[h]]) if (par[v] === -2) { par[v] = ord[h]; ord.push(v); }

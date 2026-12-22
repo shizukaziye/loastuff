@@ -15,8 +15,8 @@
      the one in ../index.html. -->
 <link rel="stylesheet" href="/shared/tokens.css?v=1">
 <link rel="preload" href="/aion2-damage-math/fonts/marcellus-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/aion2-damage-math/style.css?v=1">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="/aion2-damage-math/style.css?v=4">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 
@@ -67,6 +67,10 @@
       <div class="facts" id="facts"></div>
       <p class="dv-run" id="run" role="status"></p>
 
+      <div class="viewbar">
+        <div class="tabs sub" id="sub" aria-label="Which board" hidden></div>
+        <div class="tabs sub" id="views" aria-label="How to show the board"></div>
+      </div>
       <div class="maps" id="maps"></div>
       <p class="hover" id="hover" aria-live="polite"></p>
       <p class="legend" id="legend"></p>
@@ -78,6 +82,7 @@
         <div class="vals-in">
           <button class="btn sm" type="button" id="unweigh" hidden>Reset weights</button>
           <div id="skBox"><table class="dv-v" id="skills"><thead></thead><tbody></tbody></table></div>
+          <div id="capBox"><table class="dv-v" id="caps"><thead></thead><tbody></tbody></table></div>
           <table class="dv-v" id="vals"><thead></thead><tbody></tbody></table>
           <p class="dv-foot" id="valsNote"></p>
         </div>
@@ -95,8 +100,8 @@
 </footer>
 
 <script src="../kpd.js?v=28" defer></script>
-<script src="optimizer.js?v=2" defer></script>
-<script src="page.js?v=2" defer></script>
+<script src="optimizer.js?v=3" defer></script>
+<script src="page.js?v=3" defer></script>
 <script src="https://www.loseii.com/nav.js" defer></script>
 <script src="https://www.loseii.com/social-bar.js" defer></script>
 </body>

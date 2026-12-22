@@ -93,5 +93,17 @@ const spent = (M, open) => M.nodes.reduce((a, x) => a + (open[x.i] && !x.start ?
   const H = mk(); H.skillW = { Snipe: 0.5 }; const half = O.best(K, H, 3, { rounds: 50 });
   ok(half.open[1] && Math.abs(half.cp - 0.5 * K.skillStep('active', 20)) < 1e-6, 'at a half it still wins, counted at half');
 }
+// 7. a capped stat (the page's `M.groups`): only the first node of the group is worth anything, so one is opened
+{
+  const M = board(['rrrSaaa']), R = M.nodes.filter((x) => x.label.startsWith('Critical Hit Resist')), A = M.nodes.filter((x) => x.label.startsWith('Attack'));
+  for (const x of A) x.stat = 0;
+  M.groups = [{ name: 'cap:Attack Bonus', idx: A.map((x) => x.i), steps: [0, ATK, 0, 0] }];
+  const r = O.best(K, M, 3, { rounds: 100 });
+  ok(A.filter((x) => r.open[x.i]).length === 1 && R.filter((x) => r.open[x.i]).length === 2 && Math.abs(r.cp - ATK - 2 * RES) < 1e-6, 'past the cap the crystals go elsewhere: ' + r.cp);
+  const far = board(['aaSr']), F = far.nodes.filter((x) => x.label.startsWith('Attack')); for (const x of F) x.stat = 0;
+  far.groups = [{ name: 'cap:Attack Bonus', idx: F.map((x) => x.i), steps: [0, 0, 0] }];
+  const z = O.best(K, far, 3, { rounds: 100 });
+  ok(F.every((x) => !z.open[x.i]) && z.spent === 1, 'a stat past its cap is left closed');
+}
 console.log(fails ? `${fails} of ${n} checks failed` : `aion2-planner/daevanion: ${n} checks passed`);
 process.exit(fails ? 1 : 0);
