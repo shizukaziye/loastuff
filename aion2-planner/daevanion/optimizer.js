@@ -347,7 +347,47 @@
     return out;
   }
 
-  const api = { search, best, order, prep, grow, reach, treeOf, swapLink, treeBest, cp, score, rng };
+  /* ---------- the settings both pages start from ----------
+     The Daevanion Optimizer page and the planner's Stigma and Daevanion section must land on the same board, so what
+     the search is handed by default lives here: the rounds per pool, the seed, and "maxed skill points". */
+  const ROUNDS = { marchutan: 2400, ariel: 3000, stat: 2400 }; // a round is about 1 ms on one board, 4 ms on the four stat boards
+  const SEED = 7;
+  const POINTS_CAP = 10; // skill points take a skill to level 10; the rest comes from boards, gear and Arcana
+  /* skill name -> the levels gear and Arcana lines add (the lookup's `gear[].skills` and `arcana[].skills`) */
+  function extraLevels(gear, arcana) {
+    const extra = {};
+    for (const g of (gear || []).concat(arcana || [])) for (const k of (g && g.skills) || []) extra[k.name] = (extra[k.name] || 0) + (k.level || 0);
+    return extra;
+  }
+  /* Skill points: a skill's level less this pool's nodes (that is `M.lv0`), less what gear and Arcana lines add, is
+     what skill points (and anything the lookup does not list) gave it. With `on`, a skill short of level 10 from
+     points is priced as if it had them, so the plan does not change when the points are spent. `M.lv00` keeps the
+     levels as they are today, for the real Combat Power; `M.short` is how many point levels each skill lacks.
+     Returns true when a level was moved. */
+  function skillPoints(M, extra, on) {
+    let moved = false;
+    M.lv00 = Object.assign({}, M.lv0); M.short = {};
+    for (const k in M.lv0) {
+      const pts = Math.max(0, M.lv0[k] - ((extra && extra[k]) || 0)); M.short[k] = Math.max(0, POINTS_CAP - pts);
+      if (on && M.short[k]) { M.lv0[k] += M.short[k]; moved = true; }
+    }
+    return moved;
+  }
+  /* The search at those settings, in slices so a page stays alive: `tick(ms)` works for about `ms` and returns true
+     once it has finished; `result()` is the best board so far. Slicing does not change the answer. */
+  function runner(K, M, budget, pool, o) {
+    const S = search(K, M, budget, Object.assign({ seed: SEED }, o)), total = ROUNDS[pool] || 2400;
+    let stalled = false, done = false;
+    function tick(ms) {
+      const t0 = Date.now(); let better = false;
+      while (!stalled && S.result().rounds < total && (ms == null || Date.now() - t0 < ms)) { const before = S.result().rounds; better = S.step(60) || better; if (S.result().rounds === before) stalled = true; }
+      if (stalled || S.result().rounds >= total) { const p = S.polish(ms == null ? null : ms); better = p.better || better; done = p.done; }
+      return { done, better };
+    }
+    return { tick, result: S.result, total, S };
+  }
+
+  const api = { search, best, order, prep, grow, reach, treeOf, swapLink, treeBest, cp, score, rng, ROUNDS, SEED, POINTS_CAP, extraLevels, skillPoints, runner };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.A2DV = api;
 })(typeof window !== 'undefined' ? window : globalThis);

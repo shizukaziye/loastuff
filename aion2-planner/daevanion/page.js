@@ -28,7 +28,7 @@
     { key: 'stat', name: 'Stat boards', more: [] },
     { key: 'ariel', name: 'Ariel', more: [] }
   ];
-  const ROUNDS = { marchutan: 2400, ariel: 3000, stat: 2400 }; // a round is about 1 ms on one board, 4 ms on the four stat boards
+  const ROUNDS = O.ROUNDS; // the planner runs the same search, so the rounds and the seed are optimizer.js's
   // short names for a cell; anything else is cut to four letters
   const SHORT = { 'attack bonus': 'ATK', 'defense bonus': 'DEF', 'critical hit': 'CRIT', 'critical hit resist': 'cRES', 'accuracy bonus': 'ACC', 'block': 'BLK', 'hp': 'HP', 'mp': 'MP',
     'hp increase': 'HP%', 'weapon damage boost': 'WDB', 'weapon damage tolerance': 'wTOL', 'endurance': 'END', 'restoration': 'RST', 'endurance penetration': 'ePEN', 'restoration penetration': 'rPEN',
@@ -110,7 +110,6 @@
   /* A skill level's Combat Power, with the jumps spread out when "smooth" is on: an Active's extra at levels 12, 16
      and 20 is shared by the four levels that lead to it, so a node is not worth five times more for landing on 12
      than on 11 or 13. The total to each of those levels is the same either way. */
-  const POINTS_CAP = 10; // skill points take a skill to level 10; the rest comes from boards, gear and Arcana
   function stepOf(kind, n) {
     if (!st.smooth) return K.skillStep(kind, n);
     for (let bp = n; bp <= n + 3; bp++) { const x = K.skillStep(kind, bp) - K.skillStep(kind, bp + 1); if (x > 0) return K.skillStep(kind, n) - (bp === n ? x : 0) + x / 4; }
@@ -151,13 +150,7 @@
        (and anything the lookup does not list) gave it. With "maxed skill points" on, a skill short of level 10 from
        points is priced as if it had them, so the plan does not change when the points are spent. `lv00` keeps the
        levels as they are today, for the real Combat Power. */
-    const extra = {};
-    for (const g of (data.gear || []).concat(data.arcana || [])) for (const k of g.skills || []) extra[k.name] = (extra[k.name] || 0) + (k.level || 0);
-    M.lv00 = Object.assign({}, M.lv0); M.short = {};
-    for (const k in M.lv0) {
-      const pts = Math.max(0, M.lv0[k] - (extra[k] || 0)); M.short[k] = Math.max(0, POINTS_CAP - pts);
-      if (st.maxpts && M.short[k]) { M.lv0[k] += M.short[k]; own = true; }
-    }
+    if (O.skillPoints(M, O.extraLevels(data.gear, data.arcana), st.maxpts)) own = true; // shared with the planner (optimizer.js)
     if (st.smooth && Object.keys(M.lv0).length) own = true;
     const sum = (s, mine) => {
       let t = 0;
@@ -231,7 +224,7 @@
     if (!has(key)) { view = null; clear($('maps')); clear($('facts')); $('run').textContent = `${poolOf(key).name} is not on this character yet.`; return; }
     const { M, labels, skills, caps } = build(key), B = budget(key, M), pin = pins(key), must = [], ban = [];
     for (const n of M.nodes) { const p = pin[nodeKey(n)]; if (p === 'must') must.push(n.i); else if (p === 'ban') ban.push(n.i); }
-    const S = O.search(KX, M, B, { keep: st.keep, must, ban, seed: 7 });
+    const S = O.search(KX, M, B, { keep: st.keep, must, ban, seed: O.SEED });
     view = { pool: key, M, labels, skills, caps, S, B, res: S.result(), ord: null, timer: null, pin, done: false, stale: false, next: null };
     $('crystals').value = B; $('reset').checked = !st.keep; $('order').checked = !!st.order;
     $('unpin').hidden = !Object.keys(pin).length;

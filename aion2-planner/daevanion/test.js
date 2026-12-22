@@ -114,5 +114,19 @@ const spent = (M, open) => M.nodes.reduce((a, x) => a + (open[x.i] && !x.start ?
     ok(!spare.length, `B=${B}: no worthless end node in the plan`);
   }
 }
+// 9. what the planner shares with the page: skill points, and the sliced runner lands where one go does
+{
+  const ex = O.extraLevels([{ skills: [{ name: 'Snipe', level: 2 }] }, {}], [{ skills: [{ name: 'Snipe', level: 1 }, { name: 'Dash', level: 1 }] }]);
+  ok(ex.Snipe === 3 && ex.Dash === 1, 'gear and Arcana lines add up per skill');
+  const M = { lv0: { Snipe: 9, Dash: 12, Roll: 10 } };
+  ok(O.skillPoints(M, ex, true) === true && M.lv0.Snipe === 13 && M.short.Snipe === 4 && M.lv00.Snipe === 9, 'a skill at 9 with 3 from lines is 4 points short');
+  ok(M.lv0.Dash === 12 && M.lv0.Roll === 10 && !M.short.Dash && !M.short.Roll, 'a skill with its points is left alone');
+  const N = { lv0: { Snipe: 9 } };
+  ok(O.skillPoints(N, ex, false) === false && N.lv0.Snipe === 9 && N.short.Snipe === 4, 'off: counted, not moved');
+  const B1 = board(['ea.ae', 'aaSaa', 'ea.ae', 'aa.aa']), B2 = board(['ea.ae', 'aaSaa', 'ea.ae', 'aa.aa']);
+  const whole = O.best(K, B1, 9, { seed: O.SEED, rounds: O.ROUNDS.marchutan }), R = O.runner(K, B2, 9, 'marchutan');
+  let turns = 0; while (!R.tick(2).done && turns++ < 1e5);
+  ok(R.result().open.join() === whole.open.join(), 'the runner in slices lands on the same board as one go');
+}
 console.log(fails ? `${fails} of ${n} checks failed` : `aion2-planner/daevanion: ${n} checks passed`);
 process.exit(fails ? 1 : 0);
