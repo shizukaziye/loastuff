@@ -107,3 +107,14 @@ The page's own "What the page assumes" list is the full set. The ones most likel
 ## Saved state
 
 `app.js` keeps one object in `localStorage`, versioned by `v` (4 since 2026-12-22: a version 3 save still holding that version's starting Accuracy, Block or weekly crystals moves back to 1,000, 1,200 and 6,500). `merge()` drops anything it does not recognise. "My Damage Math sheet" reads Damage Math's own save (`aion2-damage-math-v3`) and never writes to it.
+
+## The Combat Power version (`cp/`)
+
+Shizu, 2026-12-22: "Can you make a version of this page that maximizes CP as well. use a similar UI to the cp planner". Live at `/aion2-genus/cp/`.
+
+- `cp/cp.js` (global `A2GC`): its own line table and solver. Combat Power has no caps and no shared sums, so a line is worth weight x roll, the five boards are solved one at a time, and one price (crystals for one point of Combat Power) is found for the budget (`planFor`). The solver is this folder's, with slots 2 and 8 as a fifth class (144 states), because their defence lines carry Combat Power. Press cost and grade odds come from `genus.js`.
+- Weights are the CP Planner's (`A2K.tune(cp)`, `CPL`), so they move with the Combat Power typed. `LINES[id].w` names the weight; `null` means no Combat Power figure has been read and the line counts as 0.
+- **Estimates** (`est: true`, drawn dashed): the Global ranges of the defence lines (slots 2, 7, 8), HP, MP, Block and Evasion are not published. Flat ones take NCSOFT's Korean ranges for the same line, percent ones the range of the slot 4 line they mirror. Which tolerance lines sit in slot 7 of which board follows Aion 2 Maps' name list and "the tolerance twin of slot 4". None of this is read in game.
+- The page (`cp/page.js`, `cp/index.html`, `cp/style.css`) wears Damage Math's and the Daevanion Optimizer's stylesheets and loads `/aion2-planner/kpd.js` and `../genus.js`: keep those pins equal to their home pages'. State: `localStorage` key `aion2-genus-cp-v1`; address `?cp=300000&crystals=100000` or `?server=1102&name=X`.
+- Not done: it starts from blank boards (no entry of lines already held), ignores rolls below Unique, and has no typed-over weights.
+- `cp/test.js` runs from `test.js`.
