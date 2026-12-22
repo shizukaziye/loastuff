@@ -9,14 +9,14 @@
 
   /* ---- the game's numbers (Global client, Insight 10) ---- */
   const ODDS = { heroic: 0.05, unique: 0.15 };            // per slot, per press; lower grades are counted as worth nothing
-  /* One Analyze costs 4 Soul Crystals and 1,000 Kinah however many slots it rolls, plus a charge for the locks. The
-     whole press is 4, 12, 20, 40, 80, 160, 240, 320, 400 crystals for 0 to 8 locks, at 250 Kinah a crystal. Until
-     2026-12-22 this file charged 4 crystals for EACH open slot (36 with nothing locked), which two guides print; the
-     Global client's own table, as Aion 2 Maps reads it, has the flat 4. */
+  /* One Analyze costs 4 Soul Crystals and 1,000 Kinah for EACH slot it rolls, plus a charge for the locks. The whole
+     press is 36, 40, 44, 60, 96, 172, 248, 324, 400 crystals for 0 to 8 locks, at 250 Kinah a crystal. Shizu reads
+     this in game (2026-12-22: "this was correct", "400 crystals was 100k kina"), and Raid Relay prints the same.
+     Aion 2 Maps' calculator has a flat 4 for the whole press; this file followed that for an hour on 2026-12-22. */
   const PRESS_BASE = 4;
   const LOCK_EXTRA = [0, 8, 16, 36, 76, 156, 236, 316, 396]; // extra Soul Crystals by slots locked
   const KINA_PER_CRYSTAL = 250;
-  const pressCost = (locks) => (locks >= 9 ? 1e12 : PRESS_BASE + LOCK_EXTRA[locks]);
+  const pressCost = (locks) => (locks >= 9 ? 1e12 : PRESS_BASE * (9 - locks) + LOCK_EXTRA[locks]);
 
   /* h = Heroic range, u = Unique range, both as Aion 2 Maps reads them from the Global client (its Pet Genus
      calculator, read 2026-12-22). uRead false marks the two that list does not carry: Penetration (its Unique range is
