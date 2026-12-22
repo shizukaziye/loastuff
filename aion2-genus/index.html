@@ -67,8 +67,8 @@
           <p class="hint">Sets the time only.</p>
         </div>
         <div class="quick">
-          <button class="btn sm" type="button" data-weekly="4500">Free routine, 4,500</button>
-          <button class="btn sm" type="button" data-weekly="25500">Plus 3 keys a day, 25,500</button>
+          <button class="btn sm" type="button" data-weekly="6500">Free routine, 6,500</button>
+          <button class="btn sm" type="button" data-weekly="27500">Plus 3 keys a day, 27,500</button>
         </div>
       </div>
     </details>
@@ -88,12 +88,12 @@
         <div class="fld">
           <label for="f-acc">Accuracy in the fight</label>
           <span class="inp"><input type="number" id="f-acc" min="0" step="10" inputmode="numeric"></span>
-          <p class="hint">Accuracy and Accuracy Bonus with buffs up, plus PvE Accuracy. It starts level with the boss, so Accuracy lines count for nothing until you type a lower number.</p>
+          <p class="hint">Accuracy and Accuracy Bonus with buffs up, plus PvE Accuracy. A guess until you type yours.</p>
         </div>
         <div class="fld">
           <label for="f-block">Accuracy where parries stop</label>
           <span class="inp"><input type="number" id="f-block" min="0" step="50" inputmode="numeric"></span>
-          <p class="hint">The boss's Block. About 1,100 on Eternal Ludra, the only boss of that raid that parries; 800 to 1,125 below it.</p>
+          <p class="hint">The boss's Block. Guides put Ludra between 1,100 and 1,250; 800 to 1,125 below it.</p>
         </div>
         <div class="fld">
           <label for="f-capWeight">Count Critical Hit and Accuracy at</label>
@@ -225,7 +225,7 @@
         <p><strong>Accuracy.</strong> A hit from the front or side is parried when your Accuracy is below the boss's Block: about 6.7% of hits for each 100 you are short, up to 80%. A parried hit deals about half its damage. Hits from behind are never parried. So closing a gap of 200 from the front is worth about 6% damage, and Accuracy past the boss's Block is worth nothing. Accuracy Bonus and PvE Accuracy both count. The page starts with your Accuracy level with the boss: in fight logs Eternal Ludra parries about 1 hit in 100, and players with 300 or more Accuracy on their gear were almost never parried. Type your Accuracy if you are parried more than that.</p>
         <p><strong>Half for capped stats.</strong> Critical Hit and Accuracy count at half their damage when the page chooses what to lock. Both are worth nothing once you pass the cap, and each gear upgrade moves you closer to it. The headline shows the counted figure; "Damage today" shows every line at full.</p>
         <p><strong>Front and back.</strong> You fight from one side. A front line counts on the share of hits you land from the front, 85% when you play the front. A back line counts on the rest. Play the back and it is 70% from behind, 30% from the front.</p>
-        <p><strong>Crystals a week.</strong> As of late December 2026 a free routine brings about 4,500 a week: Odylium Repository runs (up to 250 a day, each chest for one of the four genus boards at random), Substance Morph and the Festival shop (3,000 a month). The attendance boards that paid another 2,000 a week ended in December. Members can also buy 1,000 a week from the Wind Breeze Merchants at 500 Kinah each. Each character can buy three Hidden Cube keys a day for 50 Quna each, and a keyed cube pays 1,000 crystals. That is about 25,500 a week on one character.</p>
+        <p><strong>Crystals a week.</strong> A free routine brings about 6,500 a week: Odylium Repository runs, Substance Morph, the Festival shop and the attendance board. Each character can also buy three Hidden Cube keys a day for 50 Quna each, and a keyed cube pays 1,000 crystals. That is about 27,500 a week on one character. This is an estimate from late November 2026; it sets the time only, so type your own number.</p>
       </div>
       <h3>What the page assumes</h3>
       <ul class="src">
@@ -237,7 +237,7 @@
         <li>Lines below Unique grade count as nothing.</li>
         <li>A genus Damage Boost line adds to the same sum as Damage Boost and PvE Damage Boost, and only against bosses of that genus. Tests on the Asian release put every kind of Damage Boost in that one sum; nobody has published a test on Global.</li>
         <li>The parry figures are player tests, not NCSOFT's: 6.7% for each 100 Accuracy short (tests run from 6.66 to 10) and half damage on a parried hit (20% to 50%). Read your own parry rate in Combat Analysis, in the BLOC column.</li>
-        <li>The sheets do not carry Accuracy, so the page starts with it level with the boss's Block and counts Accuracy lines at nothing. Type your own if you are parried.</li>
+        <li>The sheets do not carry Accuracy, so the page starts from 1,000 against a boss that stops parrying at 1,200. Fight logs on Aion 2 Maps have Eternal Ludra parrying only about 1% of hits, so if you are never parried, set the two numbers equal and Accuracy lines drop out.</li>
         <li>The built-in sheets were read on 16 November 2026, before Season 2. A character with more Damage Boost gets less from each Damage Boost line, so save your own sheet in Damage Math.</li>
         <li>Penetration is the best line in slots 1 and 5 on a boss. Global bosses carry 8,600 to 10,300 Defense, far above anyone's Penetration, and each 100 Penetration adds 10 damage to every skill use. Aion 2 Maps measured that at +0.17% for each 100 on one Ranger, so a 200 roll edges past Max Attack 20 and Attack Bonus 16. It is worth less on the training dummy (1,800 Defense) and nothing once your Penetration passes the target's Defense.</li>
         <li>Slots 1 and 5 otherwise count only Max Attack and Attack Bonus. PvE Attack, Boss Attack, Front Attack, Back Attack and Critical Attack are left out. "PvE Attack and Boss Attack lines" on the left counts the first two: the model then has a 20 roll level with Attack Bonus 16, Aion 2 Maps' calculator ranks them first in these slots, and a plan gains under 0.1% from them. All five are added after Attack Increase, so Weapon Damage Boost, the Power Shard and Attack Increase never multiply them, and each counts only under a condition: on a boss, from one side, on a crit, never in PvP. The one test on Global measured 10 Boss Attack at +0.13% against +0.27% for 10 Attack, and nothing off a boss. Front, Back and Critical Attack are the bottom tier in Kanon's guide.</li>
@@ -278,8 +278,8 @@
 
 <script src="/aion2-damage-math/model.js?v=2" defer></script>
 <script src="/aion2-damage-math/presets.js?v=2" defer></script>
-<script src="genus.js?v=6" defer></script>
-<script src="app.js?v=4" defer></script>
+<script src="genus.js?v=7" defer></script>
+<script src="app.js?v=5" defer></script>
 <script src="https://www.loseii.com/nav.js" defer></script>
 <script src="https://www.loseii.com/social-bar.js" defer></script>
 </body>

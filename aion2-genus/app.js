@@ -68,18 +68,18 @@
   }
 
   /* ---------- state ---------- */
-  const WEEKLY = 4500;   // a free routine since the attendance boards ended (index.html, "Crystals a week")
+  const WEEKLY = 6500;   // a free routine (index.html, "Crystals a week")
   function defaults() {
-    const b = { v: 3, sheet: DEFAULT, budget: 100000, weekly: WEEKLY, fight: fightDefaults(DEFAULT), boards: {}, lockBoard: 'cogni' };
+    const b = { v: 4, sheet: DEFAULT, budget: 100000, weekly: WEEKLY, fight: fightDefaults(DEFAULT), boards: {}, lockBoard: 'cogni' };
     for (const k of G.BOARD_KEYS) b.boards[k] = G.blankBoard();
     return b;
   }
   function merge(d) {
     const b = defaults();
-    if (!d || (d.v !== 1 && d.v !== 2 && d.v !== 3)) return b;   // v1 had other names for the fight's fields: they fall back to the defaults
-    // v3 (2026-12-22): Accuracy starts level with the boss's Block (1,100 each) and a free week is 4,500 crystals.
-    // An older save that still holds the old starting values (1,000 against 1,200; 6,500) moves to the new ones.
-    const old = d.v < 3, oldAcc = old && d.fight && Number(d.fight.acc) === 1000 && Number(d.fight.block) === 1200;
+    if (!d || [1, 2, 3, 4].indexOf(d.v) < 0) return b;   // v1 had other names for the fight's fields: they fall back to the defaults
+    // v3 lived for an hour on 2026-12-22 with Accuracy level with the boss (1,100 each) and a 4,500 crystal week.
+    // v4 is back on 1,000 against 1,200 and 6,500: a v3 save still holding v3's starting values moves back.
+    const old = d.v === 3, oldAcc = old && d.fight && Number(d.fight.acc) === 1100 && Number(d.fight.block) === 1100;
     if (d.sheet === 'mine' ? !!mathSheet() : (Z.PRESETS[d.sheet] && d.sheet !== 'kr' && d.sheet !== 'global')) b.sheet = d.sheet;
     b.fight = fightDefaults(b.sheet);
     if (d.fight && typeof d.fight === 'object') for (const k in b.fight) {
@@ -90,7 +90,7 @@
       else if (isFinite(Number(d.fight[k])) && Number(d.fight[k]) >= 0) b.fight[k] = Number(d.fight[k]);
     }
     if (isFinite(Number(d.budget)) && Number(d.budget) >= 0) b.budget = Number(d.budget);
-    if (isFinite(Number(d.weekly)) && Number(d.weekly) >= 0 && !(old && Number(d.weekly) === 6500)) b.weekly = Number(d.weekly);
+    if (isFinite(Number(d.weekly)) && Number(d.weekly) >= 0 && !(old && Number(d.weekly) === 4500)) b.weekly = Number(d.weekly);
     if (G.BOARDS[d.lockBoard]) b.lockBoard = d.lockBoard;
     if (d.boards && typeof d.boards === 'object') for (const k of G.BOARD_KEYS) {
       const src = d.boards[k]; if (!Array.isArray(src)) continue;

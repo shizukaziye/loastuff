@@ -90,9 +90,10 @@
      that side when you play for it; the other side gets the rest), bossGenus, acc (Accuracy in the fight), block (the
      Accuracy at which this boss stops parrying), parryPer100 and parryLoss, capWeight (how much of a capped stat's
      damage to count: Critical Hit and Accuracy are worth nothing once gear takes you past the cap). */
-  /* acc and block start level: fight logs have Eternal Ludra parrying about 1% of hits, and none once a player carries
-     about 1,100 Accuracy, so by default Accuracy lines are worth nothing until the visitor types a lower Accuracy. */
-  const OPTS = { stance: 'front', frontRate: 85, backRate: 70, bossGenus: 'cogni', acc: 1100, block: 1100, parryPer100: 6.7, parryLoss: 50, parryCap: 80, capWeight: 50, bossAtk: false };
+  /* acc and block start at 1,000 against 1,200 (a guess for the player, Timesaver's figure for Ludra). Aion 2 Maps'
+     fight logs have Eternal Ludra parrying only about 1% of hits and none past about 1,100 Accuracy; the page ran on
+     1,100 against 1,100 for an hour on 2026-12-22, which priced every Accuracy line at nothing on one site's word. */
+  const OPTS = { stance: 'front', frontRate: 85, backRate: 70, bossGenus: 'cogni', acc: 1000, block: 1200, parryPer100: 6.7, parryLoss: 50, parryCap: 80, capWeight: 50, bossAtk: false };
   function valuer(A2, inputs, opts) {
     const o = Object.assign({}, OPTS, opts);
     const s = A2.toState(inputs), p = A2.toParams(inputs);
@@ -420,7 +421,7 @@
       for (let it = 0; it < 7; it++) {
         pr[key] = u; r = run();
         const f = r[addKey] - room;
-        if (Math.abs(f) <= 0.01 * room) break;
+        if (Math.abs(f) <= 0.025 * room) break;
         if (f > 0) hi = { u, f }; else { lo = { u, f }; if (u >= cap - 1e-12) { free = true; break; } }
         if (!hi) u = Math.min(cap, u * 1.6);
         else { const d = hi.u - lo.u; u = Math.min(hi.u - 0.1 * d, Math.max(lo.u + 0.1 * d, lo.u - lo.f * d / (hi.f - lo.f))); if (d <= 1e-4 * cap) break; }
@@ -435,7 +436,7 @@
     const landed = (r, addKey, have, room, marg, key) => {
       if (!(room > 0)) return true;
       const got = r[addKey];
-      if (Math.abs(got - room) <= 0.02 * room) return true;      // on the cap
+      if (Math.abs(got - room) <= 0.04 * room) return true;      // on the cap
       if (got > room) return false;                               // past it
       return Math.abs(Math.min(marg(have), marg(have + got)) - r.pr[key]) <= 0.04 * marg(have);   // short of it, priced at the slope there
     };
