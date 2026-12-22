@@ -103,6 +103,10 @@
   }
 
   const CAPPED = /accuracy|^(pv[ep] )?critical hit$/i; // the stats a cap can be put on
+  /* the caps the page starts from: a boss with 1,250 Critical Hit Resist, where 1,750 Critical Hit is the 50% most a
+     hit can crit at (Shizu, 2026-12-22); Accuracy 1,250 is the same boss number, read as the point past which more
+     Accuracy does nothing */
+  const CAP0 = { 'critical hit': 1750, 'accuracy bonus': 1250, 'pve accuracy': 1250 };
   function build(key) {
     K.tune(data.character.cp);
     const M = K.boardModel(data.boards, data.skills, K.boardIds(data.boards, key));
@@ -148,8 +152,9 @@
     }
     M.groups = [];
     for (const C of caps.values()) {
-      const c = st.caps[charKey() + '/' + C.name] || {}, have = Number(c.have), cap = Number(c.cap);
-      C.have = c.have; C.cap = c.cap; C.on = c.have !== '' && c.cap !== '' && c.have != null && c.cap != null && have >= 0 && cap >= 0 && C.same;
+      const c = st.caps[charKey() + '/' + C.name] || {}, capV = c.cap != null && c.cap !== '' ? c.cap : CAP0[C.name.toLowerCase()];
+      const have = Number(c.have), cap = Number(capV);
+      C.have = c.have; C.cap = capV; C.own = c.cap != null && c.cap !== ''; C.on = c.have !== '' && c.have != null && capV != null && have >= 0 && cap >= 0 && C.same;
       if (!C.on) continue;
       own = true;
       const g = { name: 'cap:' + C.name, idx: [], steps: [0], cap: C }; let ppt = 0, mine = 0;
@@ -202,7 +207,8 @@
       if (view !== v) return;
       const t0 = Date.now(); let better = false;
       while (Date.now() - t0 < 30 && v.S.result().rounds < total) { const before = v.S.result().rounds; better = v.S.step(60) || better; if (v.S.result().rounds === before) { v.done = true; break; } }
-      const r = v.S.result(); if (r.rounds >= total) v.done = true;
+      if (v.S.result().rounds >= total || v.done) { const p = v.S.polish(30); better = p.better || better; v.done = p.done; }
+      const r = v.S.result();
       if (better || v.done) { v.res = r; v.ord = null; draw(); } else status();
       if (!v.done) v.timer = setTimeout(tick, 0);
     };
@@ -340,12 +346,12 @@
     const cb = clear($('caps').tBodies[0]);
     for (const C of cs) {
       const key = charKey() + '/' + C.name;
-      const box = (f, label) => h('input', { type: 'number', min: 0, step: 1, value: C[f] == null ? '' : C[f], placeholder: f === 'have' ? 'sheet' : 'none', 'aria-label': label + ' of ' + C.name, class: C.on ? 'typed' : null,
+      const box = (f, label) => h('input', { type: 'number', min: 0, step: 1, value: C[f] == null ? '' : C[f], placeholder: f === 'have' ? 'sheet' : 'none', 'aria-label': label + ' of ' + C.name, class: (f === 'have' ? C.on : C.own) ? 'typed' : null,
         onchange: (e) => { const c = st.caps[key] = st.caps[key] || {}; const x = e.target.value.trim(); if (x === '' || !(Number(x) >= 0)) delete c[f]; else c[f] = Number(x); if (!Object.keys(c).length) delete st.caps[key]; again(); } });
       let say = 'no cap';
       if (!C.same) say = 'node sizes differ here: no cap on this pool';
       else if (C.on) { const d = Number(C.have) - Number(C.cap); say = d >= 0 ? `past the cap by ${fmt(d)}: ${Math.min(C.open, Math.floor(d / C.amt))} open node${Math.min(C.open, Math.floor(d / C.amt)) === 1 ? '' : 's'} to spare, more is worth nothing` : `${fmt(-d)} short: the next ${Math.ceil(-d / C.amt)} node${Math.ceil(-d / C.amt) === 1 ? '' : 's'} count`; }
-      else if (C.have != null || C.cap != null) say = 'type both numbers';
+      else if (C.cap != null) say = 'type what your character sheet shows to turn the cap on';
       cb.append(h('tr', null, h('td', { text: C.name }), h('td', { class: 'r num', text: '+' + C.amt }), h('td', { class: 'r', text: `${C.open} / ${C.count}` }), h('td', { class: 'r' }, box('have', 'What you have')), h('td', { class: 'r' }, box('cap', 'Cap')), h('td', { class: 'dim', text: say })));
     }
     // stat nodes
@@ -363,7 +369,7 @@
     const mine = Object.keys(st.skw).length + Object.keys(st.vals).length + Object.keys(st.caps).length;
     $('unweigh').hidden = !mine;
     $('valsNote').textContent = (sk.length ? 'A skill node is worth the level it adds: 100 to 300 a level, more at levels 12, 16 and 20 of an Active. Its weight scales that: 0 for a skill you never press, 200 for one you want twice as much. ' : '')
-      + (cs.length ? 'A cap: type the stat as your character sheet shows it and the number you want. Its nodes then count only up to the cap, so past it they are worth nothing and the plan spends those crystals elsewhere. ' : '')
+      + (cs.length ? 'A cap: type the stat as your character sheet shows it (the lookup does not give it). Its nodes then count only up to the cap, so past it they are worth nothing and the plan spends those crystals elsewhere. The caps start from a boss with 1,250 Critical Hit Resist: 1,750 Critical Hit is a 50% crit rate, the most there is. Type over a cap to change it. ' : '')
       + 'Type over a stat node’s Combat Power to price it your way; clear the box to go back. The planner’s values follow this character’s Combat Power. Weights are kept in this browser for every character.';
   }
 
