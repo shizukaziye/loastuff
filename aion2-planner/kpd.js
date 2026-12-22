@@ -1224,11 +1224,54 @@
   const STONE_FEE = 500; // Kinah a slot for one engraving
   const stoneType = (slotKey) => (SLOT[slotKey] && (SLOT[slotKey].fam === 'jewel' || SLOT[slotKey].fam === 'bracelet') ? 'soul' : 'mana');
 
+  /* Pets and the Pantheon. NC lists neither, but it gives each character's TOTAL of the primary attributes and the
+     ten Pantheon stats (the lookup's `stats`). Take away what gear, stones, board nodes, Arcana and worn titles show
+     and what is left is the part nothing lists. READ 2026-12-22 on 15 characters of two accounts:
+     - Might, Dexterity, Constitution and Precision: the rest is the same on every character of an account and never
+       above the number of pets in a family (one account read exactly 48 Precision; 48 Natura pets exist). A level-3
+       pet gives 1 point: Cogni Might, Fera Dexterity, Varian Constitution, Natura Precision (Aion 2 Maps, pets
+       guide). So the rest IS the count of level-3 pets, family by family. A level-3 pet also gives the flat stats
+       in `flat`; what a pet below level 3 gives is not read, and counts as nothing here.
+     - the ten Pantheon stats: the rest is the Pantheon screen (colossus, statues, artworks). Time read 51 on all 15.
+     Owned titles and wings hold none of these stats in the lists collect.js keeps. */
+  const MAIN_STATS = { might: 'might', dexterity: 'dex', constitution: 'con', precision: 'precision', justice: 'justice', freedom: 'freedom', illusion: 'illusion',
+    life: 'life', time: 'time', destruction: 'destruction', death: 'death', wisdom: 'wisdom', destiny: 'destiny', space: 'space' };
+  const PETS = [
+    { key: 'might', fam: 'Cogni', stat: 'Might', total: 41, flat: [['hp', 30, 'HP'], ['critHit', 2, 'Critical Hit']] },
+    { key: 'dex', fam: 'Fera', stat: 'Dexterity', total: 65, flat: [['acc', 2, 'Accuracy']] },
+    { key: 'con', fam: 'Varian', stat: 'Constitution', total: 46, flat: [['evasion', 2, 'Evasion']] },
+    { key: 'precision', fam: 'Natura', stat: 'Precision', total: 48, flat: [['critResist', 2, 'Critical Hit Resist']] }
+  ];
+  const PANTHEON = [['justice', 'Justice'], ['freedom', 'Freedom'], ['illusion', 'Illusion'], ['life', 'Life'], ['time', 'Time'], ['destruction', 'Destruction'],
+    ['death', 'Death'], ['wisdom', 'Wisdom'], ['destiny', 'Destiny'], ['space', 'Space']];
+  /* d: a lookup answer. Returns { key: points nothing listed explains } for the 14 stats, or null without `stats`. */
+  function hiddenStats(d) {
+    if (!d || !Array.isArray(d.stats) || !d.stats.length) return null;
+    const seen = {}, num = (x) => parseFloat(String(x == null ? '' : x).replace(/,/g, '')) || 0;
+    const nm = (s) => MAIN_STATS[String(s || '').replace(/\s*\[.*$/, '').trim().toLowerCase()];
+    const add = (name, v) => { const k = nm(name); if (k) seen[k] = (seen[k] || 0) + num(v); };
+    const eff = (desc) => { const m = /^(.*?)\s*\+\s*([\d.,]+)\s*%?$/.exec(String(desc || '')); if (m) add(m[1], m[2]); };
+    for (const g of d.gear || []) {
+      for (const m of g.main || []) { add(m.name, m.value); add(m.name, m.extra); }
+      for (const l of g.lines || []) add(l.name, l.value);
+      for (const s of g.stones || []) add(s.name, s.value);
+    }
+    for (const b of d.boards || []) for (const n of b.nodes || []) if (n.o && n.t === 'Stat') (n.e || []).forEach(eff);
+    for (const c of d.arcana || []) if (c.stat) add(c.stat.name, num(c.stat.value) + num(c.stat.extra));
+    for (const t of (d.titles || {}).worn || []) { (t.equip || []).forEach(eff); (t.own || []).forEach(eff); }
+    const out = {};
+    for (const s of d.stats) { const k = nm(s.name); if (k) out[k] = Math.max(0, Math.round((num(s.value) - (seen[k] || 0)) * 10) / 10); }
+    return out;
+  }
+  /* Combat Power of one level-3 pet of a family, on the weights `tune` set */
+  const petCp = (p) => (CPL[p.key] || 0) + p.flat.reduce((a, f) => a + (CPL[f[0]] || 0) * f[1], 0);
+  const petCount = (p, hid) => Math.max(0, Math.min(p.total, Math.round((hid && hid[p.key]) || 0)));
+
   const api = { RUNG_ILVL, isHeroic, enhMax, HERO_CRAFT, HERO_REAL, heroQty, linesOf, rungFrom, TRANSFER_HEROIC_WORTH, transferCost, TRANSFER_WORTH, transferStones, GOLD_ILVL, GOLD_LINES, GOLD_PRICE, goldKey, isGoldSlot, enhanceBill, pieceRules, goldPlan, leftoverSync, stoneMark, triesBy, STONE_PRICE, STONE_FEE, stoneType, STONES, STONE_MAX_TRIES, STONE_LINES, stoneVal, stoneSetCp, stoneDist, stoneRules, XPOS, extraTrack, ILVLS, ENH_ODDS, AMP_ODDS, ENH_COST, AMP_COST, GAINS, SLOTS, SLOT, CPW, CPL, CPL_GUESS, tune, CP_UNIT, lineCp, metricOuts, freshLine, bestFresh,
     BASE, baseOf, baseAt, heldAt, LINES_CRAFTED, LINES_DROPPED, CRAFT, RUNGS, WEAPONS, MATS, rungOf, rungBill, craftRoad, swap, cheapest, POOLS, POOL_NAMES, TIER, tierOf, LINE_KEYS, BIND_STEPS, bindGain,
     foldSmall, dmgKey, tries, enhOdds, ampCap, table, nearestIlvl, piece, steps, attemptCost, track, stretches, plan, syncOutcomes, syncRules, bestSync, cheapestSync, syncAdvice, dropKeys, chased,
     STIGMA_CAP, STIGMA_SLOTS, STIGMA_POINTS, SHARD_KINAH, SHARDS_FOR_KINAH, stigmaPts, stigmaCost, skillStep, skillCp, stigmaPlan,
-    NODE_COST, BOARD_W, BOARD_GROUPS, CRYSTALS, boardIds, effectCp, boardModel, nodeGain, nodeLoss, reach, bestBoard, boardPlan };
+    MAIN_STATS, PETS, PANTHEON, hiddenStats, petCp, petCount, NODE_COST, BOARD_W, BOARD_GROUPS, CRYSTALS, boardIds, effectCp, boardModel, nodeGain, nodeLoss, reach, bestBoard, boardPlan };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.A2K = api;

@@ -438,6 +438,18 @@ check('every Amplify Stone price is a sane number', amps.every((x) => x > 1000 &
     check('compare: every row sits in one category', r2.cats.reduce((t, x) => t + x.rows.length, 0), r2.rows.length, r2.rows.length);
   }
   near('compare: what is counted and what is not add up to the gap', r.seen.d + r.rest, r.gap, 1e-6);
+  { // pets and the Pantheon, read off the stat totals
+    const stats = (m, w) => [{ name: 'Might', value: m }, { name: 'Wisdom [Lumiel]', value: w }, { name: 'Precision', value: 48 }];
+    const h = K.hiddenStats(Object.assign({}, a, { stats: stats(72, 40) }));
+    check('hidden stats: the fused Might line is taken out of the total', h.might, 40, 40);
+    check('hidden stats: nothing without totals', K.hiddenStats(a) === null ? 1 : 0, 1, 1);
+    const p = Object.assign({}, a, { stats: stats(72, 40) }), q = Object.assign({}, b, { stats: stats(31, 30) });
+    const r3 = C.compare(K, p, q), row3 = (k) => r3.rows.find((x) => x.key === k);
+    near('compare: nine more Cogni pets', row3('pets').d, 9 * K.petCp(K.PETS[0]), 1e-6);
+    near('compare: ten more Wisdom from the Pantheon', row3('pantheon').d, 10 * K.CPL.wisdom, 1e-6);
+    near('compare: pets and Pantheon come out of the rest', r3.seen.d + r3.rest, r3.gap, 1e-6);
+    check('compare: one side without totals counts neither', C.compare(K, p, b).rows.find((x) => x.key === 'pets').d, 0, 0);
+  }
   check('compare: categories are sorted by size', r.cats.every((x, i) => !i || Math.abs(r.cats[i - 1].d) >= Math.abs(x.d)) ? 1 : 0, 1, 1);
   K.tune(0);
 }

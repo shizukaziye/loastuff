@@ -4,8 +4,9 @@
    Every stat is priced with the planner's Combat Power weights (A2K.tune), set once at the average of the two
    characters' Combat Power, so the same piece is worth the same on both sides and only real differences show.
    The weights are what one more point adds, so a source's own figure is rough; the difference between two
-   characters of similar strength is what the page is for. What the lookup cannot see (pets, closet, owned wings,
-   Pantheon, legion) lands in `rest`: the real gap minus everything counted. */
+   characters of similar strength is what the page is for. Pets and the Pantheon are not listed by the lookup, but
+   its stat totals give them away (A2K.hiddenStats). What is left unseen (closet, owned wings, pets below level 3,
+   legion) lands in `rest`: the real gap minus everything counted. */
 (function (root) {
   'use strict';
 
@@ -51,7 +52,7 @@
   const short = (v) => String(v).replace(/^\+/, '');
 
   /* one character, source by source: { key: { cp, parts: { partKey: { label, cp, bits: [{ t, cp }] } } } } */
-  function sources(K, d) {
+  function sources(K, d, withHidden) {
     const out = {}, slotOf = {};
     K.SLOTS.forEach((s, i) => { slotOf[s.pos[0]] = { key: s.key, name: s.name, i }; });
     const put = (src, part, label, order, cp, bits) => {
@@ -118,6 +119,12 @@
     const T = d.titles || {};
     for (const t of T.worn || []) { const cp = (t.equip || []).reduce((a, e) => a + effect(K, e), 0); put('titles', t.kind || t.name, t.kind || 'Title', 0, cp, [{ t: t.name, cp }]); }
     if (T.owned) put('owned', 'n', 'Titles owned', 0, T.owned * TITLE_AVG, [{ t: `${T.owned} of ${T.total}`, cp: T.owned * TITLE_AVG }]);
+    // pets and the Pantheon: the part of the stat totals that nothing above explains
+    const hid = withHidden ? K.hiddenStats(d) : null;
+    if (hid) {
+      K.PETS.forEach((p, i) => { const n = K.petCount(p, hid), cp = n * K.petCp(p); put('pets', p.fam, `${p.fam} (${p.stat})`, i, cp, [{ t: `${n} of ${p.total} at level 3`, cp }]); });
+      K.PANTHEON.forEach(([k, name], i) => { const pts = hid[k] || 0, cp = pts * (K.CPL[k] || 0); put('pantheon', k, name, i, cp, [{ t: `${name} ${pts}`, cp }]); });
+    }
     return { out };
   }
 
@@ -130,17 +137,20 @@
     ['daevanion', 'Daevanion', [['boards', 'Stat nodes', 'By board'], ['dvActive', 'Active skill nodes', LV], ['dvPassive', 'Passive skill nodes', LV]]],
     ['arcana', 'Arcana', [['arcana', 'Pantheon points and set', ''], ['arActive', 'Active skill lines', LV], ['arPassive', 'Passive skill lines', LV]]],
     ['extra', 'Runes, Amulet, Belt', [['extra', 'Runes, Amulet, Belt', '']]],
-    ['titles', 'Titles', [['titles', 'Worn', ''], ['owned', 'Owned', 'A count times an average: an estimate']]]
+    ['titles', 'Titles', [['titles', 'Worn', ''], ['owned', 'Owned', 'A count times an average: an estimate']]],
+    ['pets', 'Pets', [['pets', 'Pets at level 3', 'Counted from the Might, Dexterity, Constitution and Precision that nothing else explains: a level-3 pet gives one point and a little Critical Hit, Accuracy, Evasion or HP. Pets below level 3 are not counted']]],
+    ['pantheon', 'Pantheon', [['pantheon', 'Pantheon pieces', 'Colossus, statues and artworks: the Pantheon points left once gear, boards, Arcana and titles are taken out of the character\'s totals']]]
   ];
   const BY_SIZE = { active: 1, passive: 1, sbActive: 1, sbPassive: 1, dvActive: 1, dvPassive: 1, arActive: 1, arPassive: 1 };
 
   /* a, b: two lookup answers. Returns { cp, gap, cats: [{ key, name, a, b, d, rows }], rows (every row, flat),
-     seen: { a, b, d }, rest (the gap nothing above explains) } with d = a - b; cats and their rows sorted by |d|.
+     seen: { a, b, d }, rest (the gap nothing above explains), hid (pets and Pantheon were read) } with d = a - b; cats and their rows sorted by |d|.
      A row: { key, cat, name, note, a, b, d, est, parts: [{ label, a, b, d, A: bits, B: bits }] }. */
   function compare(K, a, b) {
     const cpA = a.character.cp || 0, cpB = b.character.cp || 0;
     K.tune((cpA + cpB) / 2 || 0);
-    const A = sources(K, a), B = sources(K, b), rows = [], cats = [];
+    const hid = !!(K.hiddenStats(a) && K.hiddenStats(b)); // both or neither, so one side is never counted alone
+    const A = sources(K, a, hid), B = sources(K, b, hid), rows = [], cats = [];
     let sa = 0, sb = 0;
     for (const [ck, cname, list] of CATS) {
       const C = { key: ck, name: cname, a: 0, b: 0, d: 0, rows: [] };
@@ -158,7 +168,7 @@
     }
     cats.sort((p, q) => Math.abs(q.d) - Math.abs(p.d));
     const gap = cpA - cpB;
-    return { cp: (cpA + cpB) / 2, gap, cats, rows, seen: { a: sa, b: sb, d: sa - sb }, rest: gap - (sa - sb) };
+    return { cp: (cpA + cpB) / 2, gap, cats, rows, hid, seen: { a: sa, b: sb, d: sa - sb }, rest: gap - (sa - sb) };
   }
 
   const api = { STAT, CATS, TITLE_AVG, weight, statCp, stoneCp, effect, sources, compare };
