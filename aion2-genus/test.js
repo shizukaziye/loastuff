@@ -196,5 +196,8 @@ console.log(`perfect set +${perf.total.toFixed(1)}% counted (+${perf.real.toFixe
 console.log(`  Critical Hit ${p100.critAdd.toFixed(0)} of ${val.critHead.toFixed(0)}, Accuracy ${p100.accAdd.toFixed(0)} of ${val.accHead.toFixed(0)}`);
 for (const p of pts) console.log(`  price ${String(p.lam).padStart(6)}  crystals ${String(Math.round(p.cost)).padStart(8)}  +${p.total.toFixed(2)}%  ${(p.total / perf.total * 100).toFixed(1)}% of perfect`);
 
+// the Combat Power page's solver has its own file of checks (cp/test.js); a failure there fails this run too
+try { require('child_process').execFileSync(process.execPath, [require('path').join(__dirname, 'cp', 'test.js')], { stdio: 'inherit' }); } catch (e) { fails++; }
+
 console.log(fails ? `\n${fails} FAILED` : '\nall checks passed');
 process.exit(fails ? 1 : 0);
