@@ -81,5 +81,17 @@ const spent = (M, open) => M.nodes.reduce((a, x) => a + (open[x.i] && !x.start ?
   ok(r.gain === K.skillStep('active', 19) + K.skillStep('active', 20) && r.spent === 6, 'two Active levels, 19 and 20: ' + r.gain);
   ok(O.best(K, M, 5, { rounds: 50 }).gain === K.skillStep('active', 19), 'one level when the second does not fit');
 }
+// 6. a weight on a skill (the page's `M.skillW`): at 0 the search walks past it, at a half it counts half
+{
+  const nd = (id, r, c, g, t, e) => ({ id, r, c, g, t, o: 0, e: [e] });
+  const mk = () => K.boardModel([{ id: 31, name: 'Nezekan', nodes: [{ id: 1, r: 0, c: 1, g: 'None', t: 'Start', o: 0, e: [] }, nd(2, 0, 0, 'Legend', 'SkillLevel', 'Snipe +1'),
+    nd(3, 0, 2, 'Common', 'Stat', 'Attack Bonus +3'), nd(4, 0, 3, 'Common', 'Stat', 'Attack Bonus +3'), nd(5, 0, 4, 'Common', 'Stat', 'Attack Bonus +3')] }], [{ name: 'Snipe', kind: 'active', level: 19 }], [31]);
+  const A = mk(), plain = O.best(K, A, 3, { rounds: 50 });
+  ok(plain.open[1] && plain.gain === K.skillStep('active', 20), 'unweighted, the skill level wins the 3 crystals');
+  const Z = mk(); Z.skillW = { Snipe: 0 }; const zero = O.best(K, Z, 3, { rounds: 50 });
+  ok(!zero.open[1] && zero.take.length === 3, 'a useless skill is left closed and the crystals go to Attack');
+  const H = mk(); H.skillW = { Snipe: 0.5 }; const half = O.best(K, H, 3, { rounds: 50 });
+  ok(half.open[1] && Math.abs(half.cp - 0.5 * K.skillStep('active', 20)) < 1e-6, 'at a half it still wins, counted at half');
+}
 console.log(fails ? `${fails} of ${n} checks failed` : `aion2-planner/daevanion: ${n} checks passed`);
 process.exit(fails ? 1 : 0);
