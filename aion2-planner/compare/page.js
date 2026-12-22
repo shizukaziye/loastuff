@@ -111,7 +111,7 @@
       if (on) el.append(h('div', { class: 'subs' }, cat.rows.map((row) => sub(row, 'sub'))));
       chart.append(el);
     }
-    chart.append(bar('Not in the lookup', 'pets, closet, wings owned, Pantheon', r.rest, max, 'rest flat'));
+    chart.append(bar('Not in the lookup', r.hid ? 'closet, wings owned, pets below level 3' : 'pets, closet, wings owned, Pantheon', r.rest, max, 'rest flat'));
     chart.append(bar('Combat Power', '', r.gap, max, 'total flat'));
     $('foot').textContent = `Bars are estimates on the planner's weights at ${fmt(r.cp)} Combat Power; the last two rows are exact. Click a category to split it, and a row inside it for the pieces.`;
     $('out').hidden = false;

@@ -4,7 +4,8 @@
      -> { ok, character: { name, className, cp, serverId, serverName }, gear: [ one entry per worn piece ],
           skills: [ { id, name, kind: active | passive | stigma, level, equip } ],
           icons: { skill name: icon file name on NC's asset host },
-          boards: [ { id, name, open, total, nodes: [ { id, r, c, g: grade, t: type, o: open, e: [effects] } ] } ] }
+          boards: [ { id, name, open, total, nodes: [ { id, r, c, g: grade, t: type, o: open, e: [effects] } ] } ],
+          stats: [ { id, name, value } ] (totals of the six attributes and ten Pantheon stats), pet: { name, level } }
 
    It asks NCSOFT's public character lookup (the same calls aion2.plaync.com's own page makes) and hands the page
    what it needs: each piece's item level, Enhance and Amplify levels, their caps, and its Soul Binding lines.
@@ -89,6 +90,10 @@ async function character(serverId, name) {
   const titles = { owned: tl.ownedCount || 0, total: tl.totalCount || 0, worn: (tl.titleList || []).map((t) => ({ id: t.id, name: t.name, kind: t.equipCategory, owned: t.ownedCount, total: t.totalCount,
     equip: (t.equipStatList || []).map((x) => x.desc), own: (t.statList || []).map((x) => x.desc) })) };
   const wing = ((eq.petwing || {}).wing || {}).name || '';
+  // the character's stat totals: the six primary attributes and the ten Pantheon stats, every source included.
+  // The planner takes away what gear, boards, Arcana and titles show; what is left is pets and the Pantheon.
+  const stats = (((info.stat || {}).statList) || []).filter((x) => x.type !== 'ItemLevel').map((x) => ({ id: x.type, name: x.name, value: Number(x.value) || 0 }));
+  const pw = (eq.petwing || {}).pet, pet = pw && pw.name ? { name: pw.name, level: pw.level || 0 } : null;
   const skills = ((eq.skill || {}).skillList || []).filter((k) => k.acquired || k.skillLevel > 0)
     .map((k) => ({ id: k.id, name: k.name, kind: k.category === 'Dp' ? 'stigma' : k.category === 'Passive' ? 'passive' : 'active', level: k.skillLevel || 0, equip: k.equip ? 1 : 0 }));
   // every skill's icon file on NC's asset host (assets.playnccdn.com/static-aion2-gamedata/resources/), by skill name
@@ -104,7 +109,7 @@ async function character(serverId, name) {
     } catch (err) { return Object.assign(base, { error: 'detail' }); }
   }));
   const p = info.profile || {};
-  return { ok: true, read: new Date().toISOString(), skills, icons, boards, arcana, titles, wing,
+  return { ok: true, read: new Date().toISOString(), skills, icons, boards, arcana, titles, wing, stats, pet,
     character: { name: p.characterName || strip(hit.name), className: p.className || '', cp: p.combatPower || 0, level: p.characterLevel || 0, serverId: Number(serverId), serverName: p.serverName || hit.serverName || '' },
     gear };
 }
@@ -116,7 +121,7 @@ export async function onRequestGet({ request, waitUntil }) {
   if (!/^[\p{L}\p{N}]{1,24}$/u.test(name)) return json(400, { ok: false, error: 'That is not a character name.' });
 
   const store = typeof caches !== 'undefined' && caches.default;
-  const key = new Request(`https://aion2-lookup.cache/character-v2/${server}/${encodeURIComponent(name.toLowerCase())}`);
+  const key = new Request(`https://aion2-lookup.cache/character-v3/${server}/${encodeURIComponent(name.toLowerCase())}`);
   if (store) {
     const hit = await store.match(key);
     if (hit) return new Response(hit.body, { status: 200, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': `public, max-age=${TTL}` } });

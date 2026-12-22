@@ -140,6 +140,15 @@ The table marks each held stone (`stoneMark`: strong is a line only 15 in 100 Su
 
 `tune` now sets Critical Hit at `7 + 0.005 x cp / 1000` a point (7.56, 7.5 and 8.4 read at 114k, 180k and 276k): it does not follow Attack.
 
+## Pets and the Pantheon (read off the stat totals, 2026-12-22)
+
+NC's lookup lists neither, but `info.stat.statList` gives each character's total of the primary attributes and the ten Pantheon stats; the lookup returns it as `stats`. `hiddenStats(d)` in `kpd.js` takes away what gear, stones, board nodes, Arcana and worn titles show. Read on 15 characters of two accounts:
+
+- What is left of Might, Dexterity, Constitution and Precision is the same on every character of an account and never above the family's pet count (one account read exactly 48 Precision; 48 Natura pets exist). A level-3 pet gives 1 point (Cogni Might, Fera Dexterity, Varian Constitution, Natura Precision: Aion 2 Maps, pets guide), so the rest is the count of level-3 pets (`PETS`, `petCount`, `petCp`). Pets below level 3 are not counted; what they give is not read. Natura's "Stamina 900" is left out (two accounts four Natura pets apart show no such gap).
+- What is left of the ten Pantheon stats is the Pantheon screen: colossus, statues, artworks (`PANTHEON`).
+
+The planner shows both under Other CP (`renderPets`, `renderPantheon`; the points are kept in `st.coll.hid`). The compare page has a Pets row and a Pantheon row, counted only when both lookups carry `stats`; its `rest` is then closet, owned wings, pets below level 3 and the model's own error.
+
 ## Soul Fuse, Arcana, Wings, Titles (Combat Power only)
 
 None has a Kinah price, so none is in the target solver. The lookup function now also returns `arcana` (slots 41 to 45, one call a card), `titles` (the three worn and NC's owned counts), `wing` (the pair worn) and an `added` flag on each stat line (the Fuse line). One lookup is about 38 subrequests.

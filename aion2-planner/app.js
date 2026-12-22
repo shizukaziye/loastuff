@@ -107,7 +107,8 @@
   function cleanColl(d) {
     d = d && typeof d === 'object' ? d : {};
     const str = (x, n) => String(x == null ? '' : x).slice(0, n), list = (a, n, f) => (Array.isArray(a) ? a.slice(0, n).map(f) : []);
-    const out = { arcana: [], titles: null, wing: str(d.wing, 60), wings: {}, lack: {} };
+    const out = { arcana: [], titles: null, wing: str(d.wing, 60), wings: {}, lack: {}, hid: null };
+    if (d.hid && typeof d.hid === 'object') { out.hid = {}; for (const n in K.MAIN_STATS) { const k = K.MAIN_STATS[n]; out.hid[k] = Math.max(0, Math.min(999, Number(d.hid[k]) || 0)); } }
     out.arcana = list(d.arcana, 5, (x) => ({ pos: Number(x.pos) || 0, name: str(x.name, 60), grade: str(x.grade, 20), level: Math.max(0, Math.round(Number(x.level) || 0)), cap: Math.max(0, Math.round(Number(x.cap) || 0)),
       stat: x.stat ? { id: str(x.stat.id, 30), name: str(x.stat.name, 40), value: parseFloat(x.stat.value) || 0, extra: parseFloat(x.stat.extra) || 0 } : null, lineCap: Math.round(Number(x.lineCap) || 0),
       skills: list(x.skills, 6, (k) => ({ name: str(k.name, 60), level: Math.round(Number(k.level) || 0) })), set: x.set ? { name: str(x.set.name, 40), count: Math.round(Number(x.set.count) || 0) } : null }));
@@ -1057,6 +1058,27 @@
     $('wingNote').textContent = `Tick the pairs you own. Owned: +${fmtN(have)}. Still to collect: +${fmtN(lack)}. `
       + (best ? `Best pair to wear: ${best.name} (+${fmtN(best.equip)})` + (wornRow && wornRow.equip != null && best.name !== worn ? `, +${fmtN(best.equip - wornRow.equip)} over ${worn}.` : '.') : '');
   }
+  /* Pets and the Pantheon: NC lists neither. Both are read off the character's stat totals (K.hiddenStats). */
+  function renderPets() {
+    const box = clear($('petBox')), hid = st.coll.hid;
+    if (!hid) { $('petNote').textContent = 'Look up a character to count its level-3 pets.'; return; }
+    let have = 0, left = 0, n = 0;
+    for (const p of K.PETS) {
+      const got = K.petCount(p, hid), per = K.petCp(p), miss = p.total - got; have += got * per; left += miss * per; n += got;
+      box.append(h('div', { class: 'fact' }, h('span', { class: 'k', text: `${p.fam} · ${p.stat}` }), h('b', { text: `${got} of ${p.total}` }),
+        h('span', { class: 's', text: `+${fmtN(per)} a pet` + (miss ? ` · +${fmtN(miss * per)} left` : ' · all at level 3') })));
+    }
+    $('petNote').textContent = `${n} of 200 pets at level 3: +${fmtN(have)}, with +${fmtN(left)} still to collect. A level-3 pet gives 1 ${K.PETS.map((p) => p.stat).join(', 1 ').replace(/, 1 (\w+)$/, ' or 1 $1')}, plus a little ${K.PETS.map((p) => p.flat.map((f) => f[2]).join(' and ')).join(', ')}. Counted from the points nothing else on the character explains; pets below level 3 are not counted.`;
+  }
+  function renderPantheon() {
+    const box = clear($('panBox')), hid = st.coll.hid;
+    if (!hid) { $('panNote').textContent = 'Look up a character to read its Pantheon points.'; return; }
+    let all = 0;
+    const rows = K.PANTHEON.map(([k, name]) => ({ name, pts: hid[k] || 0, per: K.CPL[k] || 0 })).sort((x, y) => y.per - x.per);
+    for (const r of rows) { all += r.pts * r.per;
+      box.append(h('div', { class: 'fact' }, h('span', { class: 'k', text: r.name }), h('b', { text: trim(r.pts, 1) }), h('span', { class: 's', text: `+${fmtN(r.pts * r.per)} · +${trim(r.per, 1)} a point` }))); }
+    $('panNote').textContent = `Colossus, statues and artworks: +${fmtN(all)}. These are the Pantheon points left once gear, boards, Arcana and titles are taken out of your totals, sorted by what a point is worth.`;
+  }
   const TITLE_KIND = { Attack: 'Offensive', Defense: 'Defensive', Etc: 'Other' };
   function renderTitles() {
     const box = clear($('titleBox')), lack = st.coll.lack, T = st.coll.titles, sum = clear($('titleSum'));
@@ -1317,7 +1339,7 @@
       st.extra = cleanExtra(d.gear.filter((g) => K.XPOS[g.pos]).sort((x, y) => y.pos - x.pos).map((g) => ({ pos: g.pos, id: g.id, name: g.name, level: g.enh, cap: g.capEnh, main: g.main, top: g.top || g.main })));
       { // keep the ticks when the same character is read again
         const same = st.cur === st.server + ':' + name.toLowerCase(), old = st.coll;
-        st.coll = cleanColl({ arcana: d.arcana, titles: d.titles, wing: d.wing, wings: same ? old.wings : {}, lack: same ? old.lack : {} });
+        st.coll = cleanColl({ arcana: d.arcana, titles: d.titles, wing: d.wing, wings: same ? old.wings : {}, lack: same ? old.lack : {}, hid: K.hiddenStats(d) });
         if (st.coll.wing) st.coll.wings[st.coll.wing] = 1;
       }
       st.name = name; st.cls = d.character.className || ''; st.sheet = sheetFor(st.cls); st.critBuff = critBuffOf(st.sheet);
@@ -1340,11 +1362,11 @@
   function render() {
     syncRail();
     const c = C = ctx();
-    renderTarget(c); renderGrow(c); renderPlan(c); renderPiece(c); renderSyncPieces(c); renderSync(c); renderGold(c); renderUp(c); renderDrops(c); renderCraft(c); renderStones(c); renderExtra(); renderFuse(c); renderArcana(); renderWings(); renderTitles(); renderLadder(c);
+    renderTarget(c); renderGrow(c); renderPlan(c); renderPiece(c); renderSyncPieces(c); renderSync(c); renderGold(c); renderUp(c); renderDrops(c); renderCraft(c); renderStones(c); renderExtra(); renderFuse(c); renderArcana(); renderWings(); renderTitles(); renderPets(); renderPantheon(); renderLadder(c);
   }
   /* ---------- tabs: one feature on screen at a time. Every section keeps its id, so old #links still land. ---------- */
   const TABS = { target: ['target'], hone: ['plan', 'piece', 'ladder'], sync: ['syncs'], stones: ['stones'], gold: ['gold'], craft: ['upgrade', 'craft'],
-    grow: ['grow'], other: ['extra', 'fuse', 'arcana', 'wings', 'titles'], about: ['how', 'sources'] };
+    grow: ['grow'], other: ['extra', 'fuse', 'arcana', 'wings', 'titles', 'pets', 'pantheon'], about: ['how', 'sources'] };
   const TAB_KEY = 'aion2-kpd-tab';
   let tabNow = '';
   const tabOf = (id) => { const el = id && $(id), sec = el && el.closest('main section'); return sec ? Object.keys(TABS).find((t) => TABS[t].indexOf(sec.id) >= 0) || '' : ''; };
