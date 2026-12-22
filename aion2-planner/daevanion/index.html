@@ -15,8 +15,8 @@
      the one in ../index.html. -->
 <link rel="stylesheet" href="/shared/tokens.css?v=1">
 <link rel="preload" href="/aion2-damage-math/fonts/marcellus-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/aion2-damage-math/style.css?v=5">
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="/aion2-damage-math/style.css?v=6">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 
@@ -83,9 +83,11 @@
         <div class="vals-in">
           <div class="vals-bar">
             <label class="chk"><input type="checkbox" id="custom"> Custom weights</label>
+            <label class="chk" title="Price every skill as if its skill points were spent to level 10"><input type="checkbox" id="maxpts"> Maxed skill points</label>
+            <label class="chk" title="Share an Active's extra at levels 12, 16 and 20 across the four levels before each"><input type="checkbox" id="smooth"> Smooth level jumps</label>
             <button class="btn sm" type="button" id="unweigh" hidden>Reset priorities</button>
           </div>
-          <div id="skBox"><table class="dv-v" id="skills"><thead></thead><tbody></tbody></table></div>
+          <div id="skBox"><p class="dv-track" id="trackNote" role="status"></p><table class="dv-v" id="skills"><thead></thead><tbody></tbody></table></div>
           <div id="capBox"><table class="dv-v" id="caps"><thead></thead><tbody></tbody></table></div>
           <table class="dv-v" id="vals"><thead></thead><tbody></tbody></table>
           <p class="dv-foot" id="valsNote"></p>
@@ -105,7 +107,7 @@
 
 <script src="../kpd.js?v=29" defer></script>
 <script src="optimizer.js?v=4" defer></script>
-<script src="page.js?v=5" defer></script>
+<script src="page.js?v=6" defer></script>
 <script src="https://www.loseii.com/nav.js" defer></script>
 <script src="https://www.loseii.com/social-bar.js" defer></script>
 </body>

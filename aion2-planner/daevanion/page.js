@@ -39,7 +39,7 @@
   const short = (d) => { const k = effName(d).toLowerCase(); return SHORT[k] || effName(d).slice(0, 4); };
   const initials = (s) => String(s).split(/[\s-]+/).filter(Boolean).map((w) => w[0].toUpperCase()).join('').slice(0, 4);
 
-  let st = { name: '', server: '1102', pool: 'marchutan', keep: false, order: false, crystals: {}, pins: {}, vals: {}, skw: {}, sw: {}, caps: {}, view: 'plan', one: '', custom: false }; // sw: weight of a stat node in percent, like skw // vals: Combat Power typed over a stat node; skw: weight of a skill in percent
+  let st = { name: '', server: '1102', pool: 'marchutan', keep: false, order: false, crystals: {}, pins: {}, vals: {}, skw: {}, sw: {}, caps: {}, view: 'plan', one: '', custom: false, maxpts: true, smooth: false }; // sw: weight of a stat node in percent, like skw // vals: Combat Power typed over a stat node; skw: weight of a skill in percent
   let data = null;      // the lookup's answer
   let view = null;      // { pool, M, labels, S, res, ord, timer }
 
@@ -107,6 +107,16 @@
     return h('img', { class: cls || 'ic', src, alt: '', loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer', onerror: (e) => e.target.remove() });
   }
 
+  /* A skill level's Combat Power, with the jumps spread out when "smooth" is on: an Active's extra at levels 12, 16
+     and 20 is shared by the four levels that lead to it, so a node is not worth five times more for landing on 12
+     than on 11 or 13. The total to each of those levels is the same either way. */
+  const POINTS_CAP = 10; // skill points take a skill to level 10; the rest comes from boards, gear and Arcana
+  function stepOf(kind, n) {
+    if (!st.smooth) return K.skillStep(kind, n);
+    for (let bp = n; bp <= n + 3; bp++) { const x = K.skillStep(kind, bp) - K.skillStep(kind, bp + 1); if (x > 0) return K.skillStep(kind, n) - (bp === n ? x : 0) + x / 4; }
+    return K.skillStep(kind, n);
+  }
+  const KX = Object.assign(Object.create(K), { skillStep: stepOf }); // what the search is handed: the planner's model, with this level curve
   const CAPPED = /accuracy|^(pv[ep] )?critical hit$/i; // the stats a cap can be put on
   /* the caps the page starts from: a boss with 1,250 Critical Hit Resist, where 1,750 Critical Hit is the 50% most a
      hit can crit at (Shizu, 2026-12-22); Accuracy 1,250 is the same boss number, read as the point past which more
@@ -137,10 +147,25 @@
     // a skill's weight scales every level this pool adds to it. `value` is what the search climbs (the adjusted
     // score); `real` is the Combat Power of the same board with every priority at Mid and no cap.
     M.skillW = {}; for (const k in M.lv0) { M.skillW[k] = weight(k); if (M.skillW[k] !== 1) own = true; }
+    /* Skill points: a skill's level less this pool's nodes, less what gear and Arcana lines add, is what skill points
+       (and anything the lookup does not list) gave it. With "maxed skill points" on, a skill short of level 10 from
+       points is priced as if it had them, so the plan does not change when the points are spent. `lv00` keeps the
+       levels as they are today, for the real Combat Power. */
+    const extra = {};
+    for (const g of (data.gear || []).concat(data.arcana || [])) for (const k of g.skills || []) extra[k.name] = (extra[k.name] || 0) + (k.level || 0);
+    M.lv00 = Object.assign({}, M.lv0); M.short = {};
+    for (const k in M.lv0) {
+      const pts = Math.max(0, M.lv0[k] - (extra[k] || 0)); M.short[k] = Math.max(0, POINTS_CAP - pts);
+      if (st.maxpts && M.short[k]) { M.lv0[k] += M.short[k]; own = true; }
+    }
+    if (st.smooth && Object.keys(M.lv0).length) own = true;
     const sum = (s, mine) => {
       let t = 0;
       for (const n of M.nodes) if (s.open[n.i] && !n.skill) t += mine ? n.stat : n.fix;
-      for (const k in s.cnt) t += (mine ? M.skillW[k] : 1) * (K.skillCp(M.kindOf[k], M.lv0[k] + s.cnt[k]) - K.skillCp(M.kindOf[k], M.lv0[k]));
+      for (const k in s.cnt) {
+        if (!mine) { t += K.skillCp(M.kindOf[k], M.lv00[k] + s.cnt[k]) - K.skillCp(M.kindOf[k], M.lv00[k]); continue; }
+        for (let j = 1; j <= s.cnt[k]; j++) t += M.skillW[k] * stepOf(M.kindOf[k], M.lv0[k] + j);
+      }
       return t;
     };
     /* Caps: a stat that stops counting past a number (Accuracy, Critical Hit). You type what the character sheet
@@ -206,7 +231,7 @@
     if (!has(key)) { view = null; clear($('maps')); clear($('facts')); $('run').textContent = `${poolOf(key).name} is not on this character yet.`; return; }
     const { M, labels, skills, caps } = build(key), B = budget(key, M), pin = pins(key), must = [], ban = [];
     for (const n of M.nodes) { const p = pin[nodeKey(n)]; if (p === 'must') must.push(n.i); else if (p === 'ban') ban.push(n.i); }
-    const S = O.search(K, M, B, { keep: st.keep, must, ban, seed: 7 });
+    const S = O.search(KX, M, B, { keep: st.keep, must, ban, seed: 7 });
     view = { pool: key, M, labels, skills, caps, S, B, res: S.result(), ord: null, timer: null, pin, done: false, stale: false, next: null };
     $('crystals').value = B; $('reset').checked = !st.keep; $('order').checked = !!st.order;
     $('unpin').hidden = !Object.keys(pin).length;
@@ -250,7 +275,7 @@
     if (n.start) return 'Start';
     const now = v.M.now(), open = v.res.open[n.i];
     const w = n.skill ? v.M.skillW[n.skill] : 1;
-    const cpv = n.skill ? K.nodeGain(v.M, now, n, true) : n.fix, pw = n.skill ? w * 100 : pct(st.sw, n.label); let capNote = '';
+    const cpv = n.skill ? K.skillStep(v.M.kindOf[n.skill], v.M.lv00[n.skill] + (now.cnt[n.skill] || 0) + 1) : n.fix, pw = n.skill ? w * 100 : pct(st.sw, n.label); let capNote = '';
     if (n.grp != null) { const g = v.M.groups[n.grp]; let c = 0; for (const i of g.idx) if (now.open[i]) c++; const step = g.steps[n.was ? c : c + 1] || 0; capNote = step < 0.05 ? ` · ${g.cap.name} is past your cap` : ` · ${g.cap.name} capped`; }
     const what = n.was && open ? 'open, keep' : n.was ? 'close it' : open ? 'open it' : 'leave closed';
     const pin = v.pin[nodeKey(n)];
@@ -264,7 +289,7 @@
   function draw() {
     const v = view; if (!v) return;
     const M = v.M, r = v.res, now = M.now();
-    if (st.order && !v.ord) { v.ord = {}; O.order(K, M, r).forEach((i, k) => { v.ord[i] = k + 1; }); }
+    if (st.order && !v.ord) { v.ord = {}; O.order(KX, M, r).forEach((i, k) => { v.ord[i] = k + 1; }); }
     // the numbers
     const facts = clear($('facts'));
     const fact = (k, val, s, on) => facts.append(h('div', { class: 'fact' + (on ? ' on' : '') }, h('span', { class: 'k', text: k }), h('b', { text: val }), h('span', { class: 's', text: s })));
@@ -272,7 +297,7 @@
     const real0 = M.real(now), real = M.real(M.state(r.open)) - real0; // Combat Power by the planner's numbers, whatever the weights
     fact('Open now', '+' + fmt(real0), `${fmt(now.spent)} of ${fmt(M.total)} crystals`);
     fact(`Best at ${fmt(r.budget)} crystals`, signed(real), `${fmt(r.spent)} spent · ${fmt(data.character.cp)} → ${fmt(data.character.cp + real)}`, real >= 0.5);
-    if (M.own) fact('Adjusted score', signed(r.gain), 'what the search went by: your priorities and caps');
+    if (M.own) fact('Adjusted score', signed(r.gain), 'what the search went by: your priorities, caps and skill settings');
     fact('Change', `open ${r.take.length}`, r.drop.length ? `close ${r.drop.length} · reset ${fmt(r.drop.length * 500)} Kinah` : 'nothing to close');
     const all = M.real(M.state(M.nodes.map(() => true)));
     fact('Every node', '+' + fmt(all - real0), `${fmt(M.total - now.spent)} more crystals`);
@@ -316,6 +341,7 @@
       maps.append(h('figure', { class: 'mapbox' }, h('figcaption', null, h('b', { text: ns[0].boardName }), h('span', { text: ` ${was} → ${to} of ${tot} crystals · open ${take}${drop ? ', close ' + drop : ''}` })), grid));
     }
     if (!$('hover').textContent) $('hover').textContent = HINT;
+    track();
     const lg = clear($('legend'));
     if (mode === 'after' || mode === 'now') lg.append(h('i', { class: 'cell g1 on' }), 'open', h('i', { class: 'cell g1' }), 'closed', h('span', { class: 'dim', text: mode === 'now' ? ' · the board as it is today' : ' · the board once the plan is done' }));
     else if (mode === 'open') lg.append(h('i', { class: 'cell g1 on' }), 'open now', h('i', { class: 'cell g1 take' }), 'open it', h('i', { class: 'cell g1' }), 'closed', h('span', { class: 'dim', text: ' · the nodes to close are not marked here' }));
@@ -343,10 +369,22 @@
 
   /* The weights, to change: a percent on each skill (0 = useless) and the Combat Power of each kind of stat node.
      Drawn once a search starts, not as it improves, so a box being typed in is never redrawn under the cursor. */
+  /* the tracker: how many levels the plan gives each skill (the skills table's "From boards" and "Plan adds") */
+  function track() {
+    const v = view; if (!v) return;
+    const cnt = v.M.state(v.res.open).cnt, now = v.M.now().cnt; let up = 0, down = 0;
+    for (const td of document.querySelectorAll('#skills [data-add]')) {
+      const k = td.getAttribute('data-add'), a = now[k] || 0, b = cnt[k] || 0, S = v.skills.get(k); if (!S) continue;
+      const bd = document.querySelector(`#skills [data-bd="${CSS.escape(k)}"]`); if (bd) bd.textContent = a === b ? `${a} / ${S.count}` : `${a} → ${b} / ${S.count}`;
+      td.textContent = v.stale ? '…' : b > a ? '+' + (b - a) : b < a ? '−' + (a - b) : '·'; td.className = 'r num' + (v.stale ? ' dim' : b > a ? ' up' : b < a ? ' down' : ' dim');
+      if (b > a) up += b - a; else down += a - b;
+    }
+    $('trackNote').textContent = !v.skills.size ? '' : v.stale ? 'Press Calculate to see the levels the new plan gives.' : `This plan adds ${up} skill level${up === 1 ? '' : 's'}${down ? ` and gives up ${down}` : ''}.`;
+  }
   function drawWeights() {
     const v = view; if (!v) return;
     const W = v.next || v, custom = !!st.custom; // the tables follow the settings, even while the plan is an older one
-    $('custom').checked = custom;
+    $('custom').checked = custom; $('maxpts').checked = !!st.maxpts; $('smooth').checked = !!st.smooth;
     /* Zero, Low, Mid, High; with custom weights on, a percent box beside them */
     const prio = (map, key, label) => {
       const w = pct(map, key), set = (x) => { if (x === 100) delete map[key]; else map[key] = x; changed(); };
@@ -357,14 +395,16 @@
     // skills
     const sk = [...W.skills.values()].sort((a, b) => (a.kind === b.kind ? a.name.localeCompare(b.name) : a.kind === 'active' ? -1 : 1));
     $('skBox').hidden = !sk.length;
-    clear($('skills').tHead).append(h('tr', null, h('th', { text: 'Skill' }), h('th', { text: 'Kind' }), h('th', { class: 'r', text: 'Level' }), h('th', { class: 'r', text: 'On the board' }), h('th', { class: 'r', text: 'Next level' }), h('th', { text: custom ? 'Priority and weight %' : 'Priority' })));
+    clear($('skills').tHead).append(h('tr', null, h('th', { text: 'Skill' }), h('th', { text: 'Kind' }), h('th', { class: 'r', text: 'Level' }), h('th', { class: 'r', text: 'From boards' }), h('th', { class: 'r', text: 'Plan adds' }), h('th', { class: 'r', text: 'Next level' }), h('th', { text: custom ? 'Priority and weight %' : 'Priority' })));
     const sb = clear($('skills').tBodies[0]), now = W.M.now();
     for (const S of sk) {
-      const w = weight(S.name), lv = W.M.lv0[S.name] + (now.cnt[S.name] || 0), next = S.open < S.count ? K.skillStep(S.kind, lv + 1) : 0;
+      const w = weight(S.name), lv = W.M.lv00[S.name] + (now.cnt[S.name] || 0), next = S.open < S.count ? K.skillStep(S.kind, lv + 1) : 0, short = st.maxpts ? W.M.short[S.name] : 0;
       sb.append(h('tr', { class: w === 0 ? 'nil' : null }, h('td', null, h('span', { class: 'skn' }, h('span', { class: 'skic' }, h('span', { text: initials(S.name) }), icon(S.name)), S.name)),
-        h('td', { text: S.kind === 'passive' ? 'Passive' : 'Active' }), h('td', { class: 'r num', text: lv }), h('td', { class: 'r', text: `${S.open} / ${S.count}` }),
+        h('td', { text: S.kind === 'passive' ? 'Passive' : 'Active' }), h('td', { class: 'r num', 'data-lv': S.name }, lv, short ? h('span', { class: 'dim', title: `Priced as if ${short} more skill point level${short > 1 ? 's' : ''} were spent`, text: ` +${short} pts` }) : null),
+        h('td', { class: 'r num', 'data-bd': S.name, text: `${S.open} / ${S.count}` }), h('td', { class: 'r num', 'data-add': S.name, text: '' }),
         h('td', { class: 'r num', text: next ? '+' + fmt(next) : 'all open' }), h('td', null, prio(st.skw, S.name, S.name))));
     }
+    track();
     // caps
     const cs = [...W.caps.values()];
     $('capBox').hidden = !cs.length;
@@ -395,7 +435,7 @@
     const mine = Object.keys(st.skw).length + Object.keys(st.sw).length + Object.keys(st.vals).length + Object.keys(st.caps).length;
     $('unweigh').hidden = !mine;
     $('valsNote').textContent = 'Priorities weigh what the planner says a node is worth: Zero 0%, Low 50%, Mid 100%, High 150%. Custom weights adds a percent box, and lets you type over a stat node’s Combat Power. '
-      + (sk.length ? 'A skill node is worth the level it adds: 100 to 300 a level, more at levels 12, 16 and 20 of an Active. ' : '')
+      + (sk.length ? 'A skill node is worth the level it adds: 100 to 300 a level, more at levels 12, 16 and 20 of an Active. Maxed skill points prices a skill as if its skill points were spent to level 10 (the lookup shows gear and Arcana levels, the rest is taken as points). Smooth level jumps shares the extra at 12, 16 and 20 across the four levels before each. ' : '')
       + (cs.length ? 'A cap: type the stat as your character sheet shows it (the lookup does not give it). Its nodes then count only up to the cap. The caps start from a boss with 1,250 Critical Hit Resist: 1,750 Critical Hit is a 50% crit rate, the most there is. ' : '')
       + 'Combat Power on this page is always the real number, with everything at Mid; the adjusted score is what your priorities and caps make of it. Settings are kept in this browser for every character.';
   }
@@ -413,6 +453,8 @@
     $('order').addEventListener('change', (e) => { st.order = e.target.checked; keepState(); if (view) { view.ord = null; draw(); } });
     $('unpin').addEventListener('click', () => { if (!data) return; delete st.pins[pinKey(st.pool)]; changed(); });
     $('unweigh').addEventListener('click', () => { st.vals = {}; st.skw = {}; st.sw = {}; st.caps = {}; changed(); });
+    $('maxpts').addEventListener('change', (e) => { st.maxpts = e.target.checked; changed(); });
+    $('smooth').addEventListener('change', (e) => { st.smooth = e.target.checked; changed(); });
     $('custom').addEventListener('change', (e) => { st.custom = e.target.checked; keepState(); drawWeights(); });
     $('calc').addEventListener('click', () => { if (data) start(); });
     $('maps').addEventListener('mouseleave', () => { $('hover').textContent = HINT; });
