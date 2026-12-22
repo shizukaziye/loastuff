@@ -91,3 +91,11 @@
   .vs .cp { font-size: 1.2rem; }
   .det { padding-left: 4px; }
 }
+/* the page switcher, the same cards as the planner's masthead (../style.css) */
+.tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; max-width: 860px; margin: 14px 0 12px; }
+.tool { display: block; border: 1px solid var(--mast-line); border-radius: 10px; padding: 11px 14px 12px; background: rgba(255, 255, 255, .04); color: var(--mast-ink-2); text-decoration: none; }
+.tool b { display: block; font-family: var(--font-display); font-weight: 400; font-size: 1.12rem; color: var(--mast-accent); margin: 0 0 3px; }
+.tool span { display: block; font-size: .84rem; line-height: 1.35; }
+.tool:hover, .tool:focus-visible { border-color: var(--mast-accent); background: rgba(255, 255, 255, .08); }
+.tool.on { border-color: var(--mast-accent); background: rgba(255, 255, 255, .09); }
+@media (max-width: 640px) { .tools { grid-template-columns: 1fr; } }
