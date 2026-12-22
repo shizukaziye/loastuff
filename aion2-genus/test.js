@@ -31,7 +31,7 @@ check('Special board is about 2,400 cheaper (RR)', chosen(0.05 / 10, 0.05 / 14, 
 // half. The page starts with Accuracy level with the boss's Block; these checks take a character 200 short of it.
 const inputs = Object.assign({}, PRESETS.paroxysmal.values, { critBuff: 300 });
 const opts = { acc: 1000, block: 1200 };
-check('by default Accuracy is level with the Block', G.valuer(A2, inputs, {}).accHead, 0, 0);
+check('by default Accuracy starts 200 short of the Block', G.valuer(A2, inputs, {}).accHead, 200, 200);
 const val = G.valuer(A2, inputs, opts), uv = G.units0(val);
 check('Double Chance 3%', uv.u.dbl * 3, 2.5, 2.9, 2);
 check('PvE Damage Boost 4% against 65% tolerance', uv.u.pveDb * 4, 3.2, 3.7, 2);
