@@ -6,6 +6,10 @@
    (price x damage gained) - crystals spent, where price is the crystals you are willing to pay for +1% damage. */
 (function (root) {
   'use strict';
+  /* build(null) is the damage solver (A2G). build(alt) is the same solver over another table of lines, with slots 2
+     and 8 as a fifth class and every line priced by a flat weight: cp/cp.js makes the Combat Power one that way. */
+  function build(alt) {
+  const FIVE = !!alt;
 
   /* ---- the game's numbers (Global client, Insight 10) ---- */
   const ODDS = { heroic: 0.05, unique: 0.15 };            // per slot, per press; lower grades are counted as worth nothing
@@ -25,7 +29,7 @@
      sum, 'crit' lines stop at the crit cap and 'acc' lines stop once the boss no longer parries, so all three are
      priced on the amount the whole plan expects. */
   const L = (name, unit, h, u, grp, uRead) => ({ name, unit, h, u, grp: grp || 'other', uRead: !!uRead });
-  const LINES = {
+  const LINES = alt ? alt.LINES : {
     pveDb:    L('PvE Damage Boost', '%', [2, 4], [1.5, 3], 'pool', true),
     genusDb:  L('Genus Damage Boost', '%', [2.4, 4.8], [2, 4], 'pool', true),
     db:       L('Damage Boost', '%', [1.5, 3], [1, 2], 'pool', true),
@@ -63,11 +67,11 @@
      They sit in the slot's list either way and are priced at nothing while the switch is off. */
   const LEFT_OUT = ['pveAtk', 'bossAtk', 'frontAtk', 'backAtk', 'critAtk'];
   const BOSS_ATK = ['pveAtk', 'bossAtk'];
-  const S15 = { size: 10, lines: ['maxAtk', 'atkBonus', 'pen', 'pveAtk', 'bossAtk'] };
-  const S369 = { size: 10, lines: ['critHit', 'frontCrit', 'backCrit', 'acc', 'pveAcc', 'psdb'] };
-  const S28 = { size: 12, lines: [] };
+  const S15 = alt ? alt.S15 : { size: 10, lines: ['maxAtk', 'atkBonus', 'pen', 'pveAtk', 'bossAtk'] };
+  const S369 = alt ? alt.S369 : { size: 10, lines: ['critHit', 'frontCrit', 'backCrit', 'acc', 'pveAcc', 'psdb'] };
+  const S28 = alt ? alt.S28 : { size: 12, lines: [] };
   const S7M = { size: 14, lines: ['critHit', 'acc'] }, S7S = { size: 12, lines: ['critHit', 'acc'] };
-  const BOARDS = {
+  const BOARDS = alt ? alt.BOARDS : {
     cogni:   { name: 'Cogni', s4: { size: 14, lines: ['pveDb', 'genusDb', 'db', 'critDb'].concat(FLAT4) }, s7: S7M },
     fera:    { name: 'Fera', s4: { size: 14, lines: ['pveDb', 'genusDb', 'db', 'wdb'].concat(FLAT4) }, s7: S7M },
     natura:  { name: 'Natura', s4: { size: 14, lines: ['pveDb', 'genusDb', 'multiHit', 'perfect'].concat(FLAT4) }, s7: S7M },
@@ -76,10 +80,11 @@
   };
   const BOARD_KEYS = ['cogni', 'fera', 'natura', 'varian', 'special'];
   const SLOT_CLASS = [null, 's15', 's28', 's369', 's4', 's15', 's369', 's7', 's28', 's369']; // by slot number 1..9
-  const CLASSES = ['s15', 's369', 's4', 's7'], CLASS_N = [2, 3, 1, 1], STRIDE = [16, 4, 2, 1], NS = 48;
+  const CLASSES = FIVE ? ['s15', 's369', 's4', 's7', 's28'] : ['s15', 's369', 's4', 's7'], CLASS_N = FIVE ? [2, 3, 1, 1, 2] : [2, 3, 1, 1];
+  const STRIDE = FIVE ? [16, 4, 2, 1, 48] : [16, 4, 2, 1], NS = FIVE ? 144 : 48, K = CLASSES.length;
   const CLASS_SLOTS = { s15: 'Slots 1 and 5', s369: 'Slots 3, 6 and 9', s4: 'Slot 4', s7: 'Slot 7', s28: 'Slots 2 and 8' };
   const poolOf = (board, cls) => (cls === 's15' ? S15 : cls === 's369' ? S369 : cls === 's28' ? S28 : BOARDS[board][cls]);
-  const lineName = (id, board) => (id === 'genusDb' ? BOARDS[board].name + ' Damage Boost' : LINES[id].name);
+  const lineName = (id, board) => (id === 'genusDb' ? BOARDS[board].name + ' Damage Boost' : id === 'genusTol' ? BOARDS[board].name + ' Damage Tolerance' : LINES[id].name);
 
   /* ---- what each line is worth on a sheet, in % damage (100 x ln, so values add) ----
      Most lines are priced by the unit. Three are curves, because each point makes the next worth less and two of
@@ -94,7 +99,15 @@
      fight logs have Eternal Ludra parrying only about 1% of hits and none past about 1,100 Accuracy; the page ran on
      1,100 against 1,100 for an hour on 2026-12-22, which priced every Accuracy line at nothing on one site's word. */
   const OPTS = { stance: 'front', frontRate: 85, backRate: 70, bossGenus: 'cogni', acc: 1000, block: 1200, parryPer100: 6.7, parryLoss: 50, parryCap: 80, capWeight: 50, bossAtk: false };
+  /* the flat valuer of an alt table: inputs.w = { line: value of one point }. No curves, no caps, nothing shared. */
+  function flatValuer(inputs) {
+    const lin = {}, zero = () => 0;
+    for (const id in LINES) { const x = Number(inputs && inputs.w && inputs.w[id]); lin[id] = x > 0 ? x : 0; }
+    return { flat: true, lin, critAt: zero, poolAt: zero, accAt: zero, critLines: () => null, ci: 1, bossAtk: true, w: 1, critMarg: zero, accMarg: zero, poolMarg: zero,
+      critHead: 0, critRate: 0, critCap: 0, accHead: 0, parryNow: 0, parryOpen: 0, bossGenus: null, front: 1, back: 1, stance: 'front' };
+  }
   function valuer(A2, inputs, opts) {
+    if (FIVE) return flatValuer(inputs);
     const o = Object.assign({}, OPTS, opts);
     const s = A2.toState(inputs), p = A2.toParams(inputs);
     const lg = (st) => 100 * Math.log(Math.max(1e-9, A2.dmg(st, p)));
@@ -142,6 +155,7 @@
      Accuracy and of the Damage Boost sum are priced at; critPts is the Critical Hit the plan expects to end with (for
      the crit-only lines) */
   function units(val, uc, ua, up, critPts) {
+    if (val.flat) return { u: val.lin, bossGenus: null, front: 1, back: 1, ci: 1 };
     const u = Object.assign({}, val.lin, critPts == null ? null : val.critLines(critPts),
       { critHit: uc * val.ci, frontCrit: uc * val.front, backCrit: uc * val.back, acc: ua, pveAcc: ua, pveDb: up, db: up, genusDb: up });
     if (!val.bossAtk) for (const id of BOSS_ATK) u[id] = 0;     // left out unless the visitor counts them (val.lin keeps the price)
@@ -150,7 +164,7 @@
   /* every line at full worth for its first point on the sheet as it stands */
   const units0 = (val) => units(val, val.critMarg(0), val.accMarg(0), val.poolMarg(0), null);
   /* a line's unit value on one board: a genus line only counts on its own board, against that genus */
-  const unitOn = (uv, board, id) => (id === 'genusDb' && uv.bossGenus !== board ? 0 : uv.u[id] || 0);
+  const unitOn = (uv, board, id) => (!FIVE && id === 'genusDb' && uv.bossGenus !== board ? 0 : uv.u[id] || 0);
   /* effective Critical Hit points a crit-group roll adds: a Critical Hit roll grows by Critical Hit increase, and
      positional crit counts by its share of hits */
   const critPts = (uv, id, roll) => (id === 'frontCrit' ? uv.front : id === 'backCrit' ? uv.back : uv.ci || 1) * roll;
@@ -192,7 +206,7 @@
   const GRID = [0, 0, 7, 3, 2];
   function enumerate(slots, grids, pnz, cb) {
     const n = slots.length; let z = 1;
-    const open = [0, 0, 0, 0];
+    const open = FIVE ? [0, 0, 0, 0, 0] : [0, 0, 0, 0];
     for (const c of slots) { z *= 1 - pnz[c]; open[c]++; }
     const cs = [], at = [], pos = [];
     // Slots of one class are alike, so only the first j of a class are ever picked and the result counts C(open, j) times.
@@ -211,14 +225,14 @@
     }
     for (let k = 1; k <= Math.min(4, n); k++) pick(0, k, 0, z);
   }
-  const lk = (idx) => [idx >> 4, (idx >> 2) & 3, (idx >> 1) & 1, idx & 1];
-  const validState = (idx) => (idx >> 4) <= 2;
+  const lk = FIVE ? (idx) => { const r = idx % 48; return [r >> 4, (r >> 2) & 3, (r >> 1) & 1, r & 1, (idx - r) / 48]; } : (idx) => [idx >> 4, (idx >> 2) & 3, (idx >> 1) & 1, idx & 1];
+  const validState = FIVE ? (idx) => ((idx % 48) >> 4) <= 2 : (idx) => (idx >> 4) <= 2;
   function openSlots(idx) {
     const c = lk(idx), out = [];
-    for (let k = 0; k < 4; k++) for (let i = c[k]; i < CLASS_N[k]; i++) out.push(k);
+    for (let k = 0; k < K; k++) for (let i = c[k]; i < CLASS_N[k]; i++) out.push(k);
     return out;
   }
-  const lockCount = (idx) => { const c = lk(idx); return c[0] + c[1] + c[2] + c[3]; };
+  const lockCount = (idx) => { const c = lk(idx); return c[0] + c[1] + c[2] + c[3] + (c[4] || 0); };
   /* best choice for one landed press: returns the value and sets pick.mask (0 = stop and keep everything) */
   const pick = { mask: 0, stop: 0 };
   function bestOf(idx, W, cs, at, k) {
@@ -324,9 +338,9 @@
   /* ---- a board as the player has it: slots[1..9] = { line, val, locked } (line '' = nothing useful) ---- */
   const blankBoard = () => { const b = [null]; for (let i = 1; i <= 9; i++) b.push({ line: '', val: 0, locked: false }); return b; };
   function boardState(slots) {
-    const c = [0, 0, 0, 0]; let dead = 0;
+    const c = FIVE ? [0, 0, 0, 0, 0] : [0, 0, 0, 0]; let dead = 0;
     for (let i = 1; i <= 9; i++) if (slots[i] && slots[i].locked) { const k = CLASSES.indexOf(SLOT_CLASS[i]); if (k < 0) dead++; else c[k]++; }
-    return { idx: c[0] * 16 + c[1] * 4 + c[2] * 2 + c[3], dead };
+    return { idx: c[0] * 16 + c[1] * 4 + c[2] * 2 + c[3] + (c[4] || 0) * 48, dead };
   }
 
   const STEPS = [0, 0.1, 0.3, 0.6, 1];   // a board's own price for a capped stat, as shares of the stat's full price
@@ -340,7 +354,7 @@
     cfg = Object.assign({ start: null, spread: 0, maxIt: 12 }, cfg);
     boards = boards || {};
     const val = cfg.val || valuer(A2, inputs, opts), u0 = units0(val), w = val.w;
-    const useful = (b, i, x) => !!x && !!LINES[x.line] && poolOf(b, SLOT_CLASS[i]).lines.indexOf(x.line) >= 0 && !(x.line === 'genusDb' && val.bossGenus !== b);
+    const useful = (b, i, x) => !!x && !!LINES[x.line] && poolOf(b, SLOT_CLASS[i]).lines.indexOf(x.line) >= 0 && !(!FIVE && x.line === 'genusDb' && val.bossGenus !== b);
     const zero = () => ({ crit: 0, acc: 0, pool: 0, other: 0 });
     const put = (t, uv, b, line, roll) => { const g = LINES[line].grp; if (g === 'crit') t.crit += critPts(uv, line, roll); else if (g === 'acc') t.acc += roll; else if (g === 'pool') t.pool += roll; else t.other += unitOn(uv, b, line) * roll; };
     // what is locked, and what is on the boards at all (crit-only lines priced at the crit they sit on now)
@@ -384,7 +398,7 @@
         }
         const fw = bm < 0 ? { cost: 0, presses: 0, v: 0, vc: 0, va: 0, vp: 0, visits: [], chain: null } : forward(sol, next, keep && cfg.spread > 0);
         const thr = [];
-        if (bm >= 0) for (let k = 0; k < 4; k++) if (lk(next)[k] < CLASS_N[k]) thr.push(Object.assign({ k, cls: CLASSES[k] }, threshold(sol.W, next, k)));
+        if (bm >= 0) for (let k = 0; k < K; k++) if (lk(next)[k] < CLASS_N[k]) thr.push(Object.assign({ k, cls: CLASSES[k] }, threshold(sol.W, next, k)));
         // would a blank board on a spare preset beat carrying on with this one?
         const started = st.idx !== 0 || st.dead > 0 || vis.length > 0;
         const fresh = started && (st.dead === 0 ? sol : solveBoard(fine, 0)).W[0] > lam * locked + best + 1e-6;
@@ -540,7 +554,7 @@
       move(b, picks[b][i], -1);
       const base = worth(t, w); let best = null, bv = 1e-9;
       for (const id of poolOf(b, SLOT_CLASS[i]).lines) {
-        if (id === 'genusDb' && val.bossGenus !== b) continue;
+        if (!FIVE && id === 'genusDb' && val.bossGenus !== b) continue;
         const pk = { line: id, roll: LINES[id].h[1] };
         move(b, pk, 1); const v = worth(t, w) - base; move(b, pk, -1);
         if (v > bv) { bv = v; best = pk; }
@@ -553,6 +567,10 @@
   const api = { ODDS, LOCK_EXTRA, KINA_PER_CRYSTAL, pressCost, LINES, BOARDS, BOARD_KEYS, SLOT_CLASS, CLASSES, CLASS_N, CLASS_SLOTS, STRIDE, NS,
     poolOf, lineName, OPTS, LEFT_OUT, BOSS_ATK, PRESS_BASE, valuer, units, units0, unitOn, critPts, classAtoms, coarsen, solveBoard, forward, threshold, lk, lockCount, openSlots, validState,
     blankBoard, boardState, plan, sweep, LADDER, LADDER_HIGH, priceFor, perfect, rng, simulate };
+  return api;
+  }
+  const api = build(null);
+  api.build = build;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.A2G = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

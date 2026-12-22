@@ -1,7 +1,13 @@
-/* Aion 2 Genus Boards: everything on screen. The maths lives in genus.js (A2G) and Damage Math's model.js (A2). */
+/* Aion 2 Genus Boards: everything on screen. The maths lives in genus.js (A2G) and Damage Math's model.js (A2).
+   "Plan for: Combat Power" keeps every part of the page and swaps the solver's table: G becomes A2GC (cp/cp.js, the
+   same solver over Combat Power weights from the CP Planner's kpd.js) and the numbers are shown in Combat Power. */
 (function () {
   'use strict';
-  const A = window.A2, Z = window.A2P, G = window.A2G, LINES = G.LINES;
+  const A = window.A2, Z = window.A2P, D = window.A2G, GC = window.A2GC || null, KP = window.A2K || null;
+  let G = D, LINES = D.LINES, MODE = 'damage';
+  const MODE_KEY = 'aion2-genus-mode';
+  const isCp = () => MODE === 'cp';
+  const noun = () => (isCp() ? 'Combat Power' : 'damage');
   const KEY = 'aion2-genus-v1', MATH_KEY = 'aion2-damage-math-v3', DEFAULT = 'paroxysmal';
   const SVGNS = 'http://www.w3.org/2000/svg';
   const $ = (id) => document.getElementById(id);
@@ -42,7 +48,7 @@
     if (a >= 1e4) return trim(n / 1e3, 0) + 'K';
     return fmtN(n);
   }
-  const fmtG = (x) => '+' + x.toFixed(x < 0.995 ? 2 : 1) + '%';
+  const fmtG = (x) => (isCp() ? '+' + fmtN(x * GC.SCALE) : '+' + x.toFixed(x < 0.995 ? 2 : 1) + '%');
   function fmtWeeks(w) {
     if (!isFinite(w)) return 'no income set';
     if (w < 0.15) return 'now';
@@ -64,14 +70,15 @@
   function fightDefaults(key) {
     const v = sheetValues(key);
     return { critBuff: key in SKILL_CRIT ? SKILL_CRIT[key] : num(v.critBuff), critRes: num(v.critRes), bossGenus: 'cogni',
-      stance: G.OPTS.stance, frontRate: G.OPTS.frontRate, backRate: G.OPTS.backRate, acc: G.OPTS.acc, block: G.OPTS.block, capWeight: G.OPTS.capWeight, bossAtk: 0 };
+      stance: D.OPTS.stance, frontRate: D.OPTS.frontRate, backRate: D.OPTS.backRate, acc: D.OPTS.acc, block: D.OPTS.block, capWeight: D.OPTS.capWeight, bossAtk: 0 };
   }
 
   /* ---------- state ---------- */
   const WEEKLY = 6500;   // a free routine (index.html, "Crystals a week")
   function defaults() {
-    const b = { v: 4, sheet: DEFAULT, budget: 100000, weekly: WEEKLY, fight: fightDefaults(DEFAULT), boards: {}, lockBoard: 'cogni' };
-    for (const k of G.BOARD_KEYS) b.boards[k] = G.blankBoard();
+    // boards holds the damage view's boards and cpBoards the Combat Power view's: the two list different lines
+    const b = { v: 4, sheet: DEFAULT, budget: 100000, weekly: WEEKLY, fight: fightDefaults(DEFAULT), boards: {}, cpBoards: {}, cp: 300000, lockBoard: 'cogni' };
+    for (const k of D.BOARD_KEYS) { b.boards[k] = D.blankBoard(); b.cpBoards[k] = D.blankBoard(); }
     return b;
   }
   function merge(d) {
@@ -91,15 +98,20 @@
     }
     if (isFinite(Number(d.budget)) && Number(d.budget) >= 0) b.budget = Number(d.budget);
     if (isFinite(Number(d.weekly)) && Number(d.weekly) >= 0 && !(old && Number(d.weekly) === 4500)) b.weekly = Number(d.weekly);
-    if (G.BOARDS[d.lockBoard]) b.lockBoard = d.lockBoard;
-    if (d.boards && typeof d.boards === 'object') for (const k of G.BOARD_KEYS) {
-      const src = d.boards[k]; if (!Array.isArray(src)) continue;
-      for (let i = 1; i <= 9; i++) {
-        const x = src[i]; if (!x) continue;
-        const ok = LINES[x.line] && G.poolOf(k, G.SLOT_CLASS[i]).lines.indexOf(x.line) >= 0;
-        b.boards[k][i] = { line: ok ? x.line : '', val: ok ? Math.max(0, num(x.val)) : 0, locked: !!x.locked };
+    if (D.BOARDS[d.lockBoard]) b.lockBoard = d.lockBoard;
+    if (isFinite(Number(d.cp)) && Number(d.cp) >= 50000 && Number(d.cp) <= 600000) b.cp = Number(d.cp);
+    const read = (from, to, S) => {
+      if (from && typeof from === 'object') for (const k of S.BOARD_KEYS) {
+        const src = from[k]; if (!Array.isArray(src)) continue;
+        for (let i = 1; i <= 9; i++) {
+          const x = src[i]; if (!x) continue;
+          const ok = S.LINES[x.line] && S.poolOf(k, S.SLOT_CLASS[i]).lines.indexOf(x.line) >= 0;
+          to[k][i] = { line: ok ? x.line : '', val: ok ? Math.max(0, num(x.val)) : 0, locked: !!x.locked };
+        }
       }
-    }
+    };
+    read(d.boards, b.boards, D);
+    if (GC) read(d.cpBoards, b.cpBoards, GC);
     return b;
   }
   let st = defaults();
@@ -108,9 +120,11 @@
   function save() { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* storage can be unavailable */ } }, 400); }
 
   /* ---------- compute: a ladder of prices (slow, in slices), then the plan at the budget's price ---------- */
-  const RUNGS = G.LADDER.concat(G.LADDER_HIGH);
+  const RUNGS = D.LADDER.concat(D.LADDER_HIGH);
+  const myBoards = () => (isCp() ? st.cpBoards : st.boards);
   let job = 0, runT = 0, SW = { key: '', pts: [], from: null };
   function ctx() {
+    if (isCp()) { KP.tune(st.cp); return { inputs: GC.inputsFor(KP.CPL), opts: {} }; }
     const f = st.fight;
     return {
       inputs: Object.assign({}, sheetValues(st.sheet), { critBuff: f.critBuff, critRes: f.critRes }),
@@ -119,7 +133,7 @@
   }
   function schedule() { save(); document.body.classList.add('busy'); clearTimeout(runT); runT = setTimeout(run, 160); }
   function run() {
-    const id = ++job, c = ctx(), key = JSON.stringify([c.inputs, c.opts, st.boards]);
+    const id = ++job, c = ctx(), key = JSON.stringify([MODE, c.inputs, c.opts, myBoards()]);
     const finish = () => {
       if (id !== job) return;
       const pts = SW.pts, b = Math.max(0, st.budget), top = pts[pts.length - 1];
@@ -127,7 +141,7 @@
       // past the ladder's base the plan starts from the rung below, as the ladder itself does
       let start = null;
       if (lam > G.LADDER[G.LADDER.length - 1]) for (const q of pts) if (q.lam <= lam) start = q.next;
-      const plan = G.plan(A, c.inputs, c.opts, lam, st.boards, { spread: 600, start });
+      const plan = G.plan(A, c.inputs, c.opts, lam, myBoards(), { spread: 600, start });
       // over: the budget is past the dearest plan there is, so part of it has nothing to buy
       // The plan prices Critical Hit on the average board, which can edge a fraction past the best single set, so the
       // ceiling shown is never below what a plan reaches.
@@ -145,7 +159,7 @@
     (function step() {
       if (id !== job) return;
       if (!more()) { finish(); return; }
-      const lam = RUNGS[sw.pts.length], r = G.plan(A, c.inputs, c.opts, lam, st.boards, { start: sw.from, val });
+      const lam = RUNGS[sw.pts.length], r = G.plan(A, c.inputs, c.opts, lam, myBoards(), { start: sw.from, val });
       // keep the ladder rising: a rung may not cost or gain less than the one below it
       const prev = sw.pts[sw.pts.length - 1];
       sw.pts.push({ lam, cost: prev ? Math.max(prev.cost, r.cost) : r.cost, total: prev ? Math.max(prev.total, r.total) : r.total, locked: r.locked, next: r.next });
@@ -169,13 +183,13 @@
     if (!C) return;
     renderHero(); renderTiles(); renderCurve(); renderBudgetTbl(); renderLocks(); renderVerdicts(); renderLines(); renderDerived();
   }
-  const started = () => G.BOARD_KEYS.some((b) => st.boards[b].some((x) => x && (x.locked || x.line)));
+  const started = () => G.BOARD_KEYS.some((b) => myBoards()[b].some((x) => x && (x.locked || x.line)));
   const weeksFor = (cost) => (st.weekly > 0 ? cost / st.weekly : Infinity);
 
   function renderHero() {
     const p = C.plan, share = p.total / C.perf.total;
     $('heroK').textContent = 'With ' + fmtN(st.budget) + (started() ? ' more' : '') + ' Soul Crystals';
-    clear($('heroV')).append(h('b', null, fmtG(p.total)), ' damage, ', h('b', null, Math.round(share * 100) + '%'), ' of a perfect set of boards');
+    clear($('heroV')).append(h('b', null, fmtG(p.total)), ' ' + noun() + ', ', h('b', null, Math.round(share * 100) + '%'), ' of a perfect set of boards');
     const today = p.val.w < 1 ? fmtG(p.real) + ' in today\u2019s fight, with Critical Hit and Accuracy at full. ' : '';
     const spare = C.over ? 'The plan spends about ' + fmtC(p.cost) + ' of them. By then every slot holds out for the top 1% of rolls on its best line, so the rest has nothing to buy. ' : '';
     $('heroS').textContent = today + spare + (p.cost < 1 ? 'Nothing left worth a press at this budget.'
@@ -185,14 +199,14 @@
   function renderTiles() {
     const p = C.plan, share = p.total / C.perf.total;
     clear($('tiles')).append(
-      tile(p.val.w < 1 ? 'Damage, counted' : 'Damage from Genus', fmtG(p.total), (p.val.w < 1 ? 'Critical Hit and Accuracy at ' + Math.round(p.val.w * 100) + '%. ' : '') + (p.now > 0.005 ? fmtG(p.now) + ' on the boards now' : 'From blank boards')),
+      tile(isCp() ? 'Combat Power from Genus' : p.val.w < 1 ? 'Damage, counted' : 'Damage from Genus', fmtG(p.total), (p.val.w < 1 ? 'Critical Hit and Accuracy at ' + Math.round(p.val.w * 100) + '%. ' : '') + (p.now > 0.005 ? fmtG(p.now) + ' on the boards now' : 'From blank boards')),
       tile('Of a perfect set', Math.round(share * 100) + '%', 'perfect is ' + fmtG(C.perf.total)),
       tile('Soul Crystals', fmtC(p.cost), p.spread && p.cost > 0 ? '4 runs in 5 land between ' + fmtC(p.spread.lo) + ' and ' + fmtC(p.spread.hi) : 'nothing left to spend'),
       tile('Kinah', fmtK(p.kina), '250 for each crystal'),
       tile('Time', fmtWeeks(weeksFor(p.cost)), 'at ' + fmtN(st.weekly) + ' crystals a week'),
-      tile('Damage today', fmtG(p.real), 'every line at full, on this sheet')
+      isCp() ? tile('Presses', fmtN(p.presses), 'on all five boards') : tile('Damage today', fmtG(p.real), 'every line at full, on this sheet')
     );
-    $('planNote').textContent = 'Your luck moves the bill, not the rules: follow the lock table and stop when a board\'s card says so. This plan pays up to ' + fmtC(C.lam) + ' crystals for its last and dearest 1% of damage.';
+    $('planNote').textContent = 'Your luck moves the bill, not the rules: follow the lock table and stop when a board\'s card says so. This plan pays up to ' + (isCp() ? trim(C.lam / GC.SCALE, C.lam / GC.SCALE < 10 ? 1 : 0) + ' crystals for its last and dearest point of Combat Power.' : fmtC(C.lam) + ' crystals for its last and dearest 1% of damage.');
   }
 
   function renderCurve() {
@@ -247,21 +261,24 @@
   }
   const linesOf = (b, cls, unit) => G.poolOf(b, cls).lines.filter((id) => unit(id) > 0).sort((x, y) => unit(y) * LINES[y].h[1] - unit(x) * LINES[x].h[1]);
 
+  /* a line's name; in the Combat Power view a line whose Global range is an estimate carries a mark */
+  const nameOf = (id, b) => G.lineName(id, b) + (isCp() && LINES[id].est ? ' *' : '');
   function renderLocks() {
     const tabs = clear($('lockTabs'));
     for (const b of G.BOARD_KEYS) tabs.append(h('button', { class: 'tab', type: 'button', role: 'tab', 'aria-selected': b === st.lockBoard ? 'true' : 'false', onclick: () => { st.lockBoard = b; save(); renderLocks(); } }, G.BOARDS[b].name));
+    const NK = G.CLASSES.length, KS = G.CLASSES.map((x, i) => i);
     const b = st.lockBoard, pb = C.plan.per[b], W = pb.sol.W, tbl = $('lockTbl'), head = clear(tbl.tHead), body = clear(tbl.tBodies[0]);
     // average the thresholds over the states the plan passes through, by slots locked
     const acc = {};
     for (const vz of pb.fw.visits) {
       const n = G.lockCount(vz.idx) + pb.state.dead, c = G.lk(vz.idx);
-      for (let k = 0; k < 4; k++) if (c[k] < G.CLASS_N[k]) {
+      for (let k = 0; k < NK; k++) if (c[k] < G.CLASS_N[k]) {
         const a = acc[n + ':' + k] || (acc[n + ':' + k] = { s: 0, w: 0 });
         a.s += vz.weight * G.threshold(W, vz.idx, k).min; a.w += vz.weight;
       }
     }
-    const counts = []; for (let n = 0; n <= 8; n++) if ([0, 1, 2, 3].some((k) => acc[n + ':' + k])) counts.push(n);
-    for (const n of counts) for (let k = 0; k < 4; k++) {
+    const counts = []; for (let n = 0; n <= 8; n++) if (KS.some((k) => acc[n + ':' + k])) counts.push(n);
+    for (const n of counts) for (let k = 0; k < NK; k++) {
       if (acc[n + ':' + k]) continue;
       const a = { s: 0, w: 0 };
       for (let idx = 0; idx < G.NS; idx++) if (G.validState(idx) && G.lockCount(idx) + pb.state.dead === n && G.lk(idx)[k] < G.CLASS_N[k] && W[idx] > 0) { a.s += G.threshold(W, idx, k).min; a.w += 1; }
@@ -269,12 +286,12 @@
     }
     if (!counts.length) { body.append(h('tr', null, h('td', { class: 'dim' }, pb.press ? 'Nothing left to roll for on this board.' : 'This board is finished at your budget: no press is worth its cost.'))); return; }
     head.append(h('tr', null, h('th', null, 'Slot'), h('th', null, 'Line'), counts.map((n) => h('th', { class: 'r' }, n === 0 ? 'No locks' : n + (n === 1 ? ' lock' : ' locks')))));
-    for (let k = 0; k < 4; k++) {
+    for (const k of KS) {
       const cls = G.CLASSES[k]; let first = true;
       for (const id of linesOf(b, cls, pb.unit).slice(0, 6)) {
         const cells = counts.map((n) => { const a = acc[n + ':' + k]; return a ? lockCell(a.s / a.w, id, pb.unit(id)) : { cls: 'na', text: '' }; });
         if (!cells.some((c) => c.cls === 'h' || c.cls === 'u' || c.cls === 'any')) continue;   // never worth a lock: leave the row out
-        body.append(h('tr', { class: first ? 'slot-first' : null }, h('td', { class: 'slot' }, first ? G.CLASS_SLOTS[cls] : ''), h('td', null, G.lineName(id, b)),
+        body.append(h('tr', { class: first ? 'slot-first' : null }, h('td', { class: 'slot' }, first ? G.CLASS_SLOTS[cls] : ''), h('td', null, nameOf(id, b)),
           cells.map((c) => h('td', { class: 'r ' + c.cls }, c.text))));
         first = false;
       }
@@ -289,10 +306,12 @@
     let max = 0; const rows = [];
     const push = (slot, b, cls) => {
       const unit = (id) => G.unitOn(uv, b, id), pool = G.poolOf(b, cls);
-      linesOf(b, cls, unit).forEach((id, i) => { const v = unit(id) * LINES[id].h[1]; if (v < 0.03) return; max = Math.max(max, v); rows.push({ slot, first: i === 0, name: G.lineName(id, b), top: rollText(id, LINES[id].h[1]), v, p: 0.2 / pool.size }); });
+      linesOf(b, cls, unit).forEach((id, i) => { const v = unit(id) * LINES[id].h[1]; if (v < 0.03) return; max = Math.max(max, v); rows.push({ slot, first: i === 0, name: nameOf(id, b), top: rollText(id, LINES[id].h[1]), v, p: 0.2 / pool.size }); });
     };
     for (const b of G.BOARD_KEYS) push('Slot 4, ' + G.BOARDS[b].name, b, 's4');
-    push('Slots 3, 6 and 9', 'cogni', 's369'); push('Slots 1 and 5', 'cogni', 's15'); push('Slot 7', 'cogni', 's7');
+    if (isCp()) for (const b of G.BOARD_KEYS) push('Slot 7, ' + G.BOARDS[b].name, b, 's7');
+    push('Slots 3, 6 and 9', 'cogni', 's369'); push('Slots 1 and 5', 'cogni', 's15');
+    if (isCp()) push('Slots 2 and 8', 'cogni', 's28'); else push('Slot 7', 'cogni', 's7');
     let last = '';
     for (const r of rows) {
       tb.append(h('tr', { class: r.slot !== last ? 'slot-first' : null },
@@ -304,6 +323,7 @@
   }
 
   function renderDerived() {
+    if (isCp()) return;
     const p = C.plan, v = p.val, head = v.critHead, n = clear($('derived'));
     const have = num(C.inputs.critRating) + num(C.inputs.critBuff);
     if (C.inputs.critMode === 'manual') n.append('This sheet has its crit rate typed in: ', h('b', null, Math.round(v.critRate * 100) + '%'), '. ');
@@ -323,13 +343,13 @@
       const rows = [];
       const slotsEl = h('div', { class: 'slots' });
       for (let i = 1; i <= 9; i++) {
-        const cls = G.SLOT_CLASS[i], pool = G.poolOf(b, cls), sl = st.boards[b][i];
-        const sel = h('select', { 'aria-label': G.BOARDS[b].name + ' slot ' + i + ' line' }, h('option', { value: '' }, cls === 's28' ? 'Defensive line' : 'Nothing useful'),
-          pool.lines.map((id) => h('option', { value: id }, G.lineName(id, b))));
+        const cls = G.SLOT_CLASS[i], pool = G.poolOf(b, cls), sl = myBoards()[b][i];
+        const sel = h('select', { 'aria-label': G.BOARDS[b].name + ' slot ' + i + ' line' }, h('option', { value: '' }, !pool.lines.length ? 'Defensive line' : 'Nothing useful'),
+          pool.lines.map((id) => h('option', { value: id }, nameOf(id, b))));
         const val = h('input', { type: 'number', min: '0', step: 'any', inputmode: 'decimal', 'aria-label': G.BOARDS[b].name + ' slot ' + i + ' value' });
         const lock = h('input', { type: 'checkbox' });
         const row = h('div', { class: 'slot' }, h('span', { class: 'sn' }, i), sel, val, h('label', null, lock, 'Locked'));
-        if (cls === 's28') sel.disabled = true;
+        if (!pool.lines.length) sel.disabled = true;
         sel.addEventListener('change', () => { sl.line = sel.value; if (sl.line && !(sl.val > 0)) sl.val = LINES[sl.line].u[1]; if (!sl.line) sl.val = 0; syncRow(); schedule(); });
         val.addEventListener('input', () => { sl.val = Math.max(0, num(val.value)); schedule(); });
         lock.addEventListener('change', () => { sl.locked = lock.checked; syncRow(); schedule(); });
@@ -339,7 +359,7 @@
       const verdict = h('div', { class: 'verdict' });
       const card = h('div', { class: 'bcard' },
         h('div', { class: 'bcard-top' }, h('h3', null, G.BOARDS[b].name),
-          h('button', { class: 'btn sm', type: 'button', onclick: () => { const fresh = G.blankBoard(); for (let i = 1; i <= 9; i++) Object.assign(st.boards[b][i], fresh[i]); rows.forEach((f) => f()); schedule(); } }, 'Clear')),
+          h('button', { class: 'btn sm', type: 'button', onclick: () => { const fresh = G.blankBoard(); for (let i = 1; i <= 9; i++) Object.assign(myBoards()[b][i], fresh[i]); rows.forEach((f) => f()); schedule(); } }, 'Clear')),
         slotsEl, verdict);
       cards[b] = { verdict };
       host.append(card);
@@ -348,7 +368,7 @@
   const slotList = (a) => (a.length === 1 ? 'slot ' + a[0] : 'slots ' + a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
   function renderVerdicts() {
     for (const b of G.BOARD_KEYS) {
-      const pb = C.plan.per[b], v = clear(cards[b].verdict), sl = st.boards[b];
+      const pb = C.plan.per[b], v = clear(cards[b].verdict), sl = myBoards()[b];
       const blank = !sl.some((x) => x && (x.locked || x.line)), showing = sl.some((x, i) => i && x && !x.locked && x.line);
       v.className = 'verdict' + (pb.press ? '' : ' done');
       if (!pb.press) {
@@ -356,11 +376,11 @@
         v.append(h('p', null, blank ? 'Raise the budget to bring this board into the plan.' : 'One more press costs ' + fmtN(G.pressCost(G.lockCount(pb.state.idx) + pb.state.dead)) + ' crystals and is not likely to pay for itself.'));
       } else {
         v.append(h('p', { class: 'do' }, pb.lockNow.length ? 'Lock ' + slotList(pb.lockNow) + ', then press.' : showing ? 'Press. Nothing showing is worth a lock.' : blank ? 'Press with nothing locked.' : 'Keep pressing.'));
-        v.append(h('p', null, 'About ' + fmtC(pb.cost) + ' crystals left on this board, for ' + fmtG(pb.gain) + ' more damage.'));
+        v.append(h('p', null, 'About ' + fmtC(pb.cost) + ' crystals left on this board, for ' + fmtG(pb.gain) + ' more ' + noun() + '.'));
         const items = [];
         for (const t of pb.thr) {
           const parts = [];
-          for (const id of linesOf(b, t.cls, pb.unit).slice(0, 4)) { const c = lockCell(t.min, id, pb.unit(id)); if (c.cls !== 'no') parts.push([G.lineName(id, b) + ' ', h('b', null, c.text === 'any' ? 'any roll' : c.text + ' or more')]); }
+          for (const id of linesOf(b, t.cls, pb.unit).slice(0, 4)) { const c = lockCell(t.min, id, pb.unit(id)); if (c.cls !== 'no') parts.push([nameOf(id, b) + ' ', h('b', null, c.text === 'any' ? 'any roll' : c.text + ' or more')]); }
           if (parts.length) items.push(h('li', null, G.CLASS_SLOTS[t.cls] + ': ', parts.map((x, i) => [i ? ', ' : '', x])));
         }
         if (items.length) v.append(h('p', null, 'On the next presses, lock:'), h('ul', null, items));
@@ -373,7 +393,7 @@
   const FIELDS = ['critBuff', 'critRes', 'acc', 'block', 'capWeight', 'frontRate', 'backRate'], PCT = ['capWeight', 'frontRate', 'backRate'];
   function syncRail() {
     $('sheet').value = st.sheet;
-    $('f-budget').value = st.budget; $('f-weekly').value = st.weekly;
+    $('f-budget').value = st.budget; $('f-weekly').value = st.weekly; $('f-cp').value = st.cp;
     for (const k of FIELDS) $('f-' + k).value = st.fight[k];
     $('f-bossGenus').value = st.fight.bossGenus; $('f-stance').value = st.fight.stance; $('f-bossAtk').value = st.fight.bossAtk ? '1' : '0';
     const pz = Z.PRESETS[st.sheet];
@@ -386,6 +406,7 @@
     sel.addEventListener('change', () => { st.sheet = sel.value; st.fight = fightDefaults(st.sheet); syncRail(); schedule(); });
     $('f-budget').addEventListener('input', (e) => { st.budget = Math.max(0, num(e.target.value)); schedule(); });
     $('f-weekly').addEventListener('input', (e) => { st.weekly = Math.max(0, num(e.target.value)); schedule(); });
+    $('f-cp').addEventListener('input', (e) => { const x = num(e.target.value); if (x >= 50000 && x <= 600000) { st.cp = x; schedule(); } });
     for (const k of FIELDS) $('f-' + k).addEventListener('input', (e) => { let x = Math.max(0, num(e.target.value)); if (PCT.indexOf(k) >= 0) x = Math.min(100, x); st.fight[k] = x; schedule(); });
     $('f-bossGenus').addEventListener('change', (e) => { st.fight.bossGenus = e.target.value; schedule(); });
     $('f-stance').addEventListener('change', (e) => { st.fight.stance = e.target.value; schedule(); });
@@ -398,7 +419,22 @@
     let loaded = null;
     try { loaded = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { loaded = null; }
     st = merge(loaded);
-    buildRail(); buildBoards(); schedule();
+    buildRail();
+    let m = null;
+    try { m = new URLSearchParams(location.search).get('mode') || localStorage.getItem(MODE_KEY); } catch (e) { m = null; }
+    for (const btn of document.querySelectorAll('#mode [data-mode]')) btn.addEventListener('click', () => setMode(btn.getAttribute('data-mode'), true));
+    setMode(m === 'cp' ? 'cp' : 'damage', false);
+  }
+  /* the switch: the same page over the other table of lines */
+  function setMode(m, keep) {
+    MODE = m === 'cp' && GC && KP ? 'cp' : 'damage';
+    G = isCp() ? GC : D; LINES = G.LINES;
+    document.body.classList.toggle('mode-cp', isCp());
+    for (const btn of document.querySelectorAll('#mode [data-mode]')) btn.setAttribute('aria-pressed', btn.getAttribute('data-mode') === MODE ? 'true' : 'false');
+    if (keep) try { localStorage.setItem(MODE_KEY, MODE); } catch (e) { /* storage can be unavailable */ }
+    C = null;
+    $('heroV').textContent = 'Working it out\u2026'; $('heroS').textContent = '\u00a0';
+    buildBoards(); schedule();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();

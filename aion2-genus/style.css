@@ -67,3 +67,10 @@ h3 + .src { margin-top: 0; }
   .slot { grid-template-columns: 16px minmax(0, 1fr) 62px auto; }
   .slot input[type="number"] { width: 62px; }
 }
+
+/* ---------- the "Plan for" switch in the masthead, and the text only one plan shows ---------- */
+.mode { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 14px 0 4px; }
+.mode-k { font-size: .7rem; letter-spacing: .12em; text-transform: uppercase; color: var(--mast-muted); margin-right: 4px; }
+.mode .tab { background: transparent; border: 1px solid var(--mast-line); border-radius: 99px; padding: 5px 16px; min-height: 34px; font-size: .9rem; cursor: pointer; color: inherit; }
+.mode .tab[aria-pressed="true"] { border-color: var(--mast-accent); color: var(--mast-accent); background: rgba(255, 255, 255, .08); font-weight: 600; }
+body:not(.mode-cp) .only-cp, body.mode-cp .only-dmg { display: none; }

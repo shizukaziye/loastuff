@@ -17,8 +17,7 @@
 <link rel="stylesheet" href="/shared/tokens.css?v=1">
 <link rel="preload" href="/aion2-damage-math/fonts/marcellus-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/aion2-damage-math/style.css?v=1">
-<link rel="stylesheet" href="style.css?v=2">
-<link rel="stylesheet" href="cp/style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 
@@ -27,7 +26,7 @@
     <div>
       <p class="eyebrow">Genus Insight · Global client · PvE · Insight 10</p>
       <h1>Aion 2 Genus Boards</h1>
-      <p class="lede">A perfect set of boards costs millions of Soul Crystals. Most of its damage costs a small part of that. Set a budget and this page works out which lines to lock, when to lock them and when to stop.</p>
+      <p class="lede">A perfect set of boards costs millions of Soul Crystals. Most of its <span class="only-dmg">damage</span><span class="only-cp">Combat Power</span> costs a small part of that. Set a budget and this page works out which lines to lock, when to lock them and when to stop.</p>
       <div class="mode" id="mode" role="group" aria-label="Plan for">
         <span class="mode-k">Plan for</span>
         <button class="tab" type="button" data-mode="damage" aria-pressed="true">Damage</button>
@@ -50,14 +49,19 @@
   </nav>
 </header>
 
-<main class="layout" id="dmgView">
+<main class="layout">
   <aside class="rail" aria-label="Your plan">
     <div class="rail-head">
       <h2>Your plan</h2>
-      <div class="row">
+      <div class="row only-dmg">
         <select id="sheet" aria-label="Character sheet"></select>
       </div>
-      <p class="rail-note" id="sheetNote"></p>
+      <p class="rail-note only-dmg" id="sheetNote"></p>
+      <div class="fld only-cp">
+        <label for="f-cp">Your Combat Power</label>
+        <span class="inp"><input type="number" id="f-cp" min="50000" max="600000" step="1000" inputmode="numeric"></span>
+        <p class="hint">Sets what each stat is worth: a stronger character gets more Combat Power from the same line. The weights are the <a href="/aion2-planner/">CP Planner</a>'s.</p>
+      </div>
     </div>
     <details class="grp" open>
       <summary>Budget</summary>
@@ -78,7 +82,7 @@
         </div>
       </div>
     </details>
-    <details class="grp" open>
+    <details class="grp only-dmg" open>
       <summary>The fight</summary>
       <div class="grp-body">
         <div class="fld">
@@ -151,14 +155,14 @@
     <section id="plan">
       <div class="sec-head">
         <h2>What the crystals buy</h2>
-        <p>The line shows the damage each budget buys when every lock is chosen well. It bends early: the last tenth of a perfect board costs more than the first nine tenths.</p>
+        <p>The line shows the <span class="only-dmg">damage</span><span class="only-cp">Combat Power</span> each budget buys when every lock is chosen well. It bends early: the last tenth of a perfect board costs more than the first nine tenths.</p>
       </div>
       <div class="panel">
         <div class="tiles" id="tiles"></div>
         <div class="chart-wrap"><svg id="curve" viewBox="0 0 720 300" role="img" aria-label="Share of a perfect board's damage by Soul Crystals spent"></svg></div>
         <div class="tbl-wrap">
           <table id="budgetTbl">
-            <thead><tr><th>Soul Crystals</th><th class="r">Damage</th><th class="r">Of a perfect board</th><th class="r">Kinah</th><th class="r">Time</th></tr></thead>
+            <thead><tr><th>Soul Crystals</th><th class="r"><span class="only-dmg">Damage</span><span class="only-cp">Combat Power</span></th><th class="r">Of a perfect board</th><th class="r">Kinah</th><th class="r">Time</th></tr></thead>
             <tbody></tbody>
           </table>
         </div>
@@ -179,7 +183,7 @@
             <tbody></tbody>
           </table>
         </div>
-        <p class="note"><span class="key-h">Orange</span> needs a Heroic roll, <span class="key-u">gold</span> a Unique one. <b>any</b> means lock it at any Unique or Heroic value. A dash means leave it: no roll is worth the lock at that stage. Leave slots 2 and 8 open; they roll nothing that adds damage. These are averages over the ways a board can fill; the cards below give the exact number for a board as it stands.</p>
+        <p class="note"><span class="key-h">Orange</span> needs a Heroic roll, <span class="key-u">gold</span> a Unique one. <b>any</b> means lock it at any Unique or Heroic value. A dash means leave it: no roll is worth the lock at that stage. <span class="only-dmg">Leave slots 2 and 8 open; they roll nothing that adds damage.</span><span class="only-cp">A line marked * has a range on Global that is an estimate, not read in game.</span> These are averages over the ways a board can fill; the cards below give the exact number for a board as it stands.</p>
       </div>
     </section>
 
@@ -194,16 +198,17 @@
     <section id="lines">
       <div class="sec-head">
         <h2>What each line is worth</h2>
-        <p>Damage from every line at its top Heroic roll, on this sheet. The chance is for one press to land that line at Unique or Heroic.</p>
+        <p><span class="only-dmg">Damage from every line at its top Heroic roll, on this sheet.</span><span class="only-cp">Combat Power from every line at its top Heroic roll, at your Combat Power.</span> The chance is for one press to land that line at Unique or Heroic.</p>
       </div>
       <div class="panel">
         <div class="tbl-wrap">
           <table id="lineTbl">
-            <thead><tr><th>Slot</th><th>Line</th><th class="r">Top roll</th><th>Damage at the top roll</th><th class="r">Chance a press</th></tr></thead>
+            <thead><tr><th>Slot</th><th>Line</th><th class="r">Top roll</th><th><span class="only-dmg">Damage</span><span class="only-cp">Combat Power</span> at the top roll</th><th class="r">Chance a press</th></tr></thead>
             <tbody></tbody>
           </table>
         </div>
-        <p class="note">Critical Hit, Accuracy and Damage Boost lines are priced at their average over your plan, because each one makes the next worth less. Critical Hit and Accuracy are then counted at the share you set on the left. Critical Damage Boost and Critical Attack are priced at the crit rate your plan ends with. Lines that add no damage on this sheet are left out.</p>
+        <p class="only-dmg note">Critical Hit, Accuracy and Damage Boost lines are priced at their average over your plan, because each one makes the next worth less. Critical Hit and Accuracy are then counted at the share you set on the left. Critical Damage Boost and Critical Attack are priced at the crit rate your plan ends with. Lines that add no damage on this sheet are left out.</p>
+        <p class="note only-cp">A line is worth its weight times its roll: Combat Power has no caps and no shared sums. Lines with no Combat Power figure are left out. A line marked * has a range on Global that is an estimate.</p>
       </div>
     </section>
 
@@ -225,16 +230,25 @@
       </div>
       <div class="prose">
         <p><strong>The odds.</strong> At Insight 10 each slot rolls Heroic 5% of the time and Unique 15%. The game picks the grade first, then draws one line from the slot's list for that grade, each as likely as the next, then a value evenly from the line's range: ten lines in slots 1, 3, 5, 6 and 9, twelve in slots 2 and 8, and fourteen in slots 4 and 7 (twelve on the Special board). So one named line at Heroic is one press in 200 on most slots and one in 280 on slot 4.</p>
-        <p><strong>The choice.</strong> After a press you can stop and keep the board, press again, or lock some lines and press again. The page weighs each choice with one price: the Soul Crystals you would pay for +1% damage. A line is worth a lock when its damage, at that price, beats what the lock adds to every press still to come. Your budget sets the price, and the page solves every board state exactly from there.</p>
-        <p><strong>Damage.</strong> Each line is priced on your sheet with the <a href="/aion2-damage-math/">Damage Math</a> model. Pick "My Damage Math sheet" to use the sheet you saved there.</p>
-        <p><strong>Critical Hit.</strong> Every 10 points above the boss's Critical Hit Resist is 1% crit, up to 50%. Past that a point is worth nothing, so the plan stops buying crit lines at the cap. A Critical Hit line grows by your Critical Hit increase (Precision and Death), so a 30 roll on a sheet with 17% is 35 points. A Front or Back Attack Critical Hit line is added after the increase and counts only on hits from that side.</p>
-        <p><strong>Accuracy.</strong> A hit from the front or side is parried when your Accuracy is below the boss's Block: about 6.7% of hits for each 100 you are short, up to 80%. A parried hit deals about half its damage. Hits from behind are never parried. So closing a gap of 200 from the front is worth about 6% damage, and Accuracy past the boss's Block is worth nothing. Accuracy Bonus and PvE Accuracy both count. The page starts with your Accuracy level with the boss: in fight logs Eternal Ludra parries about 1 hit in 100, and players with 300 or more Accuracy on their gear were almost never parried. Type your Accuracy if you are parried more than that.</p>
-        <p><strong>Half for capped stats.</strong> Critical Hit and Accuracy count at half their damage when the page chooses what to lock. Both are worth nothing once you pass the cap, and each gear upgrade moves you closer to it. The headline shows the counted figure; "Damage today" shows every line at full.</p>
-        <p><strong>Front and back.</strong> You fight from one side. A front line counts on the share of hits you land from the front, 85% when you play the front. A back line counts on the rest. Play the back and it is 70% from behind, 30% from the front.</p>
+        <p><strong>The choice.</strong> After a press you can stop and keep the board, press again, or lock some lines and press again. The page weighs each choice with one price: the Soul Crystals you would pay for <span class="only-dmg">+1% damage</span><span class="only-cp">one more point of Combat Power</span>. A line is worth a lock when its worth, at that price, beats what the lock adds to every press still to come. Your budget sets the price, and the page solves every board state exactly from there.</p>
+        <p class="only-cp"><strong>Combat Power.</strong> Each line is priced with the <a href="/aion2-planner/">CP Planner</a>'s weights for the Combat Power you type, and the price the page weighs choices with is the Soul Crystals you would pay for one more point. Nothing is capped or shared, so a line is worth its weight times its roll. The weights are a fit on 30 characters, usually within 10%.</p>
+        <p class="only-dmg"><strong>Damage.</strong> Each line is priced on your sheet with the <a href="/aion2-damage-math/">Damage Math</a> model. Pick "My Damage Math sheet" to use the sheet you saved there.</p>
+        <p class="only-dmg"><strong>Critical Hit.</strong> Every 10 points above the boss's Critical Hit Resist is 1% crit, up to 50%. Past that a point is worth nothing, so the plan stops buying crit lines at the cap. A Critical Hit line grows by your Critical Hit increase (Precision and Death), so a 30 roll on a sheet with 17% is 35 points. A Front or Back Attack Critical Hit line is added after the increase and counts only on hits from that side.</p>
+        <p class="only-dmg"><strong>Accuracy.</strong> A hit from the front or side is parried when your Accuracy is below the boss's Block: about 6.7% of hits for each 100 you are short, up to 80%. A parried hit deals about half its damage. Hits from behind are never parried. So closing a gap of 200 from the front is worth about 6% damage, and Accuracy past the boss's Block is worth nothing. Accuracy Bonus and PvE Accuracy both count. The page starts with your Accuracy level with the boss: in fight logs Eternal Ludra parries about 1 hit in 100, and players with 300 or more Accuracy on their gear were almost never parried. Type your Accuracy if you are parried more than that.</p>
+        <p class="only-dmg"><strong>Half for capped stats.</strong> Critical Hit and Accuracy count at half their damage when the page chooses what to lock. Both are worth nothing once you pass the cap, and each gear upgrade moves you closer to it. The headline shows the counted figure; "Damage today" shows every line at full.</p>
+        <p class="only-dmg"><strong>Front and back.</strong> You fight from one side. A front line counts on the share of hits you land from the front, 85% when you play the front. A back line counts on the rest. Play the back and it is 70% from behind, 30% from the front.</p>
         <p><strong>Crystals a week.</strong> A free routine brings about 6,500 a week: Odylium Repository runs, Substance Morph, the Festival shop and the attendance board. Each character can also buy three Hidden Cube keys a day for 50 Quna each, and a keyed cube pays 1,000 crystals. That is about 27,500 a week on one character. This is an estimate from late November 2026; it sets the time only, so type your own number.</p>
       </div>
-      <h3>What the page assumes</h3>
-      <ul class="src">
+      <h3 class="only-cp">What the Combat Power plan assumes</h3>
+      <ul class="src only-cp">
+        <li>Every board is at Insight 10, and lines below Unique grade count as nothing.</li>
+        <li>The damage lines and their ranges are the same ones the damage plan uses.</li>
+        <li>Estimates, marked *: nobody publishes the Global ranges of the defence lines in slots 2, 7 and 8, or of HP, MP, Block and Evasion. Flat ones use NCSOFT's Korean ranges for the same line; percent ones use the range of the slot 4 line they mirror. They will be replaced as they are read in game.</li>
+        <li>Counted as nothing, because no Combat Power figure has been read for them: each board's own genus Damage Boost and Tolerance, Power Shard Damage Bonus, Status Effect lines, Multi-hit Resist, Regeneration Penetration, Front and Back Attack Critical Hit Resist, and Front and Back Attack Damage Tolerance.</li>
+        <li>Your boards here are kept apart from the damage plan's, because the two list different lines.</li>
+      </ul>
+      <h3 class="only-dmg">What the page assumes</h3>
+      <ul class="only-dmg src">
         <li>Every board is at Insight 10. Do not lock anything before then. A board needs 250,000 Insight experience to get there and a press gives 100, so that is at most 2,500 presses, 10,000 crystals with nothing locked, less what your pets add.</li>
         <li>The built-in sheets fight Ludra at 65% Damage Tolerance and 10,000 Defense. Nobody has published Ludra's; these come from the tier below it, where Aion 2 Maps measured 58 to 68% and 8,600 to 10,300. High tolerance makes every Damage Boost line worth more, so check your own in Damage Math.</li>
         <li>Rolls fall evenly inside a grade's range. NCSOFT says so in the odds it publishes for the Korean service; the Global client is taken to do the same.</li>
@@ -277,63 +291,6 @@
   </div>
 </main>
 
-<main class="dv-wrap" id="cpView" hidden>
-  <form class="panel dv-form" id="cp-form" autocomplete="off">
-    <div class="who">
-      <label for="cp-name">Character (optional, fills in Combat Power)</label>
-      <input type="text" id="cp-name" spellcheck="false" maxlength="24" placeholder="Name">
-      <label class="sr" for="cp-server">Server</label>
-      <select id="cp-server"></select>
-    </div>
-    <button class="btn go" type="submit" id="cp-go">Read character</button>
-    <p class="dv-note" id="cp-note" role="status"></p>
-  </form>
-
-  <section class="panel dv-board">
-    <div class="ctrl-row">
-      <label class="ctrl" for="cp-cp">Combat Power
-        <input type="number" id="cp-cp" min="50000" max="600000" step="1000" inputmode="numeric">
-      </label>
-      <label class="ctrl" for="cp-budget">Soul Crystals
-        <input type="number" id="cp-budget" min="0" step="1000" inputmode="numeric">
-      </label>
-      <div class="quick" id="cp-quick" aria-label="Budgets"></div>
-    </div>
-    <div class="facts" id="cp-facts"></div>
-    <p class="dv-run" id="cp-run" role="status"></p>
-  </section>
-
-  <section class="panel">
-    <h2 class="gc-h">What to lock, board by board</h2>
-    <p class="gc-sub">From a blank board, lock a line when it rolls at or above the number shown. <span class="k-u">Gold</span> means a Unique roll can already be enough, <span class="k-h">orange</span> needs Heroic. Lines not listed are not worth a lock at this budget. The marks drop as a board fills.</p>
-    <div class="gc-boards" id="cp-boards"></div>
-  </section>
-
-  <section class="panel">
-    <h2 class="gc-h">What each line is worth</h2>
-    <p class="gc-sub">Combat Power at the top Heroic roll, for your Combat Power. A dashed tile is a line whose range on Global is an estimate.</p>
-    <div class="gc-worth" id="cp-worth"></div>
-  </section>
-
-  <section class="panel">
-    <h2 class="gc-h">More or fewer crystals</h2>
-    <table class="gc-t" id="cp-budgets"><thead><tr><th>Soul Crystals</th><th>Combat Power</th><th>Of a perfect set</th><th>Kinah</th><th>Crystals for the last point</th></tr></thead><tbody></tbody></table>
-  </section>
-
-  <section class="panel gc-notes">
-    <h2 class="gc-h">What this rests on</h2>
-    <ul>
-      <li><b>Read in game:</b> a press costs 4 Soul Crystals and 1,000 Kinah for each open slot plus the lock charge (36, 40, 44, 60, 96, 172, 248, 324, 400 crystals for 0 to 8 locks).</li>
-      <li><b>From guides and NCSOFT's Korean disclosure:</b> at Insight 10 a slot rolls Heroic 5% and Unique 15%, and the damage lines and their ranges are the ones on the damage view.</li>
-      <li><b>Combat Power per stat</b> is the <a href="/aion2-planner/">CP Planner</a>'s fit on 30 characters. It is usually within 10% and scales with the Combat Power you type.</li>
-      <li><b>Estimates, shown dashed:</b> nobody publishes the Global ranges of the defence lines in slots 2, 7 and 8, or of HP, MP, Block and Evasion. Flat ones use NCSOFT's Korean ranges for the same line; percent ones use the range of the slot 4 line they mirror. They will be replaced as they are read in game.</li>
-      <li><b>Counted as 0:</b> each board's own genus Damage Boost and Tolerance, Power Shard Damage Bonus, Status Effect lines, Multi-hit Resist, Regeneration Penetration, Front and Back Attack Critical Hit Resist and Front and Back Attack Damage Tolerance. No Combat Power figure has been read for them.</li>
-      <li>Rolls below Unique are ignored, and the plan starts from blank boards. It does not yet take the lines you already hold.</li>
-    </ul>
-  </section>
-
-</main>
-
 <footer>
   <p>Built for PvE on the Global client. Numbers are as read in December 2026; a patch can change them.</p>
   <p>By Shizukaziye. Unofficial fan tool, not affiliated with or endorsed by NCSOFT Corporation. AION is a registered trademark of NCSOFT Corporation.</p>
@@ -341,11 +298,10 @@
 
 <script src="/aion2-damage-math/model.js?v=2" defer></script>
 <script src="/aion2-damage-math/presets.js?v=2" defer></script>
-<script src="genus.js?v=7" defer></script>
-<script src="app.js?v=5" defer></script>
+<script src="genus.js?v=8" defer></script>
 <script src="/aion2-planner/kpd.js?v=29" defer></script>
-<script src="cp/cp.js?v=1" defer></script>
-<script src="cp/page.js?v=2" defer></script>
+<script src="cp/cp.js?v=2" defer></script>
+<script src="app.js?v=6" defer></script>
 <script src="https://www.loseii.com/nav.js" defer></script>
 <script src="https://www.loseii.com/social-bar.js" defer></script>
 </body>
