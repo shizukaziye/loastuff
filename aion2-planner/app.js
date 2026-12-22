@@ -851,7 +851,45 @@
       ariel: K.boardPlan(st.boards, st.skills, 'ariel', st.arielCrystals), azphel: K.boardPlan(st.boards, st.skills, 'azphel', 0),
       marchutan: K.boardPlan(st.boards, st.skills, 'marchutan', st.marchutanCrystals) };
     growMemo = { key, boards: st.boards, val };
+    growSearch(val);
     return val;
+  }
+  /* The boards' best route is the Daevanion Optimizer's own search (daevanion/optimizer.js) at that page's default
+     settings: every reset allowed, the same rounds and seed, skill points taken as maxed. It takes seconds, so the
+     quick rule's answer (K.bestBoard) is shown first, marked as still searching, and swapped when the search ends.
+     Combat Power is always today's: the board the search picked, at the skill levels the character has now. */
+  let growJob = null;
+  function growSearch(val) {
+    if (growJob) { clearTimeout(growJob.timer); growJob = null; }
+    const O = window.A2DV; if (!O) return;
+    const extra = {}; for (const k of st.skills || []) if (k.x > 0) extra[k.name] = k.x;
+    const jobs = [];
+    const add = (p, key, slot, B) => {
+      const M = K.boardModel(st.boards, st.skills, p.M.ids); O.skillPoints(M, extra, true);
+      jobs.push({ p, slot, R: O.runner(K, M, B, key) });
+    };
+    const pools = ['marchutan', 'ariel', 'stat'].filter((k) => val[k] && val[k].best);
+    for (const k of pools) { val[k].wait = true; add(val[k], k, 'best', val[k].best.budget); }
+    for (const k of pools) if (val[k].spent > 0 && val[k].spent < val[k].best.budget) add(val[k], k, 'same', val[k].spent);
+    if (!jobs.length) return;
+    const job = growJob = { timer: null };
+    const land = (j) => {
+      const r = j.R.result(), p = j.p, s = p.M.state(r.open);
+      const plan = { cp: p.M.value(s), base: p.cp, gain: p.M.value(s) - p.cp, maxed: r.gain, spent: s.spent, was: p.spent, budget: r.budget, state: s,
+        take: r.take.map((n) => p.M.nodes[n.i]), drop: r.drop.map((n) => p.M.nodes[n.i]) };
+      p[j.slot] = plan;
+      if (j.slot === 'best') { p.wait = false; if (p.spent >= plan.budget) p.same = plan; }
+    };
+    const tick = () => {
+      if (growJob !== job || growMemo.val !== val) return;
+      const j = jobs[0];
+      if (j.R.tick(30).done) {
+        land(j); jobs.shift();
+        if (!jobs.length || jobs[0].slot !== j.slot) render(); // once when the routes are in, once more for "same crystals"
+      }
+      if (jobs.length) job.timer = setTimeout(tick, 0); else growJob = null;
+    };
+    job.timer = setTimeout(tick, 0);
   }
   /* what the three switches at the top add to the plan: [{ key, name, cp, cost (text), what (nodes) }] */
   function growExtras(g) {
@@ -895,7 +933,7 @@
     }
     return wrap;
   }
-  function boardBlock(title, p, capId, capKey) {
+  function boardBlock(title, p, capId, capKey, pool) {
     const box = h('div', { class: 'grow-block' });
     const cap = h('label', { class: 'ctrl sm' }, 'Crystals you can hold', h('span', { class: 'inp' }, h('input', { type: 'number', id: capId, min: 0, step: 1, value: st[capKey], inputmode: 'numeric',
       onchange: (e) => { st[capKey] = Math.max(0, Math.round(num(e.target.value))); save(); render(); } })));
@@ -904,7 +942,8 @@
     const fact = (k, v, s, on) => facts.append(h('div', { class: 'fact' + (on ? ' on' : '') }, h('span', { class: 'k', text: k }), h('b', { text: v }), h('span', { class: 's', text: s })));
     fact('Open now', '+' + fmtN(p.cp), `${p.spent} of ${p.total} crystals`);
     fact('Same crystals, best route', p.same.gain >= 1 ? '+' + fmtN(p.same.gain) : 'no gain', p.same.gain >= 1 ? `close ${p.same.drop.length}, open ${p.same.take.length}` : 'nothing better found', p.same.gain >= 1);
-    fact(`At ${fmtN(p.best.budget)} crystals`, '+' + fmtN(p.best.gain), `${fmtN(p.best.spent - p.spent)} more crystals`, p.best.gain >= 1);
+    const maxed = p.best.maxed != null && Math.abs(p.best.maxed - p.best.gain) >= 1 ? ` · +${fmtN(p.best.maxed)} once skill points are maxed` : '';
+    fact(`At ${fmtN(p.best.budget)} crystals`, '+' + fmtN(p.best.gain), p.wait ? 'a first route · searching for the best one…' : `${fmtN(p.best.spent - p.spent)} more crystals${maxed}`, p.best.gain >= 1);
     fact('Every node', '+' + fmtN(p.full.gain), `${fmtN(p.full.crystals)} more crystals`);
     box.append(facts, boardMaps(p));
     box.append(h('p', { class: 'legend' }, h('i', { class: 'cell g1 on' }), 'stat', h('i', { class: 'cell g2 on sk' }), 'Passive +1', h('i', { class: 'cell g3 on sk' }), 'Active +1', h('i', { class: 'cell g4 on' }), 'core',
@@ -914,6 +953,8 @@
     if (p.best.drop.length) row('Close', nodeChips(p.best.drop, 8));
     if (p.buys.length) row('Best next', h('span', { class: 'chips' }, p.buys.slice(0, 5).map((x) => h('span', { class: 'chip', title: x.path.length > 1 ? `${x.path.length} nodes on the way` : '', text: `${x.node.label} · ${x.cost}c · +${fmtN(x.gain)}` }))));
     box.append(h('table', { class: 'grow-t' }, tb));
+    if (pool && st.name) box.append(h('p', { class: 'legend' }, h('a', { href: `daevanion/?server=${encodeURIComponent(st.server)}&name=${encodeURIComponent(st.name.trim())}&board=${pool}&crystals=${p.best.budget}`, text: 'Open this route in the Daevanion Optimizer' }),
+      h('span', { class: 'dim', text: ' · the same search, with priorities, caps and pins to change' })));
     return box;
   }
   function renderGrow(c) {
@@ -942,11 +983,11 @@
     sb.append(h('p', { class: 'legend' }, h('i', { class: 'pip on' }), 'held', h('i', { class: 'pip to' }), `next ${sg.best.pts} points`, h('i', { class: 'pip perk' }), 'perk level',
       h('span', { class: 'dim', text: ` · ${fmtN(sg.spent)} points spent · ${shards} shards sell for Kinah: ${fmtK(shards * K.SHARD_KINAH)}` })));
     body.append(sb);
-    if (g.stat) body.append(boardBlock('Daevanion: Nezekan, Zikel, Vaizel, Triniel', g.stat, 'f-crystals', 'crystals'));
-    if (g.ariel) body.append(boardBlock('Daevanion: Ariel', g.ariel, 'f-arielCrystals', 'arielCrystals'));
-    if (g.marchutan) body.append(boardBlock('Daevanion: Marchutan', g.marchutan, 'f-marchutanCrystals', 'marchutanCrystals'));
+    if (g.stat) body.append(boardBlock('Daevanion: Nezekan, Zikel, Vaizel, Triniel', g.stat, 'f-crystals', 'crystals', 'stat'));
+    if (g.ariel) body.append(boardBlock('Daevanion: Ariel', g.ariel, 'f-arielCrystals', 'arielCrystals', 'ariel'));
+    if (g.marchutan) body.append(boardBlock('Daevanion: Marchutan', g.marchutan, 'f-marchutanCrystals', 'marchutanCrystals', 'marchutan'));
     $('growNote').textContent = 'Read from NC’s lookup. Combat Power per skill level is what Aion 2 Maps’ Build Analyzer shows for every character. '
-      + 'A node’s stats are priced for the average character at your Combat Power; Boss Damage Tolerance is read on one character. On Marchutan, Weapon Damage Tolerance and HP increase are guesses, and Endurance and Restoration count as 0. The best route is a search, not a proof, and it chases Combat Power only: it will close a damage node for a skill level. A reset costs 500 Kinah a node.';
+      + 'A node’s stats are priced for the average character at your Combat Power; Boss Damage Tolerance is read on one character. On Marchutan, Weapon Damage Tolerance and HP increase are guesses, and Endurance and Restoration count as 0. The best route is the Daevanion Optimizer’s search at its default settings, so both pages show the same board: a search, not a proof, and it chases Combat Power only (it will close a damage node for a skill level). It prices every skill as if its skill points were spent to level 10, so the route does not change when they are; the Combat Power shown is what the route adds at today’s levels. A reset costs 500 Kinah a node.';
   }
 
   /* ---------- below item level 86 ---------- */
@@ -1343,7 +1384,11 @@
         if (st.coll.wing) st.coll.wings[st.coll.wing] = 1;
       }
       st.name = name; st.cls = d.character.className || ''; st.sheet = sheetFor(st.cls); st.critBuff = critBuffOf(st.sheet);
-      st.skills = Array.isArray(d.skills) ? d.skills : null; st.boards = Array.isArray(d.boards) && d.boards.some((b) => b.nodes) ? d.boards : null;
+      { // `x`: the levels gear and Arcana lines add to the skill, for the boards' "maxed skill points" (growSearch)
+        const ex = window.A2DV ? window.A2DV.extraLevels(d.gear, d.arcana) : {};
+        st.skills = Array.isArray(d.skills) ? d.skills.map((k) => Object.assign({}, k, { x: ex[k.name] || 0 })) : null;
+      }
+      st.boards = Array.isArray(d.boards) && d.boards.some((b) => b.nodes) ? d.boards : null;
       if (d.character.cp > 0) { st.cp = Math.round(d.character.cp); st.target = 0; }
       const wt = { Cleric: 'mace', Ranger: 'bow', Gladiator: 'greatsword', Templar: 'longsword', Assassin: 'dagger', Sorcerer: 'spellbook', Spiritmaster: 'orb', Chanter: 'staff' }[d.character.className];
       if (wt) st.wtype = wt;
