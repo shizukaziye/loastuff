@@ -1,6 +1,6 @@
 /* node test.js — checks the Genus solver against published figures, its own bookkeeping and a play-through of the real rolls. */
 const A2 = require('../aion2-damage-math/model.js');
-const { PRESETS } = require('../aion2-damage-math/presets.js');
+const { PRESETS, MODEL_DEFAULTS } = require('../aion2-damage-math/presets.js');
 const G = require('./genus.js');
 
 let fails = 0;
@@ -28,9 +28,10 @@ check('Special board is about 2,400 cheaper (RR)', chosen(0.05 / 10, 0.05 / 14, 
 
 // ---------- 3. line values on Paroxysmal's sheet against Ludra, with Marking Shot's 300 Critical Hit ----------
 // Defaults: you fight from the front and land 85% of hits there (the rest from behind), 1,000 Accuracy against a boss
-// that stops parrying at 1,200, and Critical Hit and Accuracy count at half.
+// that stops parrying at 1,200. Sections 3 to 6 count Critical Hit and Accuracy at half, the page's rule before the
+// Korean sheet (section 7) took that job; the default is now full.
 const inputs = Object.assign({}, PRESETS.paroxysmal.values, { critBuff: 300 });
-const opts = {};
+const opts = { capWeight: 50 };
 const val = G.valuer(A2, inputs, opts), uv = G.units0(val);
 check('Double Chance 3%', uv.u.dbl * 3, 2.5, 2.9, 2);
 check('PvE Damage Boost 4% against 65% tolerance', uv.u.pveDb * 4, 3.2, 3.7, 2);
@@ -47,7 +48,7 @@ check('past the cap a point of Critical Hit is worth nothing', val.critMarg(430)
 // front and back: 85% of hits from the front leaves 15% for the back, and the other way round at 70%
 check('Front Attack Damage Boost 3% at 85% of hits', uv.u.frontDb * 3, 2.45, 2.60, 2);
 check('Back Attack Damage Boost 3% on the other 15%', uv.u.backDb * 3, 0.40, 0.50, 2);
-const valB = G.valuer(A2, inputs, { stance: 'back' }), uvB = G.units0(valB);
+const valB = G.valuer(A2, inputs, { stance: 'back', capWeight: 50 }), uvB = G.units0(valB);
 check('from behind: Back Attack Damage Boost 3% at 70%', uvB.u.backDb * 3, 2.0, 2.2, 2);
 check('from behind: Front Attack Damage Boost 3% on the other 30%', uvB.u.frontDb * 3, 0.85, 0.95, 2);
 // accuracy: 200 short x 6.7 per 100 = 13.4% parried; 85% of hits can be parried; a parry halves the hit
@@ -180,6 +181,57 @@ const lowP = G.plan(A2, inputs, opts, 300, mine, {}), highP = G.plan(A2, inputs,
 check('low price: stop on the started board', lowP.per.cogni.press ? 1 : 0, 0, 0);
 check('high price: keep pressing it', highP.per.cogni.press ? 1 : 0, 1, 1);
 check('locked lines count as damage held', highP.locked, 3.5, 4.7, 2);
+
+// ---------- 7. two sheets at once: today's and the Korean one, mixed by a weight ----------
+{
+  const laterInputs = Object.assign({}, MODEL_DEFAULTS, G.LATER.values);
+  const kOpts = Object.assign({}, opts, G.LATER.opts), a = val, k = G.valuer(A2, laterInputs, kOpts);
+  const full = (v, e, other) => other + v.poolAt(e.pool) + v.critAt(e.crit) + v.accAt(e.acc);
+  // the Korean sheet: on the crit cap and past the Accuracy cut, a bigger Damage Boost sum, and a boss that resists Double
+  const ku = G.units0(k).u;
+  check('Korean Ranger: Critical Hit is worth nothing', k.critMarg(0) + k.critHead, 0, 0, 4);
+  check('Korean Ranger: Accuracy is worth nothing', k.accMarg(0) + k.accHead, 0, 0, 4);
+  check('Korean Ranger: Damage Boost 3% (sum 265% less 65% tolerance)', ku.db * 3, 100 * Math.log(2.03 / 2) - 0.02, 100 * Math.log(2.03 / 2) + 0.02, 2);
+  check('Korean Ranger: Double Chance 3% (62.8% less 30% resist)', ku.dbl * 3, 100 * Math.log(1.358 / 1.328) - 0.02, 100 * Math.log(1.358 / 1.328) + 0.02, 2);
+  check('Korean Ranger: Critical Damage Boost 3% at 80% crit', ku.critDb * 3, 1.2, 1.4, 2);
+  check('Korean Ranger: Damage Boost is worth less than today, ratio', ku.db / uv.u.db, 0.5, 0.7, 2);
+  // a line is worth the weighted average of its worth on each sheet, unit lines and curves alike
+  const m3 = G.mix(a, k, 0.3);
+  check('mix: Double Chance unit is the weighted average', Math.abs(m3.lin.dbl - (0.7 * a.lin.dbl + 0.3 * k.lin.dbl)), 0, 1e-12, 6);
+  check('mix: the Critical Hit curve is the weighted average', Math.abs(m3.critAt(200) - (0.7 * a.critAt(200) + 0.3 * k.critAt(200))), 0, 1e-12, 6);
+  check('mix: the curve goes flat at the farther cap', m3.critHead, Math.max(a.critHead, k.critHead), Math.max(a.critHead, k.critHead));
+  // no weight on Korea: the same plan as today's sheet alone, and the today channel carries every unit line
+  const m0 = G.mix(a, k, 0), p0 = G.plan(A2, inputs, opts, 15000, null, { val: m0 });
+  check('mix at 0: same damage as today\'s sheet alone, %', Math.abs(p0.total - cold.total), 0, 0.01, 4);
+  check('mix at 0: same bill, ratio', p0.cost / cold.cost, 0.999, 1.001, 4);
+  check('mix at 0: unit lines on today\'s sheet = unit lines counted', Math.abs(p0.end.today - p0.end.other), 0, 1e-6, 8);
+  check('mix at 0: no Korean figure', p0.realLater == null ? 1 : 0, 1, 1);
+  // all the weight on Korea: the same plan as the Korean sheet alone
+  const pk = G.plan(A2, laterInputs, kOpts, 15000, null, {}), p1 = G.plan(A2, inputs, opts, 15000, null, { val: G.mix(a, k, 1) });
+  check('mix at 1: same damage as the Korean sheet alone, %', Math.abs(p1.total - pk.total), 0, 0.01, 4);
+  check('mix at 1: Korean figure = the Korean sheet\'s own', Math.abs(p1.realLater - pk.real), 0, 0.01, 4);
+  // in between: each sheet's figure is that sheet alone at full, and at full weight on the capped stats the counted
+  // figure is their weighted average
+  const fOpts = Object.assign({}, opts, { capWeight: 100 });
+  const mf = G.mix(G.valuer(A2, inputs, fOpts), G.valuer(A2, laterInputs, Object.assign({}, fOpts, G.LATER.opts)), 0.4);
+  const pf = G.plan(A2, inputs, fOpts, 15000, null, { val: mf });
+  check('mix: counted = 60% today + 40% Korea', Math.abs(pf.total - (0.6 * pf.real + 0.4 * pf.realLater)), 0, 1e-6, 8);
+  check('mix: today\'s figure = today\'s sheet at full', Math.abs(pf.real - full(mf.today, pf.end, pf.end.today)), 0, 1e-9, 6);
+  const pa = G.plan(A2, inputs, fOpts, 15000, null, { val: G.mix(mf.today, mf.later, 0) }), pb = G.plan(A2, inputs, fOpts, 15000, null, { val: G.mix(mf.today, mf.later, 1) });
+  // each end of the slider plans for one sheet alone, so no plan does better on that sheet at this price
+  check('mix: damage today falls as the weight moves to Korea', pa.real >= pf.real - 0.05 && pf.real >= pb.real - 0.05 ? 1 : 0, 1, 1);
+  check('mix: damage in Korea rises as the weight moves to Korea', pb.realLater >= pf.realLater - 0.05 ? 1 : 0, 1, 1);
+  // the ladder still rises on a mix, and the plan stops at or before the farther cap
+  const mh = G.mix(a, k, 0.5), ptsM = G.sweep(A2, inputs, opts, null, G.LADDER, mh);
+  let monoM = 1;
+  for (let i = 1; i < ptsM.length; i++) if (!(ptsM[i].cost >= ptsM[i - 1].cost * 0.98 && ptsM[i].total >= ptsM[i - 1].total - 0.2)) monoM = 0;
+  check('mix: a higher price never buys less', monoM, 1, 1);
+  const perfM = G.perfect(A2, inputs, opts, mh), pM = G.plan(A2, inputs, opts, G.priceFor(ptsM, 100000), null, { val: mh });
+  check('mix: the 100,000 plan spends about 100,000', pM.cost, 85000, 115000);
+  check('mix: no plan beats a perfect set', ptsM[ptsM.length - 1].total / perfM.total, 0.8, 1.0, 3);
+  check('mix: the plan stops at the farther crit cap', pM.critAdd, 0, Math.max(1, mh.critHead * 1.06));
+  console.log(`  mix 50/50, 100k plan: +${pM.total.toFixed(1)}% counted, +${pM.real.toFixed(1)}% today, +${pM.realLater.toFixed(1)}% Korea, Critical Hit ${pM.critAdd.toFixed(0)}, caps at ${mh.critKinks.map((x) => x.toFixed(0)).join(' and ') || 'none'}`);
+}
 console.log(`\nsweep ${tSweep} ms, solves per rung ${pts.map((p) => p.iters).join(' ')}`);
 console.log(`perfect set +${perf.total.toFixed(1)}% counted (+${perf.real.toFixed(1)}% real)   100k plan +${p100.total.toFixed(1)}% counted (+${p100.real.toFixed(1)}% real) at ${Math.round(lam100)} crystals per 1%, 80% of runs ${Math.round(p100.spread.lo)} to ${Math.round(p100.spread.hi)}`);
 console.log(`  Critical Hit ${p100.critAdd.toFixed(0)} of ${val.critHead.toFixed(0)}, Accuracy ${p100.accAdd.toFixed(0)} of ${val.accHead.toFixed(0)}`);
