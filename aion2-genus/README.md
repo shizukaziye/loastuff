@@ -20,11 +20,21 @@ The page also loads three files from `/aion2-damage-math/`: `style.css` (the loo
 
 ## The game's numbers (`genus.js`, top of file)
 
-- A press costs 4 Soul Crystals for each open slot plus a lock charge: 0, 8, 16, 36, 76, 156, 236, 316, 396 for 0 to 8 locks. Each crystal also costs 250 Kinah.
-- At Insight 10 a slot rolls Heroic 5% and Unique 15%. The line is drawn evenly from the slot's list: 10 lines in slots 1, 3, 5, 6, 9; 12 in slots 2 and 8; 14 in slots 4 and 7 (12 on Special).
+- A press costs 4 Soul Crystals and 1,000 Kinah, flat, plus a lock charge: 0, 8, 16, 36, 76, 156, 236, 316, 396 for 0 to 8 locks (`PRESS_BASE`, `LOCK_EXTRA`). The whole press is 4, 12, 20, 40, 80, 160, 240, 320, 400, and Kinah is 250 a crystal throughout.
+- At Insight 10 a slot rolls Heroic 5% and Unique 15%. The grade is drawn first, then the line, evenly from the slot's list for that grade: 10 lines in slots 1, 3, 5, 6, 9; 12 in slots 2 and 8; 14 in slots 4 and 7 (12 on Special). The value is drawn evenly from the line's range.
 - `LINES` holds each line's Heroic and Unique range; `BOARDS`, `S15`, `S369`, `S7M`, `S7S` hold the lists.
 
-Heroic ranges and the lists are from Aion2Data's read of the client (build 2026.11.11). Unique ranges marked `uRead` are printed in a guide; the rest are the printed minimum doubled. The Auto Analysis window shows each grade's minimum and maximum, so they are easy to check in game.
+**The 2026-12-22 recheck** (Shizu asked for every assumption to be checked against what has been learned since November):
+
+- **The press cost was wrong.** The page charged 4 crystals for each open slot (36 with nothing locked), which Raid Relay and AION 2 Tier List print. Aion 2 Maps' read of the Global client (`/guides/tool-genus/`, the JSON in the page, and its Pet Genus and Hidden Cubes guides) has 4 crystals and 1,000 Kinah a press whatever is open; most other guides agree, and only the flat 4 makes the totals round (4, 12, 20, 40, 80, 160 ... 400 crystals; 1,000, 3,000, 5,000, 10,000 ... 100,000 Kinah). It also fits Insight: 250,000 experience at 100 a press is 10,000 crystals a board on the flat price and 90,000 on the other. Not yet read in game by us: the Analyze button with nothing locked shows it.
+- **Ranges.** Every Unique and Heroic range now comes from that same client read. Four were off: PvE Accuracy at Unique is 20 to 40 (was 15 to 30) and PvE, Boss and Critical Attack at Unique are 8 to 16 (were 6 to 12). Penetration at Unique (75 to 150) and Front and Back Attack are not in its list (`uRead: false`).
+- **Odds and even rolls.** NCSOFT's own disclosure for Korea (`probability.plaync.com/api/aion2/...`, version 2026-12-15) gives the same grade odds by Insight level, says the grade is drawn before the line, and says a range is drawn evenly. Korea's boards hold different lines (the Damage Boost lines sit in slots 3 and 9 of the genus boards, their tolerance twins in slot 6), so its line lists do not apply to Global.
+- **Critical Hit increase** multiplies a Critical Hit line (`valuer`'s `ci`, from the sheet's `critInc`); Front and Back Attack Critical Hit are added after it. Crit amounts in the solver are points after the increase.
+- **Accuracy starts level with the boss's Block** (`OPTS.acc` and `OPTS.block` both 1,100, were 1,000 and 1,200), so Accuracy lines count for nothing until the visitor types a lower Accuracy. Fight logs have Eternal Ludra, the raid's only boss that parries, parrying about 1% of hits.
+- **PvE Attack and Boss Attack** can be switched in (`opts.bossAtk`, "PvE Attack and Boss Attack lines" on the page; off by default, Shizu's call of 2026-11-22). They sit in `S15.lines` and are priced at nothing while it is off. Switched in they add under 0.1% to a plan.
+- Seen, not changed: Ludra's Critical Hit Resist stays 1,200 in Damage Math's target (Aion 2 Maps reads about 1,120 to 1,150 on the mid-bosses and 1,250 to 1,350 on Eternal Ludra); Power Shard Damage Bonus stays 1% on the shard for each 100 (Aion 2 Maps now reads it as flat Attack on shard skills, which comes to about the same for a 16 roll); the built-in sheets are still 16 November's.
+
+The Auto Analysis window shows each grade's minimum and maximum, so the ranges are easy to check in game.
 
 ## The solver
 
@@ -42,7 +52,7 @@ Values are `price x % damage`, where price is the Soul Crystals paid for +1% dam
 - `forward` follows the policy from any state and returns the expected crystals, presses and damage. `simulate` plays the same policy with a seeded generator for the spread of the bill.
 - **Critical Hit, Accuracy and Damage Boost are curves, not unit prices.** Each point makes the next worth less, and Critical Hit and Accuracy are worth nothing past their caps. `plan` prices all three at the slope of the curve where the plan ends. For the two capped stats it searches, one after the other, for the price at which the plan lands on the cap and no further (`settle`). Reported damage uses the curves themselves (`valuer.critAt`, `accAt`, `poolAt`).
 - **One price cannot always land on a cap.** At a high price each slot holds out for one line, so a small move in the price flips that slot on all five boards at once and the plan jumps over the cap. When the shared price misses, `plan` gives each board its own prices for Critical Hit and Accuracy: it tries a few (`STEPS`) board by board and keeps whatever raises damage less cost.
-- **Budgets in the millions.** `LADDER` ends at a plan of about 660,000 crystals. Past it the page climbs `LADDER_HIGH`, only as far as the budget needs. The top rung takes nothing but the top 1% of rolls on each slot's best line: about 15 million crystals and 99.5% of a perfect set on Paroxysmal's sheet. A budget above that has nothing left to buy, and the page says so. A perfect set itself (the top roll in every slot) has no finite price when rolls are even.
+- **Budgets in the millions.** `LADDER` ends at a plan of about 350,000 crystals. Past it the page climbs `LADDER_HIGH`, only as far as the budget needs. The top rung takes nothing but the top 1% of rolls on each slot's best line: about 6 million crystals on Paroxysmal's sheet. Its counted damage can edge a fraction past `perfect()`'s, because a plan prices Critical Hit on the average board; the page raises the ceiling it shows to match (`app.js`, `finish`). A budget above that has nothing left to buy, and the page says so. A perfect set itself (the top roll in every slot) has no finite price when rolls are even.
 - Damage per line comes from Damage Math's `A2` model on the chosen sheet (`valuer`). A genus Damage Boost line counts only on its own board, against bosses of that genus.
 
 ## Line formulas (`valuer`)
@@ -56,7 +66,7 @@ All values are `100 x ln(damage after / damage before)`, so they add.
 | Front and Back Attack Damage Boost | `A2` gain on the share of hits from that side (below) |
 | Attack Bonus, Max Attack | `A2` gain per point. Max Attack adds half its value to average Attack, plus Perfect |
 | Penetration | each 100 adds 10 damage per skill use while the target's Defense is above it; the built-in sheets take Ludra at 10,000 Defense, so a 200 roll is the best line in slots 1 and 5 |
-| Critical Hit | 10 points above the boss's resist = 1% crit, capped at 50%; a curve (`critAt`), zero past the cap |
+| Critical Hit | 10 points above the boss's resist = 1% crit, capped at 50%; a roll grows by the sheet's Critical Hit increase; a curve (`critAt`), zero past the cap |
 | Front and Back Attack Critical Hit | Critical Hit times the share of hits from that side |
 | Critical Damage Boost | `A2` gain at the crit rate the plan ENDS with (`critLines`), not today's |
 | PvE, Boss, Front, Back and Critical Attack | left out (`LEFT_OUT`); see below |
@@ -74,8 +84,8 @@ All values are `100 x ln(damage after / damage before)`, so they add.
 
 ## Checks (`test.js`)
 
-- Press costs against the client's table.
-- Raid Relay's finished-board table: four chosen Heroic lines 25,500 crystals (solver 25,489), four Unique-or-better 6,300 (6,347), Special about 2,400 cheaper (2,438).
+- Press costs against the client's table: 4, 12, 20, 40, 80, 160, 240, 320, 400.
+- One chosen line costs 4 divided by its chance, by hand. Four chosen lines cost about 13,000 (Heroic) and 3,200 (Unique or better). Raid Relay's 25,500 and 6,300 for the same boards are on 4 crystals for each open slot; the solver matched them on that pricing (25,489 and 6,347), so the mechanics agree and only the price of a press differs.
 - Line values on Paroxysmal's sheet: front and back shares, the accuracy formula by hand, crit-only lines at today's crit and at the cap, and Max Attack against Attack Bonus on a Korean and a Global sheet.
 - The books balance: price x gain - cost equals the value the solver reports.
 - Boards played roll by roll with true continuous rolls and the solver's rules: bill, gain and net within a few percent of what it expects. This is the test of the grids.
@@ -86,13 +96,14 @@ All values are `100 x ln(damage after / damage before)`, so they add.
 
 The page's own "What the page assumes" list is the full set. The ones most likely to move:
 
-- **Rolls are even inside a grade's range.** The client does not say.
+- **Rolls are even inside a grade's range.** NCSOFT states it for Korea; taken to hold on Global.
 - **Lines below Unique count as nothing.**
-- **Genus Damage Boost adds into the Damage Boost sum.** Untested. If it multiplies on its own it is worth more.
+- **Genus Damage Boost adds into the Damage Boost sum.** Asian-release tests say every Damage Boost shares one sum; untested on Global.
 - **The parry figures are player tests** (Aion 2 Maps, Timesaver): 6.66 to 10 per 100 Accuracy, 20% to 50% lost on a parried hit. `OPTS` holds 6.7 and 50.
-- **Accuracy starts at 1,000 against 1,200.** The sheets carry no Accuracy, so this is a guess until the visitor types theirs.
-- **Crystals a week** (6,500 free, 27,500 with three keys a day) are as of late November 2026 and sit in `index.html` as two buttons and a paragraph.
+- **Accuracy starts level with the boss (1,100 against 1,100).** The sheets carry no Accuracy; the visitor types theirs if they are parried.
+- **Crystals a week** (4,500 free, 25,500 with three keys a day) are as of late December 2026 and sit in `index.html` as two buttons and a paragraph, and in `app.js` as `WEEKLY`. The 4,500 is the old 6,500 less the attendance boards that ended; Substance Morph's share was never read.
+- **The built-in sheets are 16 November's**, before Season 2.
 
 ## Saved state
 
-`app.js` keeps one object in `localStorage`, versioned by `v`. `merge()` drops anything it does not recognise. "My Damage Math sheet" reads Damage Math's own save (`aion2-damage-math-v3`) and never writes to it.
+`app.js` keeps one object in `localStorage`, versioned by `v` (3 since 2026-12-22: an older save still holding the old starting Accuracy, Block or weekly crystals moves to the new ones). `merge()` drops anything it does not recognise. "My Damage Math sheet" reads Damage Math's own save (`aion2-damage-math-v3`) and never writes to it.

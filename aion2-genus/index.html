@@ -67,8 +67,8 @@
           <p class="hint">Sets the time only.</p>
         </div>
         <div class="quick">
-          <button class="btn sm" type="button" data-weekly="6500">Free routine, 6,500</button>
-          <button class="btn sm" type="button" data-weekly="27500">Plus 3 keys a day, 27,500</button>
+          <button class="btn sm" type="button" data-weekly="4500">Free routine, 4,500</button>
+          <button class="btn sm" type="button" data-weekly="25500">Plus 3 keys a day, 25,500</button>
         </div>
       </div>
     </details>
@@ -83,17 +83,17 @@
         <div class="fld">
           <label for="f-critRes">Boss Critical Hit Resist</label>
           <span class="inp"><input type="number" id="f-critRes" min="0" step="50" inputmode="numeric"></span>
-          <p class="hint">About 1,200 on Ludra. One tester puts Eternal Ludra at 1,250 to 1,350.</p>
+          <p class="hint">The sheets start at 1,200. Aion 2 Maps reads about 1,120 to 1,150 on Ludra's mid-bosses and 1,250 to 1,350 on Eternal Ludra.</p>
         </div>
         <div class="fld">
           <label for="f-acc">Accuracy in the fight</label>
           <span class="inp"><input type="number" id="f-acc" min="0" step="10" inputmode="numeric"></span>
-          <p class="hint">Accuracy and Accuracy Bonus with buffs up, plus PvE Accuracy. A guess until you type yours.</p>
+          <p class="hint">Accuracy and Accuracy Bonus with buffs up, plus PvE Accuracy. It starts level with the boss, so Accuracy lines count for nothing until you type a lower number.</p>
         </div>
         <div class="fld">
           <label for="f-block">Accuracy where parries stop</label>
           <span class="inp"><input type="number" id="f-block" min="0" step="50" inputmode="numeric"></span>
-          <p class="hint">The boss's Block. About 1,200 on Ludra, 800 to 1,100 below it.</p>
+          <p class="hint">The boss's Block. About 1,100 on Eternal Ludra, the only boss of that raid that parries; 800 to 1,125 below it.</p>
         </div>
         <div class="fld">
           <label for="f-capWeight">Count Critical Hit and Accuracy at</label>
@@ -126,6 +126,14 @@
             <option value="none">Mixed: skip genus lines</option>
           </select>
           <p class="hint">A genus Damage Boost line only works on that genus.</p>
+        </div>
+        <div class="fld">
+          <label for="f-bossAtk">PvE Attack and Boss Attack lines</label>
+          <select id="f-bossAtk">
+            <option value="0">Leave them out</option>
+            <option value="1">Count them</option>
+          </select>
+          <p class="hint">Slots 1 and 5. Counted, a 20 roll comes out level with Attack Bonus 16, and the plan changes little.</p>
         </div>
         <p class="derived" id="derived"></p>
       </div>
@@ -198,46 +206,48 @@
         <h2>How it works</h2>
       </div>
       <div class="prose">
-        <p><strong>The press.</strong> Analyze re-rolls every slot you have not locked. It costs 4 Soul Crystals and 1,000 Kinah for each slot it rolls, plus a charge for the locks. The charge grows fast: a press costs 36 crystals with nothing locked, 96 with four locks and 172 with five.</p>
+        <p><strong>The press.</strong> Analyze re-rolls every slot you have not locked. It costs 4 Soul Crystals and 1,000 Kinah, however many slots it rolls, plus a charge for the locks. The charge grows fast: a press costs 4 crystals with nothing locked, 80 with four locks and 160 with five. Every crystal comes with 250 Kinah. Until 22 December 2026 this page charged 4 crystals for each open slot, 36 with nothing locked, as two guides print it; the client's own table has the flat 4, so every plan here now costs less and waits longer before its first lock.</p>
       </div>
       <div class="tbl-wrap two">
         <table>
           <thead><tr><th>Slots locked</th><th class="r">0</th><th class="r">1</th><th class="r">2</th><th class="r">3</th><th class="r">4</th><th class="r">5</th><th class="r">6</th><th class="r">7</th><th class="r">8</th></tr></thead>
           <tbody>
             <tr><td>Lock charge</td><td class="r">0</td><td class="r">8</td><td class="r">16</td><td class="r">36</td><td class="r">76</td><td class="r">156</td><td class="r">236</td><td class="r">316</td><td class="r">396</td></tr>
-            <tr><td>Whole press</td><td class="r">36</td><td class="r">40</td><td class="r">44</td><td class="r">60</td><td class="r">96</td><td class="r">172</td><td class="r">248</td><td class="r">324</td><td class="r">400</td></tr>
+            <tr><td>Whole press</td><td class="r">4</td><td class="r">12</td><td class="r">20</td><td class="r">40</td><td class="r">80</td><td class="r">160</td><td class="r">240</td><td class="r">320</td><td class="r">400</td></tr>
           </tbody>
         </table>
       </div>
       <div class="prose">
-        <p><strong>The odds.</strong> At Insight 10 each slot rolls Heroic 5% of the time and Unique 15%. The game then draws one line from the slot's list, each as likely as the next: ten lines in slots 1, 3, 5, 6 and 9, twelve in slots 2 and 8, and fourteen in slots 4 and 7 (twelve on the Special board). So one named line at Heroic is one press in 200 on most slots and one in 280 on slot 4.</p>
+        <p><strong>The odds.</strong> At Insight 10 each slot rolls Heroic 5% of the time and Unique 15%. The game picks the grade first, then draws one line from the slot's list for that grade, each as likely as the next, then a value evenly from the line's range: ten lines in slots 1, 3, 5, 6 and 9, twelve in slots 2 and 8, and fourteen in slots 4 and 7 (twelve on the Special board). So one named line at Heroic is one press in 200 on most slots and one in 280 on slot 4.</p>
         <p><strong>The choice.</strong> After a press you can stop and keep the board, press again, or lock some lines and press again. The page weighs each choice with one price: the Soul Crystals you would pay for +1% damage. A line is worth a lock when its damage, at that price, beats what the lock adds to every press still to come. Your budget sets the price, and the page solves every board state exactly from there.</p>
         <p><strong>Damage.</strong> Each line is priced on your sheet with the <a href="/aion2-damage-math/">Damage Math</a> model. Pick "My Damage Math sheet" to use the sheet you saved there.</p>
-        <p><strong>Critical Hit.</strong> Every 10 points above the boss's Critical Hit Resist is 1% crit, up to 50%. Past that a point is worth nothing, so the plan stops buying crit lines at the cap. A Front or Back Attack Critical Hit line counts only on hits from that side.</p>
-        <p><strong>Accuracy.</strong> A hit from the front or side is parried when your Accuracy is below the boss's Block: about 6.7% of hits for each 100 you are short, up to 80%. A parried hit deals about half its damage. Hits from behind are never parried. So closing a gap of 200 from the front is worth about 6% damage, and Accuracy past the boss's Block is worth nothing. Accuracy Bonus and PvE Accuracy both count.</p>
+        <p><strong>Critical Hit.</strong> Every 10 points above the boss's Critical Hit Resist is 1% crit, up to 50%. Past that a point is worth nothing, so the plan stops buying crit lines at the cap. A Critical Hit line grows by your Critical Hit increase (Precision and Death), so a 30 roll on a sheet with 17% is 35 points. A Front or Back Attack Critical Hit line is added after the increase and counts only on hits from that side.</p>
+        <p><strong>Accuracy.</strong> A hit from the front or side is parried when your Accuracy is below the boss's Block: about 6.7% of hits for each 100 you are short, up to 80%. A parried hit deals about half its damage. Hits from behind are never parried. So closing a gap of 200 from the front is worth about 6% damage, and Accuracy past the boss's Block is worth nothing. Accuracy Bonus and PvE Accuracy both count. The page starts with your Accuracy level with the boss: in fight logs Eternal Ludra parries about 1 hit in 100, and players with 300 or more Accuracy on their gear were almost never parried. Type your Accuracy if you are parried more than that.</p>
         <p><strong>Half for capped stats.</strong> Critical Hit and Accuracy count at half their damage when the page chooses what to lock. Both are worth nothing once you pass the cap, and each gear upgrade moves you closer to it. The headline shows the counted figure; "Damage today" shows every line at full.</p>
         <p><strong>Front and back.</strong> You fight from one side. A front line counts on the share of hits you land from the front, 85% when you play the front. A back line counts on the rest. Play the back and it is 70% from behind, 30% from the front.</p>
-        <p><strong>Crystals a week.</strong> As of late November 2026 a free routine brings about 6,500 a week: Odylium Repository runs, Substance Morph, the Festival shop and the attendance board. Each character can also buy three Hidden Cube keys a day for 50 Quna each, and a keyed cube pays 1,000 crystals. That is about 27,500 a week on one character.</p>
+        <p><strong>Crystals a week.</strong> As of late December 2026 a free routine brings about 4,500 a week: Odylium Repository runs (up to 250 a day, each chest for one of the four genus boards at random), Substance Morph and the Festival shop (3,000 a month). The attendance boards that paid another 2,000 a week ended in December. Members can also buy 1,000 a week from the Wind Breeze Merchants at 500 Kinah each. Each character can buy three Hidden Cube keys a day for 50 Quna each, and a keyed cube pays 1,000 crystals. That is about 25,500 a week on one character.</p>
       </div>
       <h3>What the page assumes</h3>
       <ul class="src">
-        <li>Every board is at Insight 10. Do not lock anything before then.</li>
+        <li>Every board is at Insight 10. Do not lock anything before then. A board needs 250,000 Insight experience to get there and a press gives 100, so that is at most 2,500 presses, 10,000 crystals with nothing locked, less what your pets add.</li>
         <li>The built-in sheets fight Ludra at 65% Damage Tolerance and 10,000 Defense. Nobody has published Ludra's; these come from the tier below it, where Aion 2 Maps measured 58 to 68% and 8,600 to 10,300. High tolerance makes every Damage Boost line worth more, so check your own in Damage Math.</li>
-        <li>Rolls fall evenly inside a grade's range. The client does not say.</li>
-        <li>No budget buys a perfect set outright: that takes the top roll in every slot. The plan closes in on it instead. From blank boards on the default sheet it reaches about 97% at 1 million crystals and 99% at 10 million. Past about 15 million it stops, because every slot already holds out for the top 1% of rolls on its best line.</li>
-        <li>Unique ranges for Attack, Critical Hit and Accuracy lines are the printed minimum doubled, the pattern every printed range follows. Check them in the Auto Analysis window, which shows the minimum and maximum for each grade.</li>
+        <li>Rolls fall evenly inside a grade's range. NCSOFT says so in the odds it publishes for the Korean service; the Global client is taken to do the same.</li>
+        <li>No budget buys a perfect set outright: that takes the top roll in every slot. The plan closes in on it instead. From blank boards on the default sheet it reaches about 94% at 100,000 crystals and 99% at 1 million. Past about 6 million it stops, because every slot already holds out for the top 1% of rolls on its best line.</li>
+        <li>Unique and Heroic ranges are Aion 2 Maps' read of the Global client. Two are not in its list: Penetration at Unique is taken as 75 to 150, and Front and Back Attack as the other Attack lines. The Auto Analysis window shows the minimum and maximum for each grade.</li>
         <li>Lines below Unique grade count as nothing.</li>
-        <li>A genus Damage Boost line adds to the same sum as Damage Boost and PvE Damage Boost, and only against bosses of that genus. Nobody has tested whether it multiplies on its own. If it does, it is worth more than shown.</li>
+        <li>A genus Damage Boost line adds to the same sum as Damage Boost and PvE Damage Boost, and only against bosses of that genus. Tests on the Asian release put every kind of Damage Boost in that one sum; nobody has published a test on Global.</li>
         <li>The parry figures are player tests, not NCSOFT's: 6.7% for each 100 Accuracy short (tests run from 6.66 to 10) and half damage on a parried hit (20% to 50%). Read your own parry rate in Combat Analysis, in the BLOC column.</li>
-        <li>The sheets do not carry Accuracy, so the page starts from 1,000. Type your own.</li>
+        <li>The sheets do not carry Accuracy, so the page starts with it level with the boss's Block and counts Accuracy lines at nothing. Type your own if you are parried.</li>
+        <li>The built-in sheets were read on 16 November 2026, before Season 2. A character with more Damage Boost gets less from each Damage Boost line, so save your own sheet in Damage Math.</li>
         <li>Penetration is the best line in slots 1 and 5 on a boss. Global bosses carry 8,600 to 10,300 Defense, far above anyone's Penetration, and each 100 Penetration adds 10 damage to every skill use. Aion 2 Maps measured that at +0.17% for each 100 on one Ranger, so a 200 roll edges past Max Attack 20 and Attack Bonus 16. It is worth less on the training dummy (1,800 Defense) and nothing once your Penetration passes the target's Defense.</li>
-        <li>Slots 1 and 5 otherwise count only Max Attack and Attack Bonus. PvE Attack, Boss Attack, Front Attack, Back Attack and Critical Attack are left out. All five are added after Attack Increase, so Weapon Damage Boost, the Power Shard and Attack Increase never multiply them, and each counts only under a condition: on a boss, from one side, on a crit, never in PvP. The one test on Global measured 10 Boss Attack at +0.13% against +0.27% for 10 Attack, and nothing off a boss. Front, Back and Critical Attack are the bottom tier in Kanon's guide.</li>
+        <li>Slots 1 and 5 otherwise count only Max Attack and Attack Bonus. PvE Attack, Boss Attack, Front Attack, Back Attack and Critical Attack are left out. "PvE Attack and Boss Attack lines" on the left counts the first two: the model then has a 20 roll level with Attack Bonus 16, Aion 2 Maps' calculator ranks them first in these slots, and a plan gains under 0.1% from them. All five are added after Attack Increase, so Weapon Damage Boost, the Power Shard and Attack Increase never multiply them, and each counts only under a condition: on a boss, from one side, on a crit, never in PvP. The one test on Global measured 10 Boss Attack at +0.13% against +0.27% for 10 Attack, and nothing off a boss. Front, Back and Critical Attack are the bottom tier in Kanon's guide.</li>
         <li>Max Attack and Attack Bonus sit within a tenth of each other on a Global sheet. Max Attack pulls ahead as your Weapon Damage Boost and Perfect grow, which is why Korean endgame guides rank it first.</li>
         <li>You get three presets, each with its own lines on all five boards. Costs here are for the boards as you entered them.</li>
       </ul>
       <h3>Checks</h3>
       <ul class="src">
-        <li>Raid Relay prices a board with four chosen Heroic lines at 25,500 Soul Crystals and four Unique-or-better lines at 6,300. The solver here returns 25,489 and 6,347.</li>
+        <li>One chosen line costs 4 crystals a press until it shows: the solver returns exactly 4 divided by the line's chance.</li>
+        <li>Raid Relay prices a board with four chosen Heroic lines at 25,500 Soul Crystals and four Unique-or-better lines at 6,300, on 4 crystals for each open slot. The solver matched both on that pricing (25,489 and 6,347). On the flat 4 the same boards cost about 13,000 and 3,200.</li>
         <li>Eight thousand boards played roll by roll with the solver's rules cost within 2% of what it predicts and gain within 1%.</li>
       </ul>
     </section>
@@ -245,12 +255,14 @@
     <section id="sources">
       <div class="sec-head"><h2>Sources</h2></div>
       <ul class="src">
-        <li><a href="https://raidrelay.com/aion-2-genus-insight-guide">Raid Relay, Genus Insight guide</a>: lock charges and grade odds from the Global client, the finished-board cost table, three presets.</li>
+        <li><a href="https://aion2maps.com/guides/pet-genus/">Aion 2 Maps, Pet Genus</a> and its <a href="https://aion2maps.com/guides/tool-genus/">Pet Genus calculator</a>: the Global client's press cost (4 crystals and 1,000 Kinah, flat), lock charges, Insight experience, and every slot's lines with their Unique and Heroic ranges.</li>
+        <li><a href="https://probability.plaync.com/aion2">NCSOFT, probability disclosure</a> (Korean service): grade odds by Insight level, the grade drawn before the line, and values drawn evenly inside a range. Korea's boards hold different lines from Global's.</li>
+        <li><a href="https://raidrelay.com/aion-2-genus-insight-guide">Raid Relay, Genus Insight guide</a>: lock charges, grade odds and three presets. Its cost table charges 4 crystals for each open slot, which this page no longer follows.</li>
         <li><a href="https://aion2data.com/guides/pets">Aion2Data, pet guide</a> and its pages for each genus: every slot's list of lines with Heroic ranges, and the count of bosses by genus.</li>
         <li><a href="https://aion2tierlist.com/guides/aion-2-genus-insight-guide">AION 2 Tier List, Genus Insight guide</a>: value ranges read in the Insight windows, after the videos of Grobs and XifanGG.</li>
-        <li><a href="https://timesaver.gg/blog/aion-2-accuracy-cap">Timesaver, Accuracy and Crit Cap for Ludra</a>: Ludra's 1,200 Accuracy and 1,700 Critical Hit.</li>
+        <li><a href="https://timesaver.gg/blog/aion-2-accuracy-cap">Timesaver, Accuracy and Crit Cap for Ludra</a>: Ludra's 1,200 Accuracy and 1,700 Critical Hit, the Critical Hit Resist the sheets start from.</li>
         <li><a href="https://thegameswiki.com/aion-2/wiki/genus-insight">The Games Wiki, Genus Insight</a>: NCSOFT's published grade odds by Insight level and the Korean service's changes.</li>
-        <li><a href="https://aion2maps.com/guides/accuracy-and-crit/">Aion 2 Maps, Accuracy and Crit</a> and <a href="https://aion2maps.com/guides/stats-explained/">Stats explained</a>: parry and crit figures from one Ranger's fights, and the measured worth of Attack and Boss Attack on Global.</li>
+        <li><a href="https://aion2maps.com/guides/accuracy-and-crit/">Aion 2 Maps, Accuracy and Crit</a> and <a href="https://aion2maps.com/guides/stats-explained/">Stats explained</a>: parry and crit figures from fight logs (Eternal Ludra stops parrying at about 1,100 Accuracy and caps crit at 1,750 to 1,850 Critical Hit), Critical Hit increase, and the measured worth of Attack and Boss Attack on Global.</li>
         <li>Kanon's Aion 2 Bible: the tiers of Attack stats (Attack, Max Attack and Attack Bonus first; PvE and Boss Attack second; Front, Back and Critical Attack last) and the Genus picks for slots 1 and 5.</li>
         <li><a href="/aion2-damage-math/">Aion 2 Damage Math</a>: the damage model and the built-in sheets.</li>
       </ul>
@@ -260,14 +272,14 @@
 </main>
 
 <footer>
-  <p>Built for PvE on the Global client. Numbers are as read in November 2026; a patch can change them.</p>
+  <p>Built for PvE on the Global client. Numbers are as read in December 2026; a patch can change them.</p>
   <p>By Shizukaziye. Unofficial fan tool, not affiliated with or endorsed by NCSOFT Corporation. AION is a registered trademark of NCSOFT Corporation.</p>
 </footer>
 
 <script src="/aion2-damage-math/model.js?v=2" defer></script>
 <script src="/aion2-damage-math/presets.js?v=2" defer></script>
-<script src="genus.js?v=4" defer></script>
-<script src="app.js?v=3" defer></script>
+<script src="genus.js?v=5" defer></script>
+<script src="app.js?v=4" defer></script>
 <script src="https://www.loseii.com/nav.js" defer></script>
 <script src="https://www.loseii.com/social-bar.js" defer></script>
 </body>

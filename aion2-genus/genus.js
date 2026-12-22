@@ -9,12 +9,19 @@
 
   /* ---- the game's numbers (Global client, Insight 10) ---- */
   const ODDS = { heroic: 0.05, unique: 0.15 };            // per slot, per press; lower grades are counted as worth nothing
+  /* One Analyze costs 4 Soul Crystals and 1,000 Kinah however many slots it rolls, plus a charge for the locks. The
+     whole press is 4, 12, 20, 40, 80, 160, 240, 320, 400 crystals for 0 to 8 locks, at 250 Kinah a crystal. Until
+     2026-12-22 this file charged 4 crystals for EACH open slot (36 with nothing locked), which two guides print; the
+     Global client's own table, as Aion 2 Maps reads it, has the flat 4. */
+  const PRESS_BASE = 4;
   const LOCK_EXTRA = [0, 8, 16, 36, 76, 156, 236, 316, 396]; // extra Soul Crystals by slots locked
   const KINA_PER_CRYSTAL = 250;
-  const pressCost = (locks) => (locks >= 9 ? 1e12 : 4 * (9 - locks) + LOCK_EXTRA[locks]);
+  const pressCost = (locks) => (locks >= 9 ? 1e12 : PRESS_BASE + LOCK_EXTRA[locks]);
 
-  /* h = Heroic range, u = Unique range. uRead: the Unique range is printed in a guide; otherwise it is the
-     printed minimum doubled, the pattern every printed range follows. grp: 'pool' lines add into one Damage Boost
+  /* h = Heroic range, u = Unique range, both as Aion 2 Maps reads them from the Global client (its Pet Genus
+     calculator, read 2026-12-22). uRead false marks the two that list does not carry: Penetration (its Unique range is
+     a guess) and Front and Back Attack (taken as the other flat Attack lines). The genus Damage Boost ranges match the
+     table NCSOFT publishes for Korea. grp: 'pool' lines add into one Damage Boost
      sum, 'crit' lines stop at the crit cap and 'acc' lines stop once the boss no longer parries, so all three are
      priced on the amount the whole plan expects. */
   const L = (name, unit, h, u, grp, uRead) => ({ name, unit, h, u, grp: grp || 'other', uRead: !!uRead });
@@ -29,20 +36,20 @@
     backDb:   L('Back Attack Damage Boost', '%', [1.5, 3], [1, 2], '', true),
     multiHit: L('Multi-hit Chance', '%', [1.5, 3], [1, 2], '', true),
     perfect:  L('Perfect Chance', '%', [1.5, 3], [1, 2], '', true),
-    pveAtk:   L('PvE Attack', '', [10, 20], [6, 12]),
-    bossAtk:  L('Boss Attack', '', [10, 20], [6, 12]),
+    pveAtk:   L('PvE Attack', '', [10, 20], [8, 16], '', true),
+    bossAtk:  L('Boss Attack', '', [10, 20], [8, 16], '', true),
     atkBonus: L('Attack Bonus', '', [8, 16], [6, 12], '', true),
-    maxAtk:   L('Max Attack', '', [10, 20], [8, 16]),
-    frontAtk: L('Front Attack', '', [10, 20], [6, 12]),
-    backAtk:  L('Back Attack', '', [10, 20], [6, 12]),
-    critAtk:  L('Critical Attack', '', [10, 20], [6, 12]),
+    maxAtk:   L('Max Attack', '', [10, 20], [8, 16], '', true),
+    frontAtk: L('Front Attack', '', [10, 20], [8, 16]),
+    backAtk:  L('Back Attack', '', [10, 20], [8, 16]),
+    critAtk:  L('Critical Attack', '', [10, 20], [8, 16], '', true),
     pen:      L('Penetration', '', [100, 200], [75, 150]),
-    critHit:  L('Critical Hit', '', [15, 30], [10, 20], 'crit'),
-    frontCrit: L('Front Attack Critical Hit', '', [20, 40], [15, 30], 'crit'),
-    backCrit: L('Back Attack Critical Hit', '', [20, 40], [15, 30], 'crit'),
-    acc:      L('Accuracy Bonus', '', [20, 40], [15, 30], 'acc'),
-    pveAcc:   L('PvE Accuracy', '', [25, 50], [15, 30], 'acc'),
-    psdb:     L('Power Shard Damage Bonus', '', [8, 16], [6, 12])
+    critHit:  L('Critical Hit', '', [15, 30], [10, 20], 'crit', true),
+    frontCrit: L('Front Attack Critical Hit', '', [20, 40], [15, 30], 'crit', true),
+    backCrit: L('Back Attack Critical Hit', '', [20, 40], [15, 30], 'crit', true),
+    acc:      L('Accuracy Bonus', '', [20, 40], [15, 30], 'acc', true),
+    pveAcc:   L('PvE Accuracy', '', [25, 50], [20, 40], 'acc', true),
+    psdb:     L('Power Shard Damage Bonus', '', [8, 16], [6, 12], '', true)
   };
 
   /* Pools: size is every line the slot can roll at Unique or Heroic; lines are the ones that can add damage. */
@@ -50,9 +57,13 @@
   /* Slots 1 and 5 also roll PvE Attack, Boss Attack, Front Attack, Back Attack and Critical Attack. They are left out
      on purpose (LEFT_OUT): the solver never locks them and the page never offers them. All five are added after
      Attack Increase and only count under a condition; the one Global test has Boss Attack at half of Attack per
-     point. The README has the sources. */
+     point. The README has the sources.
+     PvE Attack and Boss Attack (BOSS_ATK) can be switched back in with opts.bossAtk: on a boss both always count,
+     the model has a 20 roll level with Attack Bonus 16, and Aion 2 Maps' calculator ranks them first in these slots.
+     They sit in the slot's list either way and are priced at nothing while the switch is off. */
   const LEFT_OUT = ['pveAtk', 'bossAtk', 'frontAtk', 'backAtk', 'critAtk'];
-  const S15 = { size: 10, lines: ['maxAtk', 'atkBonus', 'pen'] };
+  const BOSS_ATK = ['pveAtk', 'bossAtk'];
+  const S15 = { size: 10, lines: ['maxAtk', 'atkBonus', 'pen', 'pveAtk', 'bossAtk'] };
   const S369 = { size: 10, lines: ['critHit', 'frontCrit', 'backCrit', 'acc', 'pveAcc', 'psdb'] };
   const S28 = { size: 12, lines: [] };
   const S7M = { size: 14, lines: ['critHit', 'acc'] }, S7S = { size: 12, lines: ['critHit', 'acc'] };
@@ -79,7 +90,9 @@
      that side when you play for it; the other side gets the rest), bossGenus, acc (Accuracy in the fight), block (the
      Accuracy at which this boss stops parrying), parryPer100 and parryLoss, capWeight (how much of a capped stat's
      damage to count: Critical Hit and Accuracy are worth nothing once gear takes you past the cap). */
-  const OPTS = { stance: 'front', frontRate: 85, backRate: 70, bossGenus: 'cogni', acc: 1000, block: 1200, parryPer100: 6.7, parryLoss: 50, parryCap: 80, capWeight: 50 };
+  /* acc and block start level: fight logs have Eternal Ludra parrying about 1% of hits, and none once a player carries
+     about 1,100 Accuracy, so by default Accuracy lines are worth nothing until the visitor types a lower Accuracy. */
+  const OPTS = { stance: 'front', frontRate: 85, backRate: 70, bossGenus: 'cogni', acc: 1100, block: 1100, parryPer100: 6.7, parryLoss: 50, parryCap: 80, capWeight: 50, bossAtk: false };
   function valuer(A2, inputs, opts) {
     const o = Object.assign({}, OPTS, opts);
     const s = A2.toState(inputs), p = A2.toParams(inputs);
@@ -90,6 +103,9 @@
     const front = o.stance === 'back' ? 1 - B : F, back = o.stance === 'back' ? B : 1 - F;
     const at = (share) => Object.assign({}, s, { up: share });
     const l0 = lg(s);
+    // Critical Hit increase (Precision, Death) multiplies Critical Hit points, a Genus line's included; Front and Back
+    // Attack Critical Hit are added after it. Crit amounts below are in points after the increase.
+    const ci = 1 + Math.max(0, Number(inputs.critInc) || 0) / 100;
     const critAt = (x) => (x > 0 ? Math.max(0, lg(add(s, 'critHit', x)) - l0) : 0);
     const poolAt = (x) => (x > 0 ? Math.max(0, lg(add(s, 'db', x)) - l0) : 0);
     // Accuracy: a hit from the front or side is parried with chance parryPer100 for each 100 Accuracy you are short of
@@ -112,7 +128,7 @@
     // of the plan makes them worth, not today's rate.
     const critLines = (critPts) => { const t = critPts > 0 ? add(s, 'critHit', critPts) : s; return { critDb: Math.max(0, per(t, 'critDmg', 1)), critAtk: Math.max(0, per(t, 'flatCrit', 10)) }; };
     return {
-      lin, critAt, poolAt, accAt, critLines, w: A2.clamp(o.capWeight / 100, 0, 1),
+      lin, critAt, poolAt, accAt, critLines, ci, bossAtk: !!o.bossAtk, w: A2.clamp(o.capWeight / 100, 0, 1),
       critMarg: (x) => Math.max(0, critAt(x + 1) - critAt(x)), accMarg: (x) => Math.max(0, accAt(x + 1) - accAt(x)),
       poolMarg: (x) => Math.max(0, (poolAt(x + 0.1) - poolAt(x)) / 0.1),
       // what is still missing before each cap, and where the sheet stands now
@@ -121,19 +137,22 @@
       bossGenus: o.bossGenus, front, back, stance: o.stance === 'back' ? 'back' : 'front'
     };
   }
-  /* unit values for the solver: uc, ua and up are what a point of Critical Hit, of Accuracy and of the Damage Boost
-     sum are priced at; critPts is the Critical Hit the plan expects to end with (for the crit-only lines) */
+  /* unit values for the solver: uc, ua and up are what a point of Critical Hit (after Critical Hit increase), of
+     Accuracy and of the Damage Boost sum are priced at; critPts is the Critical Hit the plan expects to end with (for
+     the crit-only lines) */
   function units(val, uc, ua, up, critPts) {
     const u = Object.assign({}, val.lin, critPts == null ? null : val.critLines(critPts),
-      { critHit: uc, frontCrit: uc * val.front, backCrit: uc * val.back, acc: ua, pveAcc: ua, pveDb: up, db: up, genusDb: up });
-    return { u, bossGenus: val.bossGenus, front: val.front, back: val.back };
+      { critHit: uc * val.ci, frontCrit: uc * val.front, backCrit: uc * val.back, acc: ua, pveAcc: ua, pveDb: up, db: up, genusDb: up });
+    if (!val.bossAtk) for (const id of BOSS_ATK) u[id] = 0;     // left out unless the visitor counts them (val.lin keeps the price)
+    return { u, bossGenus: val.bossGenus, front: val.front, back: val.back, ci: val.ci };
   }
   /* every line at full worth for its first point on the sheet as it stands */
   const units0 = (val) => units(val, val.critMarg(0), val.accMarg(0), val.poolMarg(0), null);
   /* a line's unit value on one board: a genus line only counts on its own board, against that genus */
   const unitOn = (uv, board, id) => (id === 'genusDb' && uv.bossGenus !== board ? 0 : uv.u[id] || 0);
-  /* effective Critical Hit points a crit-group roll adds (positional crit counts by its share of hits) */
-  const critPts = (uv, id, roll) => (id === 'frontCrit' ? uv.front : id === 'backCrit' ? uv.back : 1) * roll;
+  /* effective Critical Hit points a crit-group roll adds: a Critical Hit roll grows by Critical Hit increase, and
+     positional crit counts by its share of hits */
+  const critPts = (uv, id, roll) => (id === 'frontCrit' ? uv.front : id === 'backCrit' ? uv.back : uv.ci || 1) * roll;
 
   /* ---- a slot's outcomes as atoms: probability p, value v in crystals (price x %), its crit and pool parts ---- */
   /* A roll is even over its grade's range. The range is cut into bands that narrow toward the top, so a plan with a
@@ -401,7 +420,7 @@
       for (let it = 0; it < 7; it++) {
         pr[key] = u; r = run();
         const f = r[addKey] - room;
-        if (Math.abs(f) <= 0.025 * room) break;
+        if (Math.abs(f) <= 0.01 * room) break;
         if (f > 0) hi = { u, f }; else { lo = { u, f }; if (u >= cap - 1e-12) { free = true; break; } }
         if (!hi) u = Math.min(cap, u * 1.6);
         else { const d = hi.u - lo.u; u = Math.min(hi.u - 0.1 * d, Math.max(lo.u + 0.1 * d, lo.u - lo.f * d / (hi.f - lo.f))); if (d <= 1e-4 * cap) break; }
@@ -416,7 +435,7 @@
     const landed = (r, addKey, have, room, marg, key) => {
       if (!(room > 0)) return true;
       const got = r[addKey];
-      if (Math.abs(got - room) <= 0.04 * room) return true;      // on the cap
+      if (Math.abs(got - room) <= 0.02 * room) return true;      // on the cap
       if (got > room) return false;                               // past it
       return Math.abs(Math.min(marg(have), marg(have + got)) - r.pr[key]) <= 0.04 * marg(have);   // short of it, priced at the slope there
     };
@@ -531,7 +550,7 @@
   }
 
   const api = { ODDS, LOCK_EXTRA, KINA_PER_CRYSTAL, pressCost, LINES, BOARDS, BOARD_KEYS, SLOT_CLASS, CLASSES, CLASS_N, CLASS_SLOTS, STRIDE, NS,
-    poolOf, lineName, OPTS, LEFT_OUT, valuer, units, units0, unitOn, critPts, classAtoms, coarsen, solveBoard, forward, threshold, lk, lockCount, openSlots, validState,
+    poolOf, lineName, OPTS, LEFT_OUT, BOSS_ATK, PRESS_BASE, valuer, units, units0, unitOn, critPts, classAtoms, coarsen, solveBoard, forward, threshold, lk, lockCount, openSlots, validState,
     blankBoard, boardState, plan, sweep, LADDER, LADDER_HIGH, priceFor, perfect, rng, simulate };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.A2G = api;

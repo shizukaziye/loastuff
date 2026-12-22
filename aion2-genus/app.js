@@ -64,27 +64,33 @@
   function fightDefaults(key) {
     const v = sheetValues(key);
     return { critBuff: key in SKILL_CRIT ? SKILL_CRIT[key] : num(v.critBuff), critRes: num(v.critRes), bossGenus: 'cogni',
-      stance: G.OPTS.stance, frontRate: G.OPTS.frontRate, backRate: G.OPTS.backRate, acc: G.OPTS.acc, block: G.OPTS.block, capWeight: G.OPTS.capWeight };
+      stance: G.OPTS.stance, frontRate: G.OPTS.frontRate, backRate: G.OPTS.backRate, acc: G.OPTS.acc, block: G.OPTS.block, capWeight: G.OPTS.capWeight, bossAtk: 0 };
   }
 
   /* ---------- state ---------- */
+  const WEEKLY = 4500;   // a free routine since the attendance boards ended (index.html, "Crystals a week")
   function defaults() {
-    const b = { v: 2, sheet: DEFAULT, budget: 100000, weekly: 6500, fight: fightDefaults(DEFAULT), boards: {}, lockBoard: 'cogni' };
+    const b = { v: 3, sheet: DEFAULT, budget: 100000, weekly: WEEKLY, fight: fightDefaults(DEFAULT), boards: {}, lockBoard: 'cogni' };
     for (const k of G.BOARD_KEYS) b.boards[k] = G.blankBoard();
     return b;
   }
   function merge(d) {
     const b = defaults();
-    if (!d || (d.v !== 1 && d.v !== 2)) return b;   // v1 had other names for the fight's fields: they fall back to the defaults
+    if (!d || (d.v !== 1 && d.v !== 2 && d.v !== 3)) return b;   // v1 had other names for the fight's fields: they fall back to the defaults
+    // v3 (2026-12-22): Accuracy starts level with the boss's Block (1,100 each) and a free week is 4,500 crystals.
+    // An older save that still holds the old starting values (1,000 against 1,200; 6,500) moves to the new ones.
+    const old = d.v < 3, oldAcc = old && d.fight && Number(d.fight.acc) === 1000 && Number(d.fight.block) === 1200;
     if (d.sheet === 'mine' ? !!mathSheet() : (Z.PRESETS[d.sheet] && d.sheet !== 'kr' && d.sheet !== 'global')) b.sheet = d.sheet;
     b.fight = fightDefaults(b.sheet);
     if (d.fight && typeof d.fight === 'object') for (const k in b.fight) {
       if (k === 'bossGenus') { if (['cogni', 'fera', 'natura', 'varian', 'none'].indexOf(d.fight[k]) >= 0) b.fight[k] = d.fight[k]; }
       else if (k === 'stance') { if (d.fight[k] === 'front' || d.fight[k] === 'back') b.fight[k] = d.fight[k]; }
+      else if (oldAcc && (k === 'acc' || k === 'block')) continue;
+      else if (k === 'bossAtk') b.fight[k] = d.fight[k] ? 1 : 0;
       else if (isFinite(Number(d.fight[k])) && Number(d.fight[k]) >= 0) b.fight[k] = Number(d.fight[k]);
     }
     if (isFinite(Number(d.budget)) && Number(d.budget) >= 0) b.budget = Number(d.budget);
-    if (isFinite(Number(d.weekly)) && Number(d.weekly) >= 0) b.weekly = Number(d.weekly);
+    if (isFinite(Number(d.weekly)) && Number(d.weekly) >= 0 && !(old && Number(d.weekly) === 6500)) b.weekly = Number(d.weekly);
     if (G.BOARDS[d.lockBoard]) b.lockBoard = d.lockBoard;
     if (d.boards && typeof d.boards === 'object') for (const k of G.BOARD_KEYS) {
       const src = d.boards[k]; if (!Array.isArray(src)) continue;
@@ -108,7 +114,7 @@
     const f = st.fight;
     return {
       inputs: Object.assign({}, sheetValues(st.sheet), { critBuff: f.critBuff, critRes: f.critRes }),
-      opts: { stance: f.stance, frontRate: f.frontRate, backRate: f.backRate, bossGenus: f.bossGenus, acc: f.acc, block: f.block, capWeight: f.capWeight }
+      opts: { stance: f.stance, frontRate: f.frontRate, backRate: f.backRate, bossGenus: f.bossGenus, acc: f.acc, block: f.block, capWeight: f.capWeight, bossAtk: !!f.bossAtk }
     };
   }
   function schedule() { save(); document.body.classList.add('busy'); clearTimeout(runT); runT = setTimeout(run, 160); }
@@ -123,7 +129,12 @@
       if (lam > G.LADDER[G.LADDER.length - 1]) for (const q of pts) if (q.lam <= lam) start = q.next;
       const plan = G.plan(A, c.inputs, c.opts, lam, st.boards, { spread: 600, start });
       // over: the budget is past the dearest plan there is, so part of it has nothing to buy
-      C = { inputs: c.inputs, opts: c.opts, pts, lam, plan, perf: G.perfect(A, c.inputs, c.opts), over: pts.length === RUNGS.length && b > top.cost };
+      // The plan prices Critical Hit on the average board, which can edge a fraction past the best single set, so the
+      // ceiling shown is never below what a plan reaches.
+      const perf = G.perfect(A, c.inputs, c.opts);
+      for (const q of pts) perf.total = Math.max(perf.total, q.total);
+      perf.total = Math.max(perf.total, plan.total);
+      C = { inputs: c.inputs, opts: c.opts, pts, lam, plan, perf, over: pts.length === RUNGS.length && b > top.cost };
       document.body.classList.remove('busy');
       render();
     };
@@ -364,7 +375,7 @@
     $('sheet').value = st.sheet;
     $('f-budget').value = st.budget; $('f-weekly').value = st.weekly;
     for (const k of FIELDS) $('f-' + k).value = st.fight[k];
-    $('f-bossGenus').value = st.fight.bossGenus; $('f-stance').value = st.fight.stance;
+    $('f-bossGenus').value = st.fight.bossGenus; $('f-stance').value = st.fight.stance; $('f-bossAtk').value = st.fight.bossAtk ? '1' : '0';
     const pz = Z.PRESETS[st.sheet];
     $('sheetNote').textContent = st.sheet === 'mine' ? 'The sheet you saved in Damage Math, as it stands now.' : pz && pz.note ? 'A built-in sheet from Damage Math. Edit it there, then pick "My Damage Math sheet" here.' : '';
   }
@@ -378,6 +389,7 @@
     for (const k of FIELDS) $('f-' + k).addEventListener('input', (e) => { let x = Math.max(0, num(e.target.value)); if (PCT.indexOf(k) >= 0) x = Math.min(100, x); st.fight[k] = x; schedule(); });
     $('f-bossGenus').addEventListener('change', (e) => { st.fight.bossGenus = e.target.value; schedule(); });
     $('f-stance').addEventListener('change', (e) => { st.fight.stance = e.target.value; schedule(); });
+    $('f-bossAtk').addEventListener('change', (e) => { st.fight.bossAtk = e.target.value === '1' ? 1 : 0; schedule(); });
     for (const btn of document.querySelectorAll('[data-weekly]')) btn.addEventListener('click', () => { st.weekly = num(btn.getAttribute('data-weekly')); $('f-weekly').value = st.weekly; schedule(); });
     syncRail();
   }
