@@ -111,8 +111,11 @@
       ampDb: 0
     }
   };
-  // a bracelet enhances like jewellery, but its Amplify adds HP and Damage Tolerance where jewellery adds Damage Boost
+  // a bracelet enhances like jewellery, but its Amplify adds 0.5% HP increase and 0.5% Damage Tolerance a level, as
+  // armour's does, where jewellery adds Damage Boost (NC's lookup on Ludra's Bracelet; the analyzer prices an Amplify
+  // level on one at 282 for a 290,000 character, 100 of it these two)
   GAINS.bracelet = { atk: GAINS.jewel.atk, def: GAINS.jewel.def, ampDb: 0 };
+  const ampTol = (fam) => fam === 'armour' || fam === 'bracelet';
 
   /* a running-total table for any item level: read where it was read, else a straight line through the two nearest
      item levels that were (rounded to whole points) */
@@ -200,7 +203,7 @@
     const spd = 20 + 1.57 * k;                       // 1% Combat Speed or Double Chance: E x (1 + Attack increase) / 10
     const inc = Math.max(20, 3.15 * k - 59);         // 1% Attack increase: E x M / 10
     const defInc = Math.max(15, 0.6 * k - 19.5);     // 1% Defense increase
-    const tol = Math.min(175, 51 + 0.495 * k);       // 1% Damage Tolerance (all, weapon or PvE): none read above 173
+    const tol = Math.min(190, 51 + 0.495 * k);       // 1% Damage Tolerance (all, weapon or PvE): none read above 188 (a 297,000 Ranger, 2026-12-21)
     const critInc = 28 + 0.17 * k, con = 1.94 + 0.0049 * k, endure = 13.3 + 0.12 * k, resto = 6.3 + 0.062 * k;
     const precision = 6.8 + 0.0177 * k;
     Object.assign(CPL, {
@@ -214,7 +217,15 @@
       pen: 2, cdr: 300, moveSpeed: 300,
       def: 0.19 + 0.00335 * k, defInc, tol, critTol: tol / 2, bossTol: 0.67 * tol, hp: 0.164 + 0.00016 * k, con, dex: 0.7, mp: 0.256,
       critResist: 1.05, evasion: 0.8, block: 0.85, posDef: 0.107, hpRegen: 0.13, mpRegen: 0.5, dblResist: 88, perfectResist: 19.7,
-      endure, resto, endurePen: 14.8, pveDef: 0.2, bossDef: 0.1
+      endure, resto, endurePen: 14.8, pveDef: 0.2, bossDef: 0.1,
+      // Sync lines under their own keys: Front and Back Attack are separate lines, Weapon Damage Tolerance reads as
+      // Damage Tolerance (179 for 1% at 290,000), the three positional Defenses read alike (0.107 a point)
+      flatFront: 5, flatBack: 5, wTol: tol, frontDef: 0.107, backDef: 0.107, critDef: 0.107,
+      hpInc: 10 * con, // 1% HP increase is ten points of Constitution's HP half: an armour Amplify line reads 32 at 297,000
+      // small stats titles and the Belt carry, READ 2026-12-21 as "for owning it" on titles a 297,000 Ranger lacks:
+      // Stamina +100 adds 100, Block Penetration +5 adds 20, HP Potion Recovery increase +1.5% adds 25 (+1%: 17),
+      // HP Potion Recovery +4 adds 3. Flat on the one character read.
+      stamina: 1, blockPen: 4, potionInc: 16.7, potion: 1
     });
     CPW.atk = CPL.atk; CPW.db = CPL.db; CPW.def = CPL.def; CPW.hp = CPL.hp;
     CPW.armourAmp = 0.5 * tol + 5 * con; // an armour Amplify level: 0.5% Damage Tolerance and 0.5% HP increase
@@ -242,7 +253,7 @@
       const t = tries(p, add);
       out.push({ level: lv, amp: isAmp, n, label: isAmp ? 'Amplify ' + n : '+' + n, chance: p, pity: add, tries: t.mean, maxTries: t.max,
         kinah, stones, stone: isAmp ? (hero ? 'ampH' : 'amp') : 'enh', d, est, guess: hero && (isAmp || n > 15), costEst: !isAmp && !!COST_EST[pc.ilvl],
-        cp: d.atk * CPW.atk + d.db * CPW.db + d.def * CPW.def + d.hp * CPW.hp + (isAmp && fam === 'armour' ? CPW.armourAmp : 0) });
+        cp: d.atk * CPW.atk + d.db * CPW.db + d.def * CPW.def + d.hp * CPW.hp + (isAmp && ampTol(fam) ? CPW.armourAmp : 0) });
     }
     return out;
   }
@@ -309,49 +320,55 @@
   }
 
   /* ---------- Soul Binding: one Sync ---------- */
-  /* Each pool: [stat key in Damage Math or null, name, weight, low, high] at item level 94. Weights sum to 100 and a
+  /* Each pool: [stat key, name, weight, low, high] at item level 86 (94 reads the same). Weights sum to 100 and a
      stat's chance on one Sync is 0.8 x weight %, because one roll in five is a +1 skill line (bracelets roll none).
-     Ranges marked `e` are not read: Critical Hit is taken as 1.5 x the piece's Attack range (the ratio rings show),
-     and a guard's unread lines as 0.8 x the weapon's. */
+     READ 2026-12-17 from Aion 2 Maps' Build Analyzer, whose Sync tab lists every line a slot can draw with the client's
+     weight and the value it reaches at 100% Soul Binding, on three Nezekan Rangers (weapons at item level 70 and 102,
+     guards and accessories at 86 and 102, armour at 86). Its stat-lines guide gives the same odds from the datamine.
+     Every line is listed, the ones that add no Combat Power too: a piece cannot hold a stat twice, so each line a
+     piece holds changes the odds of the rest. Ranges marked `e` have a read top and an ESTIMATED low (0.865 of the
+     top for a percent line, 0.72 for a flat one, the ratios the read ranges show). Front and Back Attack are two
+     lines; the damage model takes either as the side you fight from. */
   const e = true;
   const W = (k, name, w, lo, hi, est) => ({ k, name, w, lo: lo || 0, hi: hi || 0, est: !!est });
-  const armour = (atkLo, atkHi, extras) => [W('atk', 'Attack', 4, atkLo, atkHi), W('critHit', 'Critical Hit', 5, Math.round(atkLo * 1.5), Math.round(atkHi * 1.5), e)].concat(extras);
   const POOLS = {
-    weapon: [W('db', 'Damage Boost', 2, 5.95, 6.91), W('combatSpeed', 'Combat Speed', 4, 10.63, 12.29), W('wdb', 'Weapon Damage Boost', 4, 7.87, 9.12),
-      W('might', 'Might', 6, 21, 31), W('multiHit', 'Multi-hit Chance', 6, 7.87, 9.12), W('atk', 'Attack', 7, 36, 48), W('precision', 'Precision', 7, 21, 31, e),
-      W('critHit', 'Critical Hit', 7, 54, 72, e), W('flatPos', 'Back or Front Attack, your side', 7, 79, 97), W('flatCrit', 'Critical Attack', 8, 79, 97)],
-    guard: [W('db', 'Damage Boost', 2, 4.76, 5.54), W('combatSpeed', 'Combat Speed', 4, 8.26, 9.57), W('wdb', 'Weapon Damage Boost', 4, 6.3, 7.32),
-      W('might', 'Might', 6, 16, 25), W('multiHit', 'Multi-hit Chance', 6, 6.3, 7.3, e), W('atk', 'Attack', 7, 29, 38, e), W('precision', 'Precision', 7, 16, 25, e),
-      W('critHit', 'Critical Hit', 7, 43, 58, e), W('flatPos', 'Back or Front Attack, your side', 7, 63, 78, e), W('flatCrit', 'Critical Attack', 8, 63, 78, e)],
-    helm: armour(18, 28, [W('dbl', 'Double Chance', 1.2, 1.75, 2.08), W('atkInc', 'Attack Increase', 1.2, 1.75, 2.08)]),
-    shoulders: armour(14, 23, [W('critDmg', 'Critical Damage Boost', 3, 10.5, 12.15), W('dbl', 'Double Chance', 1.2, 1.4, 1.68)]),
-    chest: armour(22, 32, [W('db', 'Damage Boost', 3, 5.35, 6.22), W('perfect', 'Perfect Chance', 1.2, 4.72, 5.5)]),
-    gloves: armour(12, 21, [W('combatSpeed', 'Combat Speed', 3, 5.9, 6.86), W('perfect', 'Perfect Chance', 1.2, 2.75, 3.23)]),
-    legs: armour(20, 30, [W('perfect', 'Perfect Chance', 1.2, 4.33, 5.05), W('atkInc', 'Attack Increase', 1.2, 1.92, 2.28)]),
-    // Move Speed adds no damage but 300 Combat Power a 1%. Its weight and range are NOT read: the range is set so an
-    // item level 86 piece tops near what worn ones show (boots 9.7%, earrings 5.9%).
-    boots: armour(16, 25, [W('perfect', 'Perfect Chance', 1.2, 3.54, 4.14), W('moveSpeed', 'Move Speed', 3, 8.8, 10.16, e)]),
-    cloak: armour(14, 23, [W('dbl', 'Double Chance', 1.2, 1.4, 1.68), W('atkInc', 'Attack Increase', 1.2, 1.4, 1.68)]),
-    necklace: [W('combatSpeed', 'Combat Speed', 2, 3.54, 4.14), W('might', 'Might', 2, 10, 19), W('precision', 'Precision', 2, 10, 19), W('atk', 'Attack', 6, 25, 36), W('critHit', 'Critical Hit', 6, 38, 54, e)],
-    earrings: [W('moveSpeed', 'Move Speed', 2, 5.3, 6.2, e), W('might', 'Might', 2, 8, 16), W('precision', 'Precision', 2, 8, 16), W('atk', 'Attack', 6, 22, 32), W('critHit', 'Critical Hit', 6, 33, 48, e)],
-    ring: [W('might', 'Might', 2, 6, 14), W('precision', 'Precision', 2, 6, 14), W('atk', 'Attack', 6, 17, 27), W('critHit', 'Critical Hit', 6, 27, 38)],
-    // Eight deity stats at 12.5 each: Justice, Freedom, Illusion, Life, Destruction, Death, Wisdom and Destiny. A bracelet
-    // cannot roll Time or Space (Shizu, 2026-12-15). Damage Math prices five of the eight; Freedom, Life and Destiny
-    // are the "any other line" row. Ranges are the item level 86 ones and do not scale.
+    weapon: [W('acc', 'Accuracy', 8, 67, 93, e), W('flatCrit', 'Critical Attack', 8, 79, 97), W('hp', 'HP', 8, 284, 395, e), W('mp', 'MP', 8, 144, 200, e), W('atk', 'Attack', 7, 36, 48), W('flatBack', 'Back Attack', 7, 79, 97), W('block', 'Block', 7, 42, 59, e), W('critHit', 'Critical Hit', 7, 54, 72, e), W('flatFront', 'Front Attack', 7, 79, 97), W('precision', 'Precision', 7, 21, 31, e), W('might', 'Might', 6, 21, 31), W('multiHit', 'Multi-hit Chance', 6, 7.87, 9.12), W('combatSpeed', 'Combat Speed', 4, 10.63, 12.29), W('statusHit', 'Status Effect Chance', 4, 20.95, 24.22, e), W('wdb', 'Weapon Damage Boost', 4, 7.87, 9.12), W('db', 'Damage Boost', 2, 5.95, 6.91)],
+    guard: [W('acc', 'Accuracy', 8, 55, 76, e), W('flatCrit', 'Critical Attack', 8, 64, 79, e), W('hp', 'HP', 8, 229, 318, e), W('mp', 'MP', 8, 116, 161, e), W('atk', 'Attack', 7, 31, 41, e), W('flatBack', 'Back Attack', 7, 64, 79, e), W('block', 'Block', 7, 35, 48, e), W('critHit', 'Critical Hit', 7, 43, 58, e), W('flatFront', 'Front Attack', 7, 64, 79, e), W('precision', 'Precision', 7, 16, 25, e), W('might', 'Might', 6, 16, 25), W('multiHit', 'Multi-hit Chance', 6, 6.32, 7.32, e), W('combatSpeed', 'Combat Speed', 4, 8.26, 9.57), W('statusHit', 'Status Effect Chance', 4, 16.77, 19.39, e), W('wdb', 'Weapon Damage Boost', 4, 6.3, 7.32), W('db', 'Damage Boost', 2, 4.76, 5.54)],
+    helm: [W('block', 'Block', 6, 23, 32, e), W('critDef', 'Critical Damage Defense', 6, 191, 265, e), W('critResist', 'Critical Hit Resist', 6, 37, 52, e), W('hp', 'HP', 6, 144, 200, e), W('mp', 'MP', 6, 75, 104, e), W('hpRegen', 'Natural HP Regen', 6, 37, 52, e), W('mpRegen', 'Natural MP Regen', 6, 22, 30, e), W('acc', 'Accuracy', 5, 36, 50, e), W('backDef', 'Back Defense', 5, 191, 265, e), W('critHit', 'Critical Hit', 5, 25, 39, e), W('def', 'Defense', 5, 186, 258, e), W('evasion', 'Evasion', 5, 22, 31, e), W('frontDef', 'Front Defense', 5, 191, 265, e), W('atk', 'Attack', 4, 18, 28), W('con', 'Constitution', 4, 18, 25, e), W('dex', 'Dexterity', 4, 14, 19, e), W('will', 'Willpower', 4, 14, 19, e), W('heal', 'Incoming Heal', 3, 15.73, 18.18, e), W('statusResist', 'Status Effect Resist', 3, 5.65, 6.53, e), W('atkInc', 'Attack Increase', 1.2, 1.75, 2.08), W('dbl', 'Double Chance', 1.2, 1.75, 2.08), W('endure', 'Endurance', 1.2, 2.66, 3.08, e), W('perfectResist', 'Perfect Resist', 1.2, 3.32, 3.84, e), W('wTol', 'Weapon Damage Tolerance', 1.2, 6.33, 7.32, e)],
+    shoulders: [W('block', 'Block', 6, 20, 28, e), W('critDef', 'Critical Damage Defense', 6, 153, 213, e), W('critResist', 'Critical Hit Resist', 6, 31, 43, e), W('hp', 'HP', 6, 117, 162, e), W('mp', 'MP', 6, 60, 84, e), W('hpRegen', 'Natural HP Regen', 6, 31, 43, e), W('mpRegen', 'Natural MP Regen', 6, 18, 25, e), W('acc', 'Accuracy', 5, 30, 42, e), W('backDef', 'Back Defense', 5, 153, 213, e), W('critHit', 'Critical Hit', 5, 19, 32, e), W('def', 'Defense', 5, 150, 208, e), W('evasion', 'Evasion', 5, 19, 27, e), W('frontDef', 'Front Defense', 5, 153, 213, e), W('atk', 'Attack', 4, 14, 23), W('con', 'Constitution', 4, 12, 17, e), W('dex', 'Dexterity', 4, 17, 23, e), W('will', 'Willpower', 4, 20, 28, e), W('critDmg', 'Critical Damage Boost', 3, 10.5, 12.15), W('statusResist', 'Status Effect Resist', 3, 4.54, 5.25, e), W('defInc', 'Defense Increase', 1.2, 2.15, 2.49, e), W('dbl', 'Double Chance', 1.2, 1.4, 1.68), W('endurePen', 'Endurance Penetration', 1.2, 1.63, 1.88, e), W('perfectResist', 'Perfect Resist', 1.2, 2.66, 3.08, e), W('resto', 'Restoration', 1.2, 1.63, 1.88, e)],
+    chest: [W('block', 'Block', 6, 27, 38, e), W('critDef', 'Critical Damage Defense', 6, 228, 316, e), W('critResist', 'Critical Hit Resist', 6, 44, 61, e), W('hp', 'HP', 6, 172, 239, e), W('mp', 'MP', 6, 88, 122, e), W('hpRegen', 'Natural HP Regen', 6, 44, 61, e), W('mpRegen', 'Natural MP Regen', 6, 25, 35, e), W('acc', 'Accuracy', 5, 42, 59, e), W('backDef', 'Back Defense', 5, 228, 316, e), W('critHit', 'Critical Hit', 5, 33, 48, e), W('def', 'Defense', 5, 222, 308, e), W('evasion', 'Evasion', 5, 27, 37, e), W('frontDef', 'Front Defense', 5, 228, 316, e), W('atk', 'Attack', 4, 22, 32), W('con', 'Constitution', 4, 20, 28, e), W('dex', 'Dexterity', 4, 14, 20, e), W('will', 'Willpower', 4, 12, 17, e), W('db', 'Damage Boost', 3, 5.35, 6.22), W('statusResist', 'Status Effect Resist', 3, 6.77, 7.83, e), W('defInc', 'Defense Increase', 1.2, 3.19, 3.69, e), W('dblResist', 'Double Resist', 1.2, 3.19, 3.69, e), W('perfect', 'Perfect Chance', 1.2, 4.72, 5.5), W('resto', 'Restoration', 1.2, 2.4, 2.78, e), W('wTol', 'Weapon Damage Tolerance', 1.2, 7.89, 9.12, e)],
+    gloves: [W('block', 'Block', 6, 17, 24, e), W('critDef', 'Critical Damage Defense', 6, 135, 188, e), W('critResist', 'Critical Hit Resist', 6, 27, 38, e), W('hp', 'HP', 6, 103, 143, e), W('mp', 'MP', 6, 53, 74, e), W('hpRegen', 'Natural HP Regen', 6, 27, 38, e), W('mpRegen', 'Natural MP Regen', 6, 17, 23, e), W('acc', 'Accuracy', 5, 27, 37, e), W('backDef', 'Back Defense', 5, 135, 188, e), W('critHit', 'Critical Hit', 5, 16, 29, e), W('def', 'Defense', 5, 132, 183, e), W('evasion', 'Evasion', 5, 17, 24, e), W('frontDef', 'Front Defense', 5, 135, 188, e), W('atk', 'Attack', 4, 12, 21), W('con', 'Constitution', 4, 15, 21, e), W('dex', 'Dexterity', 4, 15, 21, e), W('will', 'Willpower', 4, 15, 21, e), W('combatSpeed', 'Combat Speed', 3, 5.9, 6.86), W('statusResist', 'Status Effect Resist', 3, 3.97, 4.59, e), W('defInc', 'Defense Increase', 1.2, 1.88, 2.17, e), W('endurePen', 'Endurance Penetration', 1.2, 1.43, 1.65, e), W('multiResist', 'Multi-hit Resist', 1.2, 2.79, 3.23, e), W('perfect', 'Perfect Chance', 1.2, 2.75, 3.23), W('resto', 'Restoration', 1.2, 1.43, 1.65, e)],
+    legs: [W('block', 'Block', 6, 26, 36, e), W('critDef', 'Critical Damage Defense', 6, 210, 291, e), W('critResist', 'Critical Hit Resist', 6, 40, 56, e), W('hp', 'HP', 6, 158, 220, e), W('mp', 'MP', 6, 81, 113, e), W('hpRegen', 'Natural HP Regen', 6, 40, 56, e), W('mpRegen', 'Natural MP Regen', 6, 23, 32, e), W('acc', 'Accuracy', 5, 39, 54, e), W('backDef', 'Back Defense', 5, 210, 291, e), W('critHit', 'Critical Hit', 5, 28, 42, e), W('def', 'Defense', 5, 204, 283, e), W('evasion', 'Evasion', 5, 25, 35, e), W('frontDef', 'Front Defense', 5, 210, 291, e), W('atk', 'Attack', 4, 20, 30), W('con', 'Constitution', 4, 17, 23, e), W('dex', 'Dexterity', 4, 12, 17, e), W('will', 'Willpower', 4, 14, 20, e), W('tol', 'Damage Tolerance', 3, 9.46, 10.94, e), W('statusResist', 'Status Effect Resist', 3, 6.21, 7.18, e), W('atkInc', 'Attack Increase', 1.2, 1.92, 2.28), W('dblResist', 'Double Resist', 1.2, 2.92, 3.38, e), W('endure', 'Endurance', 1.2, 2.92, 3.38, e), W('multiResist', 'Multi-hit Resist', 1.2, 4.37, 5.05, e), W('perfect', 'Perfect Chance', 1.2, 4.33, 5.05)],
+    boots: [W('block', 'Block', 6, 22, 30, e), W('critDef', 'Critical Damage Defense', 6, 172, 239, e), W('critResist', 'Critical Hit Resist', 6, 34, 47, e), W('hp', 'HP', 6, 130, 181, e), W('mp', 'MP', 6, 67, 93, e), W('hpRegen', 'Natural HP Regen', 6, 34, 47, e), W('mpRegen', 'Natural MP Regen', 6, 20, 28, e), W('acc', 'Accuracy', 5, 32, 45, e), W('backDef', 'Back Defense', 5, 172, 239, e), W('critHit', 'Critical Hit', 5, 23, 36, e), W('def', 'Defense', 5, 167, 232, e), W('evasion', 'Evasion', 5, 21, 29, e), W('frontDef', 'Front Defense', 5, 172, 239, e), W('atk', 'Attack', 4, 16, 25), W('con', 'Constitution', 4, 14, 20, e), W('dex', 'Dexterity', 4, 20, 28, e), W('will', 'Willpower', 4, 17, 23, e), W('moveSpeed', 'Move Speed', 3, 8.43, 9.73, e), W('statusResist', 'Status Effect Resist', 3, 5.09, 5.89, e), W('defInc', 'Defense Increase', 1.2, 2.4, 2.78, e), W('endurePen', 'Endurance Penetration', 1.2, 1.83, 2.11, e), W('perfect', 'Perfect Chance', 1.2, 3.54, 4.14), W('perfectResist', 'Perfect Resist', 1.2, 2.99, 3.46, e), W('resto', 'Restoration', 1.2, 1.83, 2.11, e)],
+    cloak: [W('block', 'Block', 6, 20, 28, e), W('critDef', 'Critical Damage Defense', 6, 153, 213, e), W('critResist', 'Critical Hit Resist', 6, 31, 43, e), W('hp', 'HP', 6, 117, 162, e), W('mp', 'MP', 6, 60, 84, e), W('hpRegen', 'Natural HP Regen', 6, 31, 43, e), W('mpRegen', 'Natural MP Regen', 6, 18, 25, e), W('acc', 'Accuracy', 5, 30, 42, e), W('backDef', 'Back Defense', 5, 153, 213, e), W('critHit', 'Critical Hit', 5, 19, 32, e), W('def', 'Defense', 5, 150, 208, e), W('evasion', 'Evasion', 5, 19, 27, e), W('frontDef', 'Front Defense', 5, 153, 213, e), W('atk', 'Attack', 4, 14, 23), W('con', 'Constitution', 4, 14, 19, e), W('dex', 'Dexterity', 4, 18, 25, e), W('will', 'Willpower', 4, 18, 25, e), W('critTol', 'Critical Damage Tolerance', 3, 10.51, 12.15, e), W('statusResist', 'Status Effect Resist', 3, 4.54, 5.25, e), W('atkInc', 'Attack Increase', 1.2, 1.4, 1.68), W('dbl', 'Double Chance', 1.2, 1.4, 1.68), W('endure', 'Endurance', 1.2, 2.15, 2.49, e), W('endurePen', 'Endurance Penetration', 1.2, 1.63, 1.88, e), W('wTol', 'Weapon Damage Tolerance', 1.2, 7.89, 9.12, e)],
+    necklace: [W('hpRegen', 'Natural HP Regen', 10, 50, 70, e), W('mpRegen', 'Natural MP Regen', 10, 28, 39, e), W('block', 'Block', 9, 31, 43, e), W('critResist', 'Critical Hit Resist', 9, 50, 70, e), W('hp', 'HP', 9, 200, 278, e), W('mp', 'MP', 9, 102, 142, e), W('acc', 'Accuracy', 6, 48, 67, e), W('atk', 'Attack', 6, 25, 36), W('critHit', 'Critical Hit', 6, 37, 52, e), W('def', 'Defense', 6, 258, 359, e), W('evasion', 'Evasion', 6, 30, 42, e), W('flight', 'Flight Power', 6, 243, 338, e), W('combatSpeed', 'Combat Speed', 2, 3.54, 4.14), W('int', 'Intelligence', 2, 17, 23, e), W('might', 'Might', 2, 10, 19), W('precision', 'Precision', 2, 10, 19)],
+    earrings: [W('hpRegen', 'Natural HP Regen', 10, 44, 61, e), W('mpRegen', 'Natural MP Regen', 10, 25, 35, e), W('block', 'Block', 9, 27, 38, e), W('critResist', 'Critical Hit Resist', 9, 44, 61, e), W('hp', 'HP', 9, 172, 239, e), W('mp', 'MP', 9, 88, 122, e), W('acc', 'Accuracy', 6, 42, 59, e), W('atk', 'Attack', 6, 22, 32), W('critHit', 'Critical Hit', 6, 31, 45, e), W('def', 'Defense', 6, 222, 308, e), W('evasion', 'Evasion', 6, 27, 37, e), W('flight', 'Flight Power', 6, 209, 290, e), W('int', 'Intelligence', 2, 15, 21, e), W('might', 'Might', 2, 8, 16), W('moveSpeed', 'Move Speed', 2, 5.3, 6.2, e), W('precision', 'Precision', 2, 8, 16)],
+    ring: [W('hpRegen', 'Natural HP Regen', 10, 37, 52, e), W('mpRegen', 'Natural MP Regen', 10, 22, 30, e), W('block', 'Block', 9.5, 23, 32, e), W('critResist', 'Critical Hit Resist', 9.5, 37, 52, e), W('hp', 'HP', 9.5, 144, 200, e), W('mp', 'MP', 9.5, 75, 104, e), W('acc', 'Accuracy', 6, 36, 50, e), W('atk', 'Attack', 6, 17, 27), W('critHit', 'Critical Hit', 6, 27, 38), W('def', 'Defense', 6, 186, 258, e), W('evasion', 'Evasion', 6, 22, 31, e), W('flight', 'Flight Power', 6, 174, 242, e), W('int', 'Intelligence', 2, 14, 19, e), W('might', 'Might', 2, 6, 13, e), W('precision', 'Precision', 2, 6, 14)],
+    // Eight deity stats at 12.5 each: a bracelet cannot roll Time or Space (Shizu, 2026-12-15; the analyzer lists the
+    // same eight). Ranges do not scale with item level.
     bracelet: [W('wisdom', 'Wisdom [Lumiel]', 12.5, 7, 15), W('destruction', 'Destruction [Zikel]', 12.5, 7, 15), W('death', 'Death [Triniel]', 12.5, 7, 15),
-      W('illusion', 'Illusion [Kaisinel]', 12.5, 7, 15), W('justice', 'Justice [Nezekan]', 12.5, 7, 15)]
+      W('illusion', 'Illusion [Kaisinel]', 12.5, 7, 15), W('justice', 'Justice [Nezekan]', 12.5, 7, 15), W('freedom', 'Freedom [Vaizel]', 12.5, 7, 15),
+      W('life', 'Life [Yustiel]', 12.5, 7, 15), W('destiny', 'Destiny [Marchutan]', 12.5, 7, 15)]
   };
   const POOL_NAMES = { weapon: 'Weapon', guard: 'Guard', helm: 'Helm', shoulders: 'Pauldrons', chest: 'Breastplate', gloves: 'Gloves', legs: 'Greaves',
     boots: 'Boots', cloak: 'Cloak', necklace: 'Necklace', earrings: 'Earrings', ring: 'Ring', bracelet: 'Bracelet' };
-  // line ranges against item level 94: 78 and 102 are read (weapon lines), 86 sits between
-  // Season 2, read 2026-12-17 off worn pieces: 110 (Ancient Spirit Pauldrons bound to 100%: Critical Damage Boost 14.6%
-  // against 12.15% at 94) is 1.2; a Noble Dragon Lord Longsword (118) holding a 102 piece's top lines reads 13.6% bound,
-  // which also fits 1.2; a Splendent Noble (126) at 88% bound holds Weapon Damage Boost 11.6%, so 1.27 or a little
-  // more. 98 sits between 94 and 102. All four are estimates off a handful of pieces.
-  const TIER = { 78: 0.916, 86: 0.958, 94: 1, 98: 1.028, 102: 1.055, 110: 1.2, 118: 1.2, 126: 1.27 };
-  // below 78 nothing is read: the same slope carried down (0.874 at 70, 0.832 at 62)
-  const tierOf = (ilvl) => TIER[ilvl] || (ilvl < 78 ? 0.916 - 0.042 * (78 - ilvl) / 8 : 1);
-  const PCT = { moveSpeed: 1, db: 1, combatSpeed: 1, wdb: 1, multiHit: 1, dbl: 1, atkInc: 1, critDmg: 1, perfect: 1 };
+  /* Line ranges against item level 86. READ 2026-12-17 in Aion 2 Maps' Build Analyzer: a 70 bow's lines top out at
+     0.916 of an 86 piece's (Weapon Damage Boost 8.35% against 9.12%), an 86 guard and 86 armour read the list as it
+     stands (and the lines worn at 86 agree: Combat Speed 6.9% on gloves, 9.6% on a guard), 102 reads 1.055. Its
+     stat-lines guide gives a crafted breastplate's Damage Boost as 5.16% at 62 and 6.58% at 102 (0.83 and 1.058).
+     94 is 1: the list was first read as the item level 94 one, and the analyzer adds nothing for lines when an 86
+     piece moves to 94. 78 was read as 0.916 on a weapon. 98 is an ESTIMATE (the analyzer adds about 1% for it).
+     Season 2, read off worn pieces: 110 (Ancient Spirit Pauldrons bound to 100%: Critical Damage Boost 14.6% against
+     12.15%) is 1.2; a Splendent Noble (126) at 88% bound holds Weapon Damage Boost 11.6%, so 1.27 or a little more;
+     118 is taken as 110's. Main stats (Might, Precision) scale less than this (31 to 32 from 86 to 102). */
+  const TIER = { 62: 0.83, 70: 0.916, 78: 0.916, 86: 1, 94: 1, 98: 1.01, 102: 1.055, 110: 1.2, 118: 1.2, 126: 1.27 };
+  // below 62 nothing is read: the 62 to 70 slope carried down
+  const tierOf = (ilvl) => TIER[ilvl] || (ilvl < 62 ? Math.max(0.4, 0.83 - 0.086 * (62 - ilvl) / 8) : 1);
+  const PCT = { moveSpeed: 1, db: 1, combatSpeed: 1, wdb: 1, multiHit: 1, dbl: 1, atkInc: 1, critDmg: 1, perfect: 1, tol: 1, wTol: 1, critTol: 1, defInc: 1,
+    dblResist: 1, perfectResist: 1, endure: 1, resto: 1, endurePen: 1, statusResist: 1, statusHit: 1, multiResist: 1, heal: 1 };
+  // what the damage model calls a line: Front and Back Attack are both its "your side" stat
+  const DMG_KEY = { flatFront: 'flatPos', flatBack: 'flatPos' };
+  const dmgKey = (k) => DMG_KEY[k] || k;
 
   /* every outcome of one Sync on a slot: lines at the top of their range (what a piece bound to 100% reads).
      opts: { tier, skill: damage a +1 skill line is worth, as a fraction } */
@@ -363,14 +380,13 @@
       const hi = PCT[ln.k] ? Math.round(ln.hi * f * 100) / 100 : Math.round(ln.hi * f);
       const lo = PCT[ln.k] ? Math.round(ln.lo * f * 100) / 100 : Math.round(ln.lo * f);
       const prob = share * ln.w / 100; used += prob;
-      out.push({ k: ln.k, label: ln.name, lo, hi, unit: PCT[ln.k] ? '%' : '', prob, est: ln.est, gain: A2.gain1(s, p, ln.k, hi, base), gainLo: A2.gain1(s, p, ln.k, lo, base),
+      out.push({ k: ln.k, label: ln.name, lo, hi, unit: PCT[ln.k] ? '%' : '', prob, est: ln.est, gain: A2.gain1(s, p, dmgKey(ln.k), hi, base), gainLo: A2.gain1(s, p, dmgKey(ln.k), lo, base),
         cp: lineCp(ln.k, hi), cpLo: lineCp(ln.k, lo), cpEst: !!CPL_GUESS[ln.k] });
     }
     const sk = Math.max(0, Number(o.skill) || 0), skCp = Math.max(0, Number(o.skillCp) || 0);
     if (share < 1) { out.push({ k: null, skill: true, label: '+1 to a skill', prob: 1 - share, gain: sk, gainLo: sk, cp: skCp, cpLo: skCp }); used += 1 - share; }
-    // a bracelet's two other deity stats add no damage but are deity stats all the same
-    const restCp = pool === 'bracelet' ? (lineCp('freedom', 15) + lineCp('life', 15) + lineCp('destiny', 15)) / 3 : 0;
-    out.push({ k: null, rest: true, label: 'Any other line', prob: Math.max(0, 1 - used), gain: 0, gainLo: 0, cp: restCp, cpLo: restCp, cpEst: pool !== 'bracelet' });
+    // the lists are complete, so nothing is left over; kept for a list that ever falls short of 100
+    if (1 - used > 1e-9) out.push({ k: null, rest: true, label: 'Any other line', prob: 1 - used, gain: 0, gainLo: 0, cp: 0, cpLo: 0, cpEst: true });
     return out.sort((a, b) => b.gain - a.gain);
   }
   /* The same outcomes on the page's scale. Every Sync sum below reads `gain` as a fraction, where 0.01 is one unit
@@ -402,13 +418,23 @@
   }
   const cheapestSync = (rules) => rules.reduce((b, r) => (!b || r.rate < b.rate ? r : b), null);
 
-  /* NC's name for a Soul Binding line -> Damage Math's stat. A line with any other name is counted as no damage.
-     Front and Back Attack are both taken as the side you fight from. */
+  /* NC's name for a Soul Binding line -> the stat key its list uses (POOLS, CPL). Front and Back Attack are two
+     lines; the damage model takes both as the side you fight from (dmgKey). A name not listed here is priced as a
+     board node of that name would be (effectCp), or 0. The second block is spelled as NC's lookup and Aion 2 Maps
+     show them; names the lookup has not shown yet are the analyzer's. */
   const LINE_KEYS = { 'attack': 'atk', 'critical hit': 'critHit', 'damage boost': 'db', 'combat speed': 'combatSpeed', 'weapon damage boost': 'wdb',
-    'might': 'might', 'precision': 'precision', 'multi-hit chance': 'multiHit', 'front attack': 'flatPos', 'back attack': 'flatPos',
+    'might': 'might', 'precision': 'precision', 'multi-hit chance': 'multiHit', 'front attack': 'flatFront', 'back attack': 'flatBack',
     'critical attack': 'flatCrit', 'double chance': 'dbl', 'attack increase': 'atkInc', 'critical damage boost': 'critDmg', 'perfect chance': 'perfect',
-    'time [siel]': 'time', 'wisdom [lumiel]': 'wisdom', 'destruction [zikel]': 'destruction', 'death [triniel]': 'death',
-    'illusion [kaisinel]': 'illusion', 'justice [nezekan]': 'justice', 'move speed': 'moveSpeed' };
+    'time [siel]': 'time', 'space [israphel]': 'space', 'wisdom [lumiel]': 'wisdom', 'destruction [zikel]': 'destruction', 'death [triniel]': 'death',
+    'illusion [kaisinel]': 'illusion', 'justice [nezekan]': 'justice', 'freedom [vaizel]': 'freedom', 'life [yustiel]': 'life', 'destiny [marchutan]': 'destiny',
+    'move speed': 'moveSpeed',
+    'accuracy': 'acc', 'hp': 'hp', 'mp': 'mp', 'block': 'block', 'defense': 'def', 'evasion': 'evasion', 'critical hit resist': 'critResist',
+    'natural hp regen': 'hpRegen', 'natural mp regen': 'mpRegen', 'constitution': 'con', 'dexterity': 'dex', 'willpower': 'will', 'intelligence': 'int',
+    'front defense': 'frontDef', 'back defense': 'backDef', 'critical damage defense': 'critDef', 'damage tolerance': 'tol',
+    'weapon damage tolerance': 'wTol', 'critical damage tolerance': 'critTol', 'defense increase': 'defInc', 'double resist': 'dblResist',
+    'perfect resist': 'perfectResist', 'endurance': 'endure', 'restoration': 'resto', 'endurance penetration': 'endurePen',
+    'status effect resist': 'statusResist', 'status effect chance': 'statusHit', 'multi-hit resist': 'multiResist', 'incoming heal': 'heal',
+    'flight power': 'flight' };
 
   /* The Sync plan for one piece: which line to give up, where to set the bar, and a rough rating of how much it
      matters. o: { tier (the piece's item level), skill, cost (Kinah a Sync), lam (Kinah you pay for 1% damage),
@@ -436,7 +462,7 @@
     const metric = o.metric === 'cp' ? 'cp' : 'dmg';
     let outs = metricOuts(syncOutcomes(A2, s, p, pool, { tier: o.tier, skill: o.skill, skillCp: o.skillCp }), metric);
     const base = A2.dmg(s, p), known = Array.isArray(o.lines);
-    const worth = (key, v) => (metric === 'cp' ? lineCp(key, v) / CP_UNIT : A2.gain1(s, p, key, v, base));
+    const worth = (key, v) => (metric === 'cp' ? lineCp(key, v) / CP_UNIT : A2.gain1(s, p, dmgKey(key), v, base));
     // a held line the Sync list does not carry (Defense, HP, resists ...) still has Combat Power: priced as on a board node
     const other = (ln) => (metric === 'cp' ? effectCp(`${ln.name} +${parseFloat(ln.value) || 0}`).cp / CP_UNIT : 0);
     const mine = !known ? [] : o.lines.map((ln, i) => {
@@ -445,12 +471,17 @@
       const now = key ? worth(key, v) : other(ln);
       return { name: ln.name, value: ln.value, pct: !!ln.pct, key, i, gain: Math.max(0, top ? Math.max(top.gain, now) : now) };
     });
+    // +1 skill lines the piece holds (o.skillLines: [{ name, cp }], Combat Power only: the level each one gives is
+    // priced from the character's own skill list). A weak one is a line to reroll like any other.
+    if (known && metric === 'cp') for (const sk of o.skillLines || []) mine.push({ name: sk.name + ' +1', value: 1, pct: false, key: null, skill: true, i: mine.length, gain: Math.max(0, Number(sk.cp) || 0) / CP_UNIT });
     // weakest first; o.rank picks the line to give up (0 = the weakest, 1 = the next, ...)
     const order = mine.slice().sort((a, b) => a.gain - b.gain || a.i - b.i);
     const give = order[Math.max(0, Math.round(Number(o.rank) || 0))] || null;
     if (give) {
-      // a piece holds each stat once: not the ones on its other lines, nor the one an earlier reroll is after (o.taken)
-      outs = dropKeys(outs, mine.filter((ln) => ln !== give && ln.key).map((ln) => ln.key).concat(o.taken || []));
+      // A piece holds each stat once, and a reroll cannot land the stat it replaces (the analyzer's list for a line
+      // leaves out every stat on the piece, that line's own too): none of the piece's stats, nor the one an earlier
+      // reroll is after (o.taken)
+      outs = dropKeys(outs, mine.filter((ln) => ln.key).map((ln) => ln.key).concat(o.taken || []));
     }
     if (known && !give) return { known, give: null, held: 0, outs, rules: [], best: null, cheapest: null, pick: null, urgency: 'none', count: mine.length, mine, keys: mine.map((ln) => ln.key).filter(Boolean) };
     const held = known ? give.gain : Math.max(0, Number(o.held) || 0);
@@ -466,7 +497,7 @@
     const levels = [...new Set(outs.map((x) => x.gain))].sort((a, b) => a - b);
     return levels.map((th) => {
       const acc = outs.filter((x) => x.gain >= th - 1e-15), pAcc = acc.reduce((a, x) => a + x.prob, 0);
-      const syncs = (1 - pAcc) / pAcc;
+      const syncs = Math.max(0, (1 - pAcc) / pAcc);
       return { threshold: th, accept: acc, pAcc, syncs, kinah: syncs * cost, eGain: acc.reduce((a, x) => a + x.prob * x.gain, 0) / pAcc };
     });
   }
@@ -509,7 +540,7 @@
     const E = enhMax(ilvl);
     const at = (t) => (level <= 0 ? 0 : level <= E ? t.enh[level - 1] : t.enh[E - 1] + t.amp[Math.min(5, level - E) - 1]);
     const amps = Math.max(0, level - E);
-    return { atk: at(table(fam, 'atk', ilvl)), def: at(table(fam, 'def', ilvl)), hp: at(table(fam, 'hp', ilvl)), db: amps * GAINS[fam].ampDb, extra: fam === 'armour' ? amps * CPW.armourAmp : 0 };
+    return { atk: at(table(fam, 'atk', ilvl)), def: at(table(fam, 'def', ilvl)), hp: at(table(fam, 'hp', ilvl)), db: amps * GAINS[fam].ampDb, extra: ampTol(fam) ? amps * CPW.armourAmp : 0 };
   }
   function baseOf(pool, ilvl) {
     if (!BASE[pool] || ILVLS.indexOf(Number(ilvl)) < 0) return null;
@@ -661,7 +692,7 @@
     };
     if (from === 0) row(0, '+0', null);
     for (const st of steps(fresh)) {
-      now.atk += st.d.atk; now.def += st.d.def; now.hp += st.d.hp; now.db += st.d.db; now.extra += st.amp && slot.fam === 'armour' ? CPW.armourAmp : 0;
+      now.atk += st.d.atk; now.def += st.d.def; now.hp += st.d.hp; now.db += st.d.db; now.extra += st.amp && ampTol(slot.fam) ? CPW.armourAmp : 0;
       if (st.level < from) continue;
       if (st.level > from) cost += st.tries * attemptCost(st, prices);
       row(st.level, st.label, st);
@@ -709,8 +740,18 @@
      piece rolls `n` of them and holds each stat once. A rule is "keep buying until the piece holds at least `need`
      lines as good as this one": p is the share of pieces that pass, pieces the number you buy on average, eGain what
      the lines of a piece that passes are worth together. The first rule takes whatever the first piece holds. */
+  /* The full lists hold some twenty lines worth little or nothing. For the sums that walk every piece of four lines,
+     the stat lines worth under a twentieth of the best one are folded into one outcome at their average (it can
+     repeat, which a real stat cannot: the error is a fraction of a small line). */
+  function foldSmall(outs) {
+    const top = outs.reduce((m, x) => Math.max(m, x.gain), 0), small = outs.filter((x) => x.k && x.gain < top / 20);
+    if (small.length < 2) return outs;
+    const prob = small.reduce((a, x) => a + x.prob, 0), gain = small.reduce((a, x) => a + x.prob * x.gain, 0) / prob;
+    return outs.filter((x) => small.indexOf(x) < 0).concat({ k: null, rest: true, label: 'Any small line', prob, gain, gainLo: gain, cp: gain * CP_UNIT, cpLo: gain * CP_UNIT });
+  }
   function pieceRules(outs, n) {
     n = n || GOLD_LINES;
+    outs = foldSmall(outs);
     const bars = [...new Set(outs.filter((x) => x.gain > 1e-12).map((x) => x.gain))].sort((a, b) => b - a);
     const P = bars.map(() => [0, 0, 0, 0, 0]), S = bars.map(() => [0, 0, 0, 0, 0]), cnt = bars.map(() => 0);
     let all = 0;
@@ -869,7 +910,8 @@
      the same weight it gives that stat on gear: read on four characters' unopened nodes, 2026-12-15. PvE Damage
      Tolerance stands at Damage Tolerance's weight (a Rune's own steps show it: +54 for 0.5% at 114,000) and Boss
      Damage Tolerance at 0.67 of it (one Cleric). PvP and Status Effect stats and Multi-hit Resist add nothing, which
-     is why Azphel's board is worth almost no Combat Power. */
+     is why Azphel's board is worth almost no Combat Power. Checked again 2026-12-21 on a 297,000 Ranger's boards:
+     every PvP node and both Status Effect nodes read +0, and nothing else on them does. */
   const NODE_COST = { Common: 1, Rare: 2, Legend: 3, Unique: 4 };
   const BOARD_W = {
     'attack bonus': 'atk', 'pve attack': 'pveAtk', 'boss attack': 'bossAtk', 'critical hit': 'critHit', 'critical hit resist': 'critResist',
@@ -882,9 +924,20 @@
     'accuracy bonus': 'acc', 'evasion bonus': 'evasion', 'block': 'block', 'defense (other)': 'def', 'front attack': 'flatPos', 'back attack': 'flatPos',
     'critical attack': 'flatCrit', 'front attack critical hit': 'flatPosCrit', 'back attack critical hit': 'flatPosCrit', 'natural hp regen': 'hpRegen',
     'natural mp regen': 'mpRegen', 'move speed': 'moveSpeed',
-    // Marchutan (Season 2, 2026-12-16). GUESSED, nobody has priced these: Weapon Damage Tolerance as Damage Tolerance,
-    // 1% HP increase as 250 HP. Endurance, Restoration and their Penetrations are not in the table and count as 0.
-    'weapon damage tolerance': ['tol', 1], 'hp increase': ['hp', 250]
+    // Marchutan (Season 2). READ 2026-12-21 in the Build Analyzer on a 297,000 Ranger: a node of Endurance +1% adds 45,
+    // Restoration +1% 24, Endurance Penetration +1% 15; Weapon Damage Tolerance reads 187 for 1% on a Sync line and
+    // HP increase 32 on an Amplify line. Restoration Penetration is NOT read (its nodes were only seen summed with
+    // the road to them) and counts as 0.
+    'weapon damage tolerance': 'wTol', 'hp increase': 'hpInc', 'endurance': 'endure', 'restoration': 'resto', 'endurance penetration': 'endurePen',
+    // spellings gear, stones and Sync lines use, so a title, wing or node that names a stat this way is not dropped
+    'attack': 'atk', 'defense': 'def', 'accuracy': 'acc', 'evasion': 'evasion', 'front defense': 'frontDef', 'back defense': 'backDef',
+    'critical damage defense': 'critDef', 'defense increase': 'defInc', 'double resist': 'dblResist', 'perfect resist': 'perfectResist',
+    'front attack damage boost': 'posDb', 'back attack damage boost': 'posDb', 'max attack': 'maxAtk', 'critical hit increase': 'critInc',
+    'constitution': 'con', 'dexterity': 'dex', 'might': 'might', 'precision': 'precision',
+    // titles (2026-12-21). The same read gives +0 for Power Shard Damage Bonus, Flight Speed, Combat and Out-of-Combat
+    // Natural HP Regen, Out-of-Combat Natural MP and Stamina Regen: those stay out of the table on purpose.
+    'stamina': 'stamina', 'block penetration': 'blockPen', 'hp potion recovery increase': 'potionInc', 'hp potion recovery': 'potion',
+    'combat natural mp regen': 'mpRegen'
   };
   /* The pools, by the board's name: board ids differ by class (a Cleric's are 71 to 77, a Ranger's 31 to 37). */
   const BOARD_GROUPS = { stat: ['Nezekan', 'Zikel', 'Vaizel', 'Triniel'], ariel: ['Ariel'], azphel: ['Azphel'], marchutan: ['Marchutan'] };
@@ -1023,6 +1076,26 @@
 
   // Raising a Unique piece's Soul Binding Rate to 100%: ten Binds
   const BIND_STEPS = [[30000, 10], [42000, 12], [59000, 16], [83000, 21], [117000, 27], [164000, 36], [230000, 46], [322000, 60], [451000, 78], [632000, 102]];
+  /* What binding a piece to 100% adds. Aion 2 Maps' Build Analyzer (2026-12-21): "a new line comes in lower and Soul
+     Binding raises it" to the top of its range, and the Soul Binding Rate NC shows is the average place of a piece's
+     stat lines in their ranges (a helm at 84.5% held three lines at the top and one 45% up; gloves, boots, a cloak and
+     greaves agree within 2 points). So the gain is each stat line going from the value it reads to the slot list's
+     top at the piece's item level. +1 skill lines do not move. NC rounds a percent line to 0.1, so a line within the
+     rounding of its top counts as there, and so does a flat line one point short. `est` marks Heroic pieces: their tops are estimates (TIER). */
+  function bindGain(pool, ilvl, lines, rate) {
+    const f = pool === 'bracelet' ? 1 : tierOf(Number(ilvl) || 94), out = { cp: 0, lines: [], est: isHeroic(Number(ilvl)) };
+    if (!Array.isArray(lines) || !POOLS[pool] || (rate != null && Number(rate) >= 100)) return out;
+    for (const ln of lines) {
+      const key = LINE_KEYS[String(ln.name || '').trim().toLowerCase()], row = key && POOLS[pool].find((x) => x.k === key);
+      if (!row) continue;
+      const v = parseFloat(ln.value) || 0, top = PCT[key] ? Math.round(row.hi * f * 100) / 100 : Math.round(row.hi * f);
+      // a flat line's top is a rounded estimate away from item level 86 (the analyzer's tops sit a point either side),
+      // so a single point short is not counted
+      const gap = top - v - (PCT[key] ? 0.05 : 1);
+      if (gap > 1e-9) { const cp = lineCp(key, top - v); out.cp += cp; out.lines.push({ name: ln.name, value: v, top, pct: !!PCT[key], cp }); }
+    }
+    return out;
+  }
 
   /* ---------- the slots outside the sixteen: Runes (23, 24), Amulet (22), Belt (17) ----------
      NC's lookup returns these at any Enhance level, so XTAB is exact for the items read (2026-12-15, levels 0 to 10,
@@ -1086,15 +1159,17 @@
      odds are NOT published; the Superior 50/35/15 fits the Build Analyzer's figures for one piece on a 114,000
      Ranger (Intermediate against Superior: 0.68 of the gain a try and 0.80 of the 1-in-100 set; this gives 0.71
      and 0.78).
-     The lines left over (HP, MP, Defense, Block, resists) are lumped as `other` at half a point of Attack each, and
-     Evasion counts 0.2 of Attack a point: both fitted to the same page's Superior figures.
+     The lines left over (HP, MP, Defense, Block, resists) are lumped as `other` at half a point of Attack each,
+     fitted to the same page's Superior figures (the stones three characters wear read 4 to 33 there, most 8 to 21).
+     Evasion is its flat 0.8 a point: the analyzer shows 8 for an Evasion +7 or +10 stone on all three (2026-12-17).
+     It was 0.2 of Attack before, about seven times that, which made Evasion look like a line worth rolling for.
      STONE_MAX_TRIES: a bar that takes more engravings than this on average is not offered, because nobody clicks
      through thousands of cheap stones; past it the better stone is the way up. */
   const STONES = { superior: { name: 'Superior', tiers: [0.5, 0.35, 0.15], dmg: true, v: 'v' }, intermediate: { name: 'Intermediate', tiers: [0.5, 0.35, 0.15], dmg: false, v: 'vi', guess: true } };
   const STONE_MAX_TRIES = 500;
   const STONE_LINES = [{ k: 'atk', p: 0.1, v: [3, 5, 10], vi: [2, 4, 8] }, { k: 'critHit', p: 0.1, v: [7, 10, 15], vi: [6, 9, 13] }, { k: 'acc', p: 0.1, v: [7, 10, 15], vi: [6, 9, 13] }, { k: 'eva', p: 0.1, v: [7, 10, 15], vi: [6, 9, 13] }]
     .concat(['db', 'wdb', 'critDmg', 'posDb', 'posDb'].map((k) => ({ k, p: 0.005, v: [0.1, 0.3, 1], dmg: true })));
-  const stoneW = (k) => ({ atk: CPW.atk, critHit: CPL.critHit, acc: CPL.acc, eva: 0.2 * CPW.atk, db: CPW.db, wdb: CPL.wdb, critDmg: CPL.critDmg, posDb: CPL.posDb, hp: CPW.hp, def: CPW.def, other: 0.5 * CPW.atk })[k] || 0;
+  const stoneW = (k) => ({ atk: CPW.atk, critHit: CPL.critHit, acc: CPL.acc, eva: CPL.evasion, db: CPW.db, wdb: CPL.wdb, critDmg: CPL.critDmg, posDb: CPL.posDb, hp: CPW.hp, def: CPW.def, other: 0.5 * CPW.atk })[k] || 0;
   const STONE_IDS = { WeaponFixingDamage: 'atk', Critical: 'critHit', Accuracy: 'acc', HPMax: 'hp', ArmorDefense: 'def' };
   const STONE_NAMES = { 'damage boost': 'db', 'weapon damage boost': 'wdb', 'critical damage boost': 'critDmg', 'front attack damage boost': 'posDb', 'back attack damage boost': 'posDb' };
   /* Combat Power of the stones a piece holds: [{ id, name, value }] as NC's lookup lists them */
@@ -1150,8 +1225,8 @@
   const stoneType = (slotKey) => (SLOT[slotKey] && (SLOT[slotKey].fam === 'jewel' || SLOT[slotKey].fam === 'bracelet') ? 'soul' : 'mana');
 
   const api = { RUNG_ILVL, isHeroic, enhMax, HERO_CRAFT, HERO_REAL, heroQty, linesOf, rungFrom, TRANSFER_HEROIC_WORTH, transferCost, TRANSFER_WORTH, transferStones, GOLD_ILVL, GOLD_LINES, GOLD_PRICE, goldKey, isGoldSlot, enhanceBill, pieceRules, goldPlan, leftoverSync, stoneMark, triesBy, STONE_PRICE, STONE_FEE, stoneType, STONES, STONE_MAX_TRIES, STONE_LINES, stoneVal, stoneSetCp, stoneDist, stoneRules, XPOS, extraTrack, ILVLS, ENH_ODDS, AMP_ODDS, ENH_COST, AMP_COST, GAINS, SLOTS, SLOT, CPW, CPL, CPL_GUESS, tune, CP_UNIT, lineCp, metricOuts, freshLine, bestFresh,
-    BASE, baseOf, baseAt, heldAt, LINES_CRAFTED, LINES_DROPPED, CRAFT, RUNGS, WEAPONS, MATS, rungOf, rungBill, craftRoad, swap, cheapest, POOLS, POOL_NAMES, TIER, tierOf, LINE_KEYS, BIND_STEPS,
-    tries, enhOdds, ampCap, table, nearestIlvl, piece, steps, attemptCost, track, stretches, plan, syncOutcomes, syncRules, bestSync, cheapestSync, syncAdvice, dropKeys, chased,
+    BASE, baseOf, baseAt, heldAt, LINES_CRAFTED, LINES_DROPPED, CRAFT, RUNGS, WEAPONS, MATS, rungOf, rungBill, craftRoad, swap, cheapest, POOLS, POOL_NAMES, TIER, tierOf, LINE_KEYS, BIND_STEPS, bindGain,
+    foldSmall, dmgKey, tries, enhOdds, ampCap, table, nearestIlvl, piece, steps, attemptCost, track, stretches, plan, syncOutcomes, syncRules, bestSync, cheapestSync, syncAdvice, dropKeys, chased,
     STIGMA_CAP, STIGMA_SLOTS, STIGMA_POINTS, SHARD_KINAH, SHARDS_FOR_KINAH, stigmaPts, stigmaCost, skillStep, skillCp, stigmaPlan,
     NODE_COST, BOARD_W, BOARD_GROUPS, CRYSTALS, boardIds, effectCp, boardModel, nodeGain, nodeLoss, reach, bestBoard, boardPlan };
 

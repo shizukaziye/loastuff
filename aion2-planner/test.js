@@ -113,7 +113,9 @@ for (const pool of Object.keys(K.POOLS)) {
 const wo = K.syncOutcomes(A2, s, p, 'weapon', { tier: 94, skill: 0 });
 near('weapon: one roll in five is a skill line', wo.find((x) => x.skill).prob, 0.2, 1e-9, 2);
 near('weapon: Damage Boost lands 1.6% of the time', wo.find((x) => x.k === 'db').prob, 0.016, 1e-9, 3);
-check('bracelet: Time cannot be rolled, and five of eight deity stats are priced', (() => { const o = K.syncOutcomes(A2, s, p, 'bracelet', {}); return !o.some((x) => x.k === 'time') && o.filter((x) => x.k).length === 5 && Math.abs(o.find((x) => x.rest).prob - 0.375) < 1e-9; })() ? 1 : 0, 1, 1);
+check('bracelet: Time and Space cannot be rolled, and all eight deity stats are listed at 12.5%', (() => { const o = K.syncOutcomes(A2, s, p, 'bracelet', {}); return !o.some((x) => x.k === 'time' || x.k === 'space') && o.filter((x) => x.k).length === 8 && !o.some((x) => x.rest) && o.every((x) => Math.abs(x.prob - 0.125) < 1e-9); })() ? 1 : 0, 1, 1);
+for (const pool of Object.keys(K.POOLS)) near(`${pool}: the list is complete, weights sum to 100`, K.POOLS[pool].reduce((a, x) => a + x.w, 0), 100, 1e-9, 1);
+check('no list holds a stat twice', Object.values(K.POOLS).every((l) => new Set(l.map((x) => x.k)).size === l.length) ? 1 : 0, 1, 1);
 check('bracelet: no skill lines', K.syncOutcomes(A2, s, p, 'bracelet', {}).some((x) => x.skill) ? 1 : 0, 0, 0);
 const rules = K.syncRules(wo, 1000000, 0);
 check('a pickier bar takes more Syncs', rules.every((r, i, a) => !i || r.syncs <= a[i - 1].syncs) ? 1 : 0, 1, 1);
@@ -133,7 +135,9 @@ check('the line offered up is the one that adds no damage', dead.give.name === '
 check('a dead line on a weapon is a high-urgency Sync', dead.urgency === 'high' ? 1 : 0, 1, 1);
 check('stats on the lines you keep leave the list', dead.outs.some((x) => x.k === 'db' || x.k === 'combatSpeed') ? 1 : 0, 0, 0);
 near('and the rest still sum to 1', dead.outs.reduce((a, x) => a + x.prob, 0), 1, 1e-9, 3);
-check('which lifts the chance of each line left', dead.outs.find((x) => x.k === 'wdb').prob, 0.0321, 0.0361, 4);
+// Damage Boost (2), Combat Speed (4) and the HP line being rerolled (8) all leave: 0.8 x 4 / 86
+check('which lifts the chance of each line left', dead.outs.find((x) => x.k === 'wdb').prob, 0.0371, 0.0373, 4);
+check('a reroll cannot land the stat it replaces', dead.outs.some((x) => x.k === 'hp') ? 1 : 0, 0, 0);
 const good = adv('weapon', [{ name: 'Damage Boost', value: 6.6 }, { name: 'Weapon Damage Boost', value: 8.7 }, { name: 'Combat Speed', value: 11.7 }]);
 check('three top lines: the weakest is still named', good.give ? 1 : 0, 1, 1);
 check('and rerolling it rates below a dead line', ['low', 'none', 'medium'].indexOf(good.urgency) >= 0 && (!good.pick || good.pick.rate > dead.pick.rate) ? 1 : 0, 1, 1);
@@ -143,8 +147,16 @@ check('a bar just above your price: low', adv('weapon', [{ name: 'HP', value: 20
 check('a bar far above your price: none', adv('weapon', [{ name: 'HP', value: 200 }], 1).urgency === 'none' ? 1 : 0, 1, 1);
 const byHand = K.syncAdvice(A2, s, p, 'weapon', { tier: 86, skill: 0, cost: 1000000, lam: 5000000, lines: null, held: 0 });
 check('set by hand: no line named, the whole list in play', !byHand.known && byHand.give === null && byHand.outs.some((x) => x.k === 'db') ? 1 : 0, 1, 1);
-check('ranges shrink below item level 78', K.tierOf(70) < K.tierOf(78) && K.tierOf(62) < K.tierOf(70) && K.tierOf(94) === 1 ? 1 : 0, 1, 1);
-check('every line name maps to a stat priced in damage or in Combat Power', Object.values(K.LINE_KEYS).every((k) => A2.STATS[k] || K.CPL[k] > 0) ? 1 : 0, 1, 1);
+check('line ranges: 62 under 70, 70 and 78 alike, 86 and 94 are the list itself, 102 above', K.tierOf(62) < K.tierOf(70) && K.tierOf(70) === K.tierOf(78) && K.tierOf(78) < 1 && K.tierOf(86) === 1 && K.tierOf(94) === 1 && K.tierOf(102) > 1 ? 1 : 0, 1, 1);
+// read on worn pieces: an 86 guard holds Combat Speed 9.6%, 86 gloves 6.9%, a 102 bow 13% and a 70 bow's list tops at Weapon Damage Boost 8.35%
+const topOf = (pool, tier, k) => K.syncOutcomes(A2, s, p, pool, { tier }).find((x) => x.k === k).hi;
+near('an 86 guard rolls Combat Speed up to 9.57%', topOf('guard', 86, 'combatSpeed'), 9.57, 1e-9, 2);
+near('86 gloves roll Combat Speed up to 6.86%', topOf('gloves', 86, 'combatSpeed'), 6.86, 1e-9, 2);
+near('a 102 bow rolls Combat Speed up to 12.97%', topOf('weapon', 102, 'combatSpeed'), 12.97, 0.01, 2);
+near('a 70 bow rolls Weapon Damage Boost up to 8.35%', topOf('weapon', 70, 'wdb'), 8.35, 0.01, 2);
+{ const listed = new Set(); for (const l of Object.values(K.POOLS)) for (const x of l) listed.add(x.k);
+  check('every line name maps to a stat on a list, or one priced in damage or Combat Power', Object.values(K.LINE_KEYS).every((k) => listed.has(k) || A2.STATS[K.dmgKey(k)] || K.CPL[k] > 0) ? 1 : 0, 1, 1);
+  check('every listed line has a name the lookup can map back', [...listed].every((k) => Object.values(K.LINE_KEYS).indexOf(k) >= 0) ? 1 : 0, 1, 1); }
 K.tune(183000);
 const msAdv = K.syncAdvice(A2, s, p, 'earrings', { tier: 86, skill: 0, skillCp: 100, cost: 1000000, lam: 3000, metric: 'cp', lines: [{ name: 'Move Speed', value: 5.9 }, { name: 'HP', value: 205 }, { name: 'Block', value: 33 }] });
 near('a held Move Speed 5.9% is worth about 1,770 Combat Power', msAdv.mine[0].gain * K.CP_UNIT, 1770, 120, 0);
@@ -375,7 +387,7 @@ near('Stigma points for one to 20', K.stigmaCost(0, 20), 75, 0);
   const mp = K.boardPlan(rb, [], 'marchutan', 4);
   near('board: Marchutan is its own pool', mp.total, 7, 0);
   near('board: 4 Marchutan crystals buy the Weapon Damage Boost', mp.best.gain, K.effectCp('Weapon Damage Boost +1.5%').cp, 0.01, 2);
-  check('board: Weapon Damage Tolerance is a marked guess', K.effectCp('Weapon Damage Tolerance +1.5%').guess ? 1 : 0, 1, 1);
+  check('board: Weapon Damage Tolerance is read, not a guess', K.effectCp('Weapon Damage Tolerance +1.5%').guess ? 1 : 0, 0, 0);
 }
 
 // a piece holds each stat once: the second reroll cannot be priced on the stat the first is after
@@ -483,6 +495,33 @@ check('every Amplify Stone price is a sane number', amps.every((x) => x > 1000 &
   const gp = K.goldPlan({ pc: K.piece('guard', { ilvl: 118, enh: 15 }), outs, held: 0, lines: 5, price: 1000000, stone: 3000000, prices: { enh: 30, amp: 100000, ampH: 200000 } });
   const g15 = gp.options.find((o) => o.level === 15 && o.rule.need === 0), g17 = gp.options.find((o) => o.level === 17 && o.rule.need === 0);
   check('gold onto Heroic: +15 comes on the bought piece, +16 and +17 are paid on the target', g15.amp === 0 && g17.amp > 0 && g17.hone === g15.hone && g15.stones === 1 ? 1 : 0, 1, 1);
+}
+
+// 2026-12-21: every stat read against Aion 2 Maps' Build Analyzer on a 297,220 Ranger (Sync tab, boards, titles)
+{
+  K.tune(297220);
+  const cp = (d) => K.effectCp(d).cp;
+  near('Accuracy +98 on a bow reads 684', K.lineCp('acc', 98), 684, 25, 0);
+  near('a node of Endurance +1% reads 45', cp('Endurance +1%'), 45, 5, 0);
+  near('a node of Restoration +1% reads 24', cp('Restoration +1%'), 24, 3, 0);
+  near('a node of Endurance Penetration +1% reads 15', cp('Endurance Penetration +1%'), 15, 1, 0);
+  near('HP increase 1.5% on an Amplify line reads 48', cp('HP increase +1.5%'), 48, 5, 0);
+  near('Weapon Damage Tolerance 7.32% reads 1,368', K.lineCp('wTol', 7.32), 1368, 40, 0);
+  near('Stamina +100 on a title reads 100', cp('Stamina +100'), 100, 1, 0);
+  near('Block Penetration +5 reads 20', cp('Block Penetration +5'), 20, 1, 0);
+  near('HP Potion Recovery increase +1.5% reads 25', cp('HP Potion Recovery increase +1.5%'), 25, 1, 0);
+  near('Front Defense +30 on a title reads 3', cp('Front Defense +30'), 3, 0.5, 1);
+  check('PvP, Status Effect, Power Shard and Flight Speed read 0', cp('PvP Accuracy +20') + cp('Status Effect Resist +1%') + cp('Power Shard Damage Bonus +1') + cp('Flight Speed +0.5%'), 0, 0);
+  // the lines a Sync can land that add nothing: the analyzer shows the same seven at +0
+  const zero = new Set(); for (const pool in K.POOLS) for (const ln of K.POOLS[pool]) if (!(K.CPL[ln.k] > 0)) zero.add(ln.k);
+  check('only seven Sync lines add no Combat Power', [...zero].sort().join(' ') === 'flight heal int multiResist statusHit statusResist will' ? 1 : 0, 1, 1);
+  // Soul Binding Rate: a helm at 84.5% with one line short of its top
+  const helm = [{ name: 'Critical Hit', value: '39' }, { name: 'Attack increase', value: '2.1%' }, { name: 'Attack', value: '28' }, { name: 'Double Chance', value: '1.9%' }];
+  const bg = K.bindGain('helm', 86, helm, 84.5);
+  check('binding the helm to 100% raises only Double Chance', bg.lines.length === 1 && bg.lines[0].name === 'Double Chance' ? 1 : 0, 1, 1);
+  near('and that is worth 1.9% to 2.08% of Double Chance', bg.cp, 0.18 * K.CPL.dbl, 0.01, 0);
+  check('a piece at 100% gains nothing from Bind', K.bindGain('helm', 86, helm, 100).cp, 0, 0);
+  K.tune(0);
 }
 
 console.log(fails ? `\n${fails} check(s) failed` : '\nall checks pass');

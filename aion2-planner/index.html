@@ -17,7 +17,7 @@
 <link rel="stylesheet" href="/shared/tokens.css?v=1">
 <link rel="preload" href="/aion2-damage-math/fonts/marcellus-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/aion2-damage-math/style.css?v=1">
-<link rel="stylesheet" href="style.css?v=20">
+<link rel="stylesheet" href="style.css?v=21">
 </head>
 <body>
 
@@ -31,6 +31,10 @@
         <button type="button" data-m="cp" aria-pressed="true">Combat Power</button>
         <button type="button" data-m="dmg" aria-pressed="false">Damage</button>
       </div>
+      <nav class="tools" aria-label="More Combat Power tools">
+        <a class="tool" href="compare/"><b>CP Compare</b><span>Two characters side by side: where the Combat Power gap comes from.</span></a>
+        <a class="tool" href="daevanion/"><b>Daevanion Optimizer</b><span>The best nodes for your crystals, board by board.</span></a>
+      </nav>
     </div>
     <div class="hero">
       <p class="hero-k" id="heroK">At your price</p>
@@ -139,7 +143,7 @@
         <div class="fld">
           <label for="f-skillCp">A +1 skill line is worth</label>
           <span class="inp"><input type="number" id="f-skillCp" min="0" step="50" inputmode="numeric"></span>
-          <p class="hint">Combat Power. Also unpublished, so it starts at 0.</p>
+          <p class="hint">Combat Power. Leave at 0 to price it from your own skill levels once you are looked up: a level is worth 100 to 1,000 by where the skill stands.</p>
         </div>
       </div>
     </details>
@@ -385,8 +389,8 @@
 
     <section id="fuse">
       <div class="sec-head">
-        <h2>Soul Fuse</h2>
-        <p>The extra line each piece can take.</p>
+        <h2>Soul Binding Rate and Soul Fuse</h2>
+        <p>What binding each piece to 100% adds, and the extra line each piece can take.</p>
       </div>
       <div class="panel">
         <div class="tbl-wrap">
@@ -469,8 +473,8 @@
         <p><strong>Transfer</strong> moves a piece's Enhance and Amplify levels and its Soul Binding lines onto another Unique piece of the same slot. It always succeeds and costs Transfer Stones only: 2 onto item level 86 to 102, 1 below. The target keeps its own Manastones, and a line is added or removed at random when the two pieces hold different counts. So a new piece never needs Enhancing again.</p>
         <p><strong>Season 2 and Heroic gear</strong> (16 December 2026). Heroic pieces sit at item level 110 (Ancient Spirit, dropped), 118 (Noble Dragon Lord, crafted) and 126 (Splendent Noble, crafted). A Heroic piece Enhances to +20 and then Amplifies five times with Amplify Stone (Heroic). Levels move between the grades as one number: a Unique piece at Amplify 5 lands as Heroic +20, and Amplify 1 as +16. A Superior Transfer onto a Heroic piece takes 1 Transfer Stone (Heroic). The Noble rungs are Transfer crafts made from the Wise Dragon piece, so they carry its levels and lines with no stone. Item level 98 is the new Unique drop, Afflicted Bakarma. What is still a guess is listed in the table below.</p>
         <p><strong>Gold pieces.</strong> The item level 36 Wisdom and Fantasy sets sell for a little over a million Kinah, roll four fresh lines from the same list as endgame gear, and Enhance to +15 for 5.3M Kinah and 67,000 stones where item level 102 takes 15M and 191,000. The page prices buying pieces until one holds the lines worth settling on, Enhancing it to +15, and Transferring it onto the worn piece, whose lines and levels it replaces. A 36 piece cannot Amplify, so Amplify is bought after the Transfer. The target weighs this against Enhance and Sync on the worn piece, slot by slot. For a far target it goes further: the bought piece can land on a crafted piece instead of the worn one, settle on two, three or four good lines, and have the lines it is left with Synced.</p>
-        <p><strong>The Sync rows.</strong> When the lookup has read your gear, the page prices every Soul Binding stat line on each piece, weakest first, and finds the lines worth stopping at for your price. Lines count at the top of their range on both sides. +1 skill lines are left alone, because the page cannot price them. A line the model does not know, such as Accuracy or Move Speed, counts as nothing, so weigh it yourself before you reroll it.</p>
-        <p><strong>Combat Power</strong> follows Aion 2 Maps' Build Analyzer, read on 30 characters from 40,000 to 408,000 on 15 December 2026. NCSOFT publishes no formula. What the readings show: offence is one product, 10 x attack x (1 + Attack increase) x (1 + Combat Speed + Double Chance + 0.645 Damage Boost + 0.6 Weapon Damage Boost + 0.3 Critical Damage Boost + 0.26 Multi-hit + 0.2 Perfect), so a point of Attack is worth more the more of the others you have, and 1% of the others is worth more the more Attack you have. A few stats are the same on everyone: 1% Cooldown Reduction or Move Speed 300, a point of Penetration 2, Illusion 31.5. Main and Pantheon stats are the sum of their two effects: a point of Might is a tenth of 1% Attack increase, a point of Wisdom a tenth of 1% Double Chance plus 15. The page knows your total Combat Power, not your own stat sheet, so it uses the average character at your Combat Power (about 21 a point of Attack and 190 for 1% Damage Boost at 172,000). Two characters at one total differ by 7 to 10% on most weights, sometimes 20%. <strong>Still guessed:</strong> Time and Space, which no Sync can roll. Sync lines the tables do not list (Accuracy, Defense, HP and the rest) count as nothing. The plan uses today's weights for every step, so a long road is worth a little more than it says.</p>
+        <p><strong>The Sync rows.</strong> When the lookup has read your gear, the page prices every Soul Binding stat line on each piece, weakest first, and finds the lines worth stopping at for your price. Lines count at the top of their range on both sides. A +1 skill line you hold is never offered up for a reroll; one a Sync lands counts at what a level of your skills is worth. Every line a slot can roll has its own Combat Power, defensive and utility lines included: Accuracy is about 7 a point (a bow's Accuracy +98 is about 690), Move Speed 300 for 1%, Weapon Damage Tolerance near 190 for 1%, HP about 0.2 a point. Seven lines add no Combat Power at all, and the page counts them as 0 because the game does: Willpower, Intelligence, Flight Power, Incoming Heal, Status Effect Chance, Status Effect Resist and Multi-hit Resist. Every line was checked against Aion 2 Maps' Build Analyzer on 21 December 2026. In Damage mode a line that adds no damage, Accuracy and Move Speed among them, still counts as nothing.</p>
+        <p><strong>Combat Power</strong> follows Aion 2 Maps' Build Analyzer, read on 30 characters from 40,000 to 408,000 on 15 December 2026. NCSOFT publishes no formula. What the readings show: offence is one product, 10 x attack x (1 + Attack increase) x (1 + Combat Speed + Double Chance + 0.645 Damage Boost + 0.6 Weapon Damage Boost + 0.3 Critical Damage Boost + 0.26 Multi-hit + 0.2 Perfect), so a point of Attack is worth more the more of the others you have, and 1% of the others is worth more the more Attack you have. A few stats are the same on everyone: 1% Cooldown Reduction or Move Speed 300, a point of Penetration 2, Illusion 31.5. Main and Pantheon stats are the sum of their two effects: a point of Might is a tenth of 1% Attack increase, a point of Wisdom a tenth of 1% Double Chance plus 15. The page knows your total Combat Power, not your own stat sheet, so it uses the average character at your Combat Power (about 21 a point of Attack and 190 for 1% Damage Boost at 172,000). Two characters at one total differ by 7 to 10% on most weights, sometimes 20%. <strong>Still guessed:</strong> Time and Space, which no Sync can roll. Board nodes, titles and wings are priced by the same weights; the stats that add nothing there are the PvP ones, Status Effect, Power Shard, Flight Speed and out-of-combat regen, and Restoration Penetration is not read yet. The plan uses today's weights for every step, so a long road is worth a little more than it says.</p>
       </div>
       <h3>What is read and what is assumed</h3>
       <div class="tbl-wrap">
@@ -500,7 +504,7 @@
       </div>
       <h3>Not on the chart</h3>
       <div class="prose">
-        <p>Raising a piece's Soul Binding Rate (ten Binds, 2.13M Kinah and 408 Soul Codex on a Unique piece) is missing because nobody has published how the rate turns into line values. Manastones are priced in <a href="/aion2-damage-math/#stones">Damage Math</a> and Genus Insight in <a href="/aion2-genus/">Genus Boards</a>. The Revelation Amulet and Clash Runes add damage when enhanced, but their scroll and rune costs are not read yet. Steps on one piece are priced as if the other pieces stay put, which shifts each figure by a few percent at most.</p>
+        <p>Raising a piece's Soul Binding Rate has a Combat Power figure but no Kinah price. A new line comes in below the top of its range and each Bind raises it; the rate NC shows is how far up their ranges a piece's stat lines sit on average. So <a href="#fuse">Soul Binding Rate and Soul Fuse</a> lists what each piece gains bound to 100%, and the Sync rows already count every line at its top. Ten Binds from 0% cost 2.13M Kinah and 408 Soul Codex on a Unique piece, but how many Binds a piece part of the way up still needs is not read, so Bind is not a step in the target plan. Manastones are priced in <a href="/aion2-damage-math/#stones">Damage Math</a> and Genus Insight in <a href="/aion2-genus/">Genus Boards</a>. The Revelation Amulet and Clash Runes add damage when enhanced, but their scroll and rune costs are not read yet. Steps on one piece are priced as if the other pieces stay put, which shifts each figure by a few percent at most.</p>
       </div>
     </section>
 
@@ -530,9 +534,9 @@
 
 <script src="/aion2-damage-math/model.js?v=2" defer></script>
 <script src="/aion2-damage-math/presets.js?v=2" defer></script>
-<script src="kpd.js?v=26" defer></script>
+<script src="kpd.js?v=28" defer></script>
 <script src="collect.js?v=1" defer></script>
-<script src="app.js?v=29" defer></script>
+<script src="app.js?v=31" defer></script>
 <script src="https://www.loseii.com/nav.js" defer></script>
 <script src="https://www.loseii.com/social-bar.js" defer></script>
 </body>
