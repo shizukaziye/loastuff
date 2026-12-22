@@ -1,9 +1,10 @@
-/* Aion 2 Genus Boards for Combat Power: the page. cp.js (A2GC) is the model and solver, kpd.js (A2K) gives the Combat
-   Power weights for the Combat Power typed here. */
+/* The Combat Power view of Aion 2 Genus Boards (#cpView in ../index.html) and the Damage / Combat Power switch in the
+   masthead. cp.js (A2GC) is the model and solver, kpd.js (A2K) gives the Combat Power weights for the Combat Power
+   typed here. Nothing is worked out until the view is first shown. */
 (function () {
   'use strict';
   const K = window.A2K, C = window.A2GC, G = window.A2G;
-  const LOOKUP = '/api/aion2-lookup', KEY = 'aion2-genus-cp-v1';
+  const LOOKUP = '/api/aion2-lookup', KEY = 'aion2-genus-cp-v1', MODE_KEY = 'aion2-genus-mode';
   const $ = (id) => document.getElementById(id);
   const nf = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
   const fmt = (x) => nf.format(Math.round(x));
@@ -29,28 +30,28 @@
   }
   function keep() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* private mode */ } }
   function fillServers(servers) {
-    const sel = clear($('server')), groups = {};
+    const sel = clear($('cp-server')), groups = {};
     for (const sid of Object.keys(servers).sort()) { const s = servers[sid]; (groups[s.region] = groups[s.region] || []).push([sid, s]); }
     for (const r of ['NAE', 'NAW', 'EU', 'LA', 'AS']) if (groups[r]) sel.append(h('optgroup', { label: r }, groups[r].map(([sid, s]) => h('option', { value: sid }, `${s.name} (${s.faction})`))));
     if (![...sel.options].some((o) => o.value === st.server)) sel.append(h('option', { value: st.server }, st.server === '1102' ? 'Nezekan' : 'Server ' + st.server));
     sel.value = st.server;
   }
-  function note(text, bad) { const n = $('note'); n.textContent = text || ''; n.className = 'dv-note' + (bad ? ' bad' : ''); }
+  function note(text, bad) { const n = $('cp-note'); n.textContent = text || ''; n.className = 'dv-note' + (bad ? ' bad' : ''); }
 
   async function read(ev) {
     if (ev) ev.preventDefault();
-    st.name = $('name').value.trim(); st.server = $('server').value;
+    st.name = $('cp-name').value.trim(); st.server = $('cp-server').value;
     if (!st.name) { note('Type a character name, or just type a Combat Power below.', true); return; }
-    $('go').disabled = true; note('Reading the character…');
+    $('cp-go').disabled = true; note('Reading the character…');
     try {
       const r = await fetch(`${LOOKUP}?server=${encodeURIComponent(st.server)}&name=${encodeURIComponent(st.name)}`);
       const d = await r.json();
       if (!r.ok || !d.ok || !d.character || !(d.character.cp > 0)) throw new Error(d && d.error ? d.error : 'not found');
-      st.cp = d.character.cp; $('cp').value = st.cp;
+      st.cp = d.character.cp; $('cp-cp').value = st.cp;
       note(`${d.character.name}, ${d.character.className}, ${fmt(d.character.cp)} Combat Power. NCSOFT's lookup does not show Genus boards, so the plan starts from blank boards.`);
       keep(); calc();
     } catch (e) { note('Could not read that character. Type a Combat Power below instead.', true); }
-    $('go').disabled = false;
+    $('cp-go').disabled = false;
   }
 
   function fact(k, v, s, on) { return h('div', { class: 'fact' + (on ? ' on' : '') }, h('span', { class: 'k' }, k), h('b', null, v), s ? h('span', { class: 's' }, s) : null); }
@@ -58,13 +59,13 @@
 
   function draw(r) {
     const perf = cache.perfect.total;
-    clear($('facts')).append(
+    clear($('cp-facts')).append(
       fact('Combat Power added', '+' + fmt(r.cp), Math.round(r.cp / perf * 100) + '% of a perfect set (+' + fmt(perf) + ')', true),
       fact('Soul Crystals', fmt(r.cost), 'on average; luck moves it'),
       fact('Kinah', short(r.kina), '250 a crystal'),
       fact('Presses', fmt(r.presses), 'across the five boards'),
       fact('Last point costs', fmt(r.lam), 'crystals for +1 Combat Power'));
-    const boards = clear($('boards'));
+    const boards = clear($('cp-boards'));
     for (const b of C.BOARD_KEYS) {
       const pb = r.per[b];
       const card = h('div', { class: 'gc-card' + (pb.press ? '' : ' off') },
@@ -80,7 +81,7 @@
     }
   }
   function drawWorth() {
-    const w = cache.w, box = clear($('worth'));
+    const w = cache.w, box = clear($('cp-worth'));
     const groups = [['s4', 'Slot 4, any board'], ['s7', 'Slot 7, any board'], ['s15', 'Slots 1 and 5'], ['s369', 'Slots 3, 6 and 9'], ['s28', 'Slots 2 and 8']];
     let max = 0; for (const id in C.LINES) max = Math.max(max, w[id] * C.LINES[id].h[1]);
     for (const [cl, title] of groups) {
@@ -99,25 +100,25 @@
     }
   }
   function drawBudgets(rows) {
-    const tb = clear($('budgets').tBodies[0]), perf = cache.perfect.total;
+    const tb = clear($('cp-budgets').tBodies[0]), perf = cache.perfect.total;
     for (const r of rows) tb.append(h('tr', { class: r.you ? 'you' : null }, h('td', null, fmt(r.budget) + (r.you ? ' (yours)' : '')), h('td', null, '+' + fmt(r.cp)), h('td', null, Math.round(r.cp / perf * 100) + '%'), h('td', null, short(r.cost * G.KINA_PER_CRYSTAL)), h('td', null, fmt(r.lam))));
   }
 
   /* the ladder of prices takes a few seconds, so it runs a rung at a time and is kept until Combat Power changes */
   function calc() {
     const id = ++job;
-    st.cp = Math.min(600000, Math.max(50000, Math.round(Number($('cp').value) || 0)));
-    st.budget = Math.max(0, Math.round(Number($('budget').value) || 0));
+    st.cp = Math.min(600000, Math.max(50000, Math.round(Number($('cp-cp').value) || 0)));
+    st.budget = Math.max(0, Math.round(Number($('cp-budget').value) || 0));
     keep();
-    for (const b of $('quick').children) b.classList.toggle('on', Number(b.dataset.b) === st.budget);
-    document.body.classList.add('busy'); $('run').textContent = 'Working it out…';
+    for (const b of $('cp-quick').children) b.classList.toggle('on', Number(b.dataset.b) === st.budget);
+    $('cpView').classList.add('cp-busy'); $('cp-run').textContent = 'Working it out…';
     const finish = () => {
       if (id !== job) return;
       const mine = C.planFor(cache.w, st.budget, cache.pts);
       draw(mine);
       const list = BUDGETS.filter((b) => Math.abs(b - st.budget) > 0.05 * st.budget).concat([st.budget]).sort((a, b) => a - b);
       drawBudgets(list.map((b) => { const r = b === st.budget ? mine : C.planFor(cache.w, b, cache.pts); return { budget: b, cp: r.cp, cost: r.cost, lam: r.lam, you: b === st.budget }; }));
-      document.body.classList.remove('busy'); $('run').textContent = '';
+      $('cpView').classList.remove('cp-busy'); $('cp-run').textContent = '';
     };
     if (cache && cache.cp === st.cp) { setTimeout(finish, 20); return; }
     K.tune(st.cp);
@@ -126,7 +127,7 @@
       if (id !== job) return;
       if (!lams.length) { cache = { cp: st.cp, w, pts, perfect: C.perfect(w) }; drawWorth(); finish(); return; }
       const lam = lams.shift(), r = C.plan(w, lam); pts.push({ lam, cost: r.cost, cp: r.cp });
-      $('run').textContent = `Working it out… ${Math.round(pts.length / C.LADDER.length * 100)}%`;
+      $('cp-run').textContent = `Working it out… ${Math.round(pts.length / C.LADDER.length * 100)}%`;
       setTimeout(step, 0);
     };
     setTimeout(step, 20);
@@ -134,15 +135,31 @@
 
   function init() {
     load();
-    $('name').value = st.name; $('cp').value = st.cp; $('budget').value = st.budget;
+    $('cp-name').value = st.name; $('cp-cp').value = st.cp; $('cp-budget').value = st.budget;
     fillServers({});
     fetch('/aion2-planner/prices.json').then((r) => r.json()).then((d) => { if (d && d.servers) fillServers(d.servers); }).catch(() => {});
-    for (const b of BUDGETS) $('quick').append(h('button', { class: 'btn sm', type: 'button', 'data-b': b }, short(b)));
-    $('quick').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { $('budget').value = b.dataset.b; calc(); } });
+    for (const b of BUDGETS) $('cp-quick').append(h('button', { class: 'btn sm', type: 'button', 'data-b': b }, short(b)));
+    $('cp-quick').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { $('cp-budget').value = b.dataset.b; calc(); } });
     let t = 0; const later = () => { clearTimeout(t); t = setTimeout(calc, 450); };
-    $('cp').addEventListener('input', later); $('budget').addEventListener('input', later);
-    $('form').addEventListener('submit', read);
-    if (st.name && new URLSearchParams(location.search).has('name')) read(); else calc();
+    $('cp-cp').addEventListener('input', later); $('cp-budget').addEventListener('input', later);
+    $('cp-form').addEventListener('submit', read);
+    // the switch: ?mode=cp or the last choice. The Combat Power view starts working the first time it is shown.
+    let started = false;
+    const show = (mode, save) => {
+      const cp = mode === 'cp';
+      $('cpView').hidden = !cp; $('dmgView').hidden = cp; document.body.classList.toggle('mode-cp', cp);
+      for (const b of $('mode').querySelectorAll('button')) b.setAttribute('aria-pressed', String((b.dataset.mode === 'cp') === cp));
+      if (save) {
+        try { localStorage.setItem(MODE_KEY, cp ? 'cp' : 'damage'); } catch (e) { /* private mode */ }
+        const q = new URLSearchParams(location.search); if (cp) q.set('mode', 'cp'); else q.delete('mode');
+        history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q.toString() : '') + (cp ? '' : location.hash));
+      }
+      if (cp && !started) { started = true; if (st.name && new URLSearchParams(location.search).has('name')) read(); else calc(); }
+    };
+    $('mode').addEventListener('click', (e) => { const b = e.target.closest('button[data-mode]'); if (b) show(b.dataset.mode, true); });
+    const q = new URLSearchParams(location.search); let saved = null;
+    try { saved = localStorage.getItem(MODE_KEY); } catch (e) { /* private mode */ }
+    show(q.get('mode') === 'cp' || (!q.has('mode') && !location.hash && saved === 'cp') ? 'cp' : 'damage', false);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();

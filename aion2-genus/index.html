@@ -17,7 +17,8 @@
 <link rel="stylesheet" href="/shared/tokens.css?v=1">
 <link rel="preload" href="/aion2-damage-math/fonts/marcellus-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/aion2-damage-math/style.css?v=1">
-<link rel="stylesheet" href="style.css?v=1">
+<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="cp/style.css?v=2">
 </head>
 <body>
 
@@ -27,7 +28,11 @@
       <p class="eyebrow">Genus Insight · Global client · PvE · Insight 10</p>
       <h1>Aion 2 Genus Boards</h1>
       <p class="lede">A perfect set of boards costs millions of Soul Crystals. Most of its damage costs a small part of that. Set a budget and this page works out which lines to lock, when to lock them and when to stop.</p>
-      <p class="lede"><a href="cp/">Planning for Combat Power instead? Use the Combat Power version.</a></p>
+      <div class="mode" id="mode" role="group" aria-label="Plan for">
+        <span class="mode-k">Plan for</span>
+        <button class="tab" type="button" data-mode="damage" aria-pressed="true">Damage</button>
+        <button class="tab" type="button" data-mode="cp" aria-pressed="false">Combat Power</button>
+      </div>
     </div>
     <div class="hero">
       <p class="hero-k" id="heroK">With 100,000 Soul Crystals</p>
@@ -45,7 +50,7 @@
   </nav>
 </header>
 
-<main class="layout">
+<main class="layout" id="dmgView">
   <aside class="rail" aria-label="Your plan">
     <div class="rail-head">
       <h2>Your plan</h2>
@@ -272,6 +277,63 @@
   </div>
 </main>
 
+<main class="dv-wrap" id="cpView" hidden>
+  <form class="panel dv-form" id="cp-form" autocomplete="off">
+    <div class="who">
+      <label for="cp-name">Character (optional, fills in Combat Power)</label>
+      <input type="text" id="cp-name" spellcheck="false" maxlength="24" placeholder="Name">
+      <label class="sr" for="cp-server">Server</label>
+      <select id="cp-server"></select>
+    </div>
+    <button class="btn go" type="submit" id="cp-go">Read character</button>
+    <p class="dv-note" id="cp-note" role="status"></p>
+  </form>
+
+  <section class="panel dv-board">
+    <div class="ctrl-row">
+      <label class="ctrl" for="cp-cp">Combat Power
+        <input type="number" id="cp-cp" min="50000" max="600000" step="1000" inputmode="numeric">
+      </label>
+      <label class="ctrl" for="cp-budget">Soul Crystals
+        <input type="number" id="cp-budget" min="0" step="1000" inputmode="numeric">
+      </label>
+      <div class="quick" id="cp-quick" aria-label="Budgets"></div>
+    </div>
+    <div class="facts" id="cp-facts"></div>
+    <p class="dv-run" id="cp-run" role="status"></p>
+  </section>
+
+  <section class="panel">
+    <h2 class="gc-h">What to lock, board by board</h2>
+    <p class="gc-sub">From a blank board, lock a line when it rolls at or above the number shown. <span class="k-u">Gold</span> means a Unique roll can already be enough, <span class="k-h">orange</span> needs Heroic. Lines not listed are not worth a lock at this budget. The marks drop as a board fills.</p>
+    <div class="gc-boards" id="cp-boards"></div>
+  </section>
+
+  <section class="panel">
+    <h2 class="gc-h">What each line is worth</h2>
+    <p class="gc-sub">Combat Power at the top Heroic roll, for your Combat Power. A dashed tile is a line whose range on Global is an estimate.</p>
+    <div class="gc-worth" id="cp-worth"></div>
+  </section>
+
+  <section class="panel">
+    <h2 class="gc-h">More or fewer crystals</h2>
+    <table class="gc-t" id="cp-budgets"><thead><tr><th>Soul Crystals</th><th>Combat Power</th><th>Of a perfect set</th><th>Kinah</th><th>Crystals for the last point</th></tr></thead><tbody></tbody></table>
+  </section>
+
+  <section class="panel gc-notes">
+    <h2 class="gc-h">What this rests on</h2>
+    <ul>
+      <li><b>Read in game:</b> a press costs 4 Soul Crystals and 1,000 Kinah for each open slot plus the lock charge (36, 40, 44, 60, 96, 172, 248, 324, 400 crystals for 0 to 8 locks).</li>
+      <li><b>From guides and NCSOFT's Korean disclosure:</b> at Insight 10 a slot rolls Heroic 5% and Unique 15%, and the damage lines and their ranges are the ones on the damage view.</li>
+      <li><b>Combat Power per stat</b> is the <a href="/aion2-planner/">CP Planner</a>'s fit on 30 characters. It is usually within 10% and scales with the Combat Power you type.</li>
+      <li><b>Estimates, shown dashed:</b> nobody publishes the Global ranges of the defence lines in slots 2, 7 and 8, or of HP, MP, Block and Evasion. Flat ones use NCSOFT's Korean ranges for the same line; percent ones use the range of the slot 4 line they mirror. They will be replaced as they are read in game.</li>
+      <li><b>Counted as 0:</b> each board's own genus Damage Boost and Tolerance, Power Shard Damage Bonus, Status Effect lines, Multi-hit Resist, Regeneration Penetration, Front and Back Attack Critical Hit Resist and Front and Back Attack Damage Tolerance. No Combat Power figure has been read for them.</li>
+      <li>Rolls below Unique are ignored, and the plan starts from blank boards. It does not yet take the lines you already hold.</li>
+    </ul>
+  </section>
+
+</main>
+
 <footer>
   <p>Built for PvE on the Global client. Numbers are as read in December 2026; a patch can change them.</p>
   <p>By Shizukaziye. Unofficial fan tool, not affiliated with or endorsed by NCSOFT Corporation. AION is a registered trademark of NCSOFT Corporation.</p>
@@ -281,6 +343,9 @@
 <script src="/aion2-damage-math/presets.js?v=2" defer></script>
 <script src="genus.js?v=7" defer></script>
 <script src="app.js?v=5" defer></script>
+<script src="/aion2-planner/kpd.js?v=29" defer></script>
+<script src="cp/cp.js?v=1" defer></script>
+<script src="cp/page.js?v=2" defer></script>
 <script src="https://www.loseii.com/nav.js" defer></script>
 <script src="https://www.loseii.com/social-bar.js" defer></script>
 </body>
