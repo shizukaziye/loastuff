@@ -736,7 +736,9 @@
       tile('Rerolls at your price', fmtU(m, T.roll), T.rollN ? `${T.rollN} line${T.rollN > 1 ? 's' : ''} · ${fmtK(T.rollCost)} Kinah on average` : 'no line pays to reroll');
       tile('Lines held', T.perfect > 0 ? trim(100 * T.held / T.perfect, 0) + '%' : '—', `${fmtU(m, T.held)} of ${fmtU(m, T.perfect)} with perfect lines`);
     }
-    for (const sl of K.SLOTS) {
+    // four rows of four (Shizu, 2026-12-24): weapon and guard, then armour, then accessories, bracelets last
+    const GRID = ['weapon', 'guard', 'helm', 'shoulders', 'chest', 'legs', 'gloves', 'boots', 'cloak', 'necklace', 'earring1', 'earring2', 'ring1', 'ring2', 'bracelet1', 'bracelet2'];
+    for (const sl of GRID.map((k) => K.SLOT[k]).concat(K.SLOTS.filter((x) => GRID.indexOf(x.key) < 0))) {
       const v = views[sl.key], g = st.gear[sl.key];
       if (!v) { grid.append(h('div', { class: 'gp off' }, h('span', { class: 'gp-top' }, h('b', { text: sl.name })), h('span', { class: 'gp-none', text: g.name ? 'not charted' : 'empty' }))); continue; }
       const on = st.syncSel === sl.key, pick = () => { st.syncSel = sl.key; save(); render(); };
