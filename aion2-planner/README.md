@@ -223,3 +223,16 @@ A page of its own at `/aion2-planner/daevanion/`: type a character and a crystal
 - Skill settings (2026-12-22, Shizu's ask). "Maxed skill points" (`st.maxpts`, on by default): skill points take a skill to level 10 (read on two characters: level less board nodes less gear and Arcana lines is 10 on most skills, lower on the ones left unspent). A skill short of that is priced as if the points were spent (`M.lv0` raised by `M.short`; `M.lv00` keeps today's levels for the real Combat Power). "Smooth level jumps" (`st.smooth`, off by default): `stepOf` shares an Active's extra at 12, 16 and 20 across the four levels before each; the search gets it through `KX`, the planner's model with that `skillStep`. The tracker is the skills table's "From boards" and "Plan adds" columns and the line above it (`track()`), redrawn as the search improves.
 - State is `localStorage` key `aion2-daevanion-v1` and the address (`?server=&name=&board=marchutan|stat|ariel`, and `&crystals=` once).
 - `test.js` runs the search on small boards with known answers (`npm run check:aion2-planner` runs both test files).
+
+## Speed (2026-12-24)
+
+The sums (`ctx`) took about 300 ms and ran on every click. Now:
+
+- `sums()` in `app.js` keeps the last `ctx` and runs it again only when something it reads has changed. The fields in `VIEW_ONLY` (the target, the open row, the picked Sync piece, the tab) are read only when drawing, so they are left out of the key. **A new field that only changes what is drawn belongs in `VIEW_ONLY`; one the sums read must not be there.**
+- `render()` draws the Target and the open tab; the other tabs are marked stale and drawn when opened (`DRAW`, `draw`). A new section's drawing function goes in `DRAW` under its tab.
+- Typed fields draw 140 ms after the last key (`renderSoon`), or at once on blur. The price slider draws once a frame.
+- The first drawing waits for `prices.json` (up to 800 ms) so the sums run once on load.
+- `kpd.js` keeps three answers by the figures they depend on: the tables of `cheapest`, the bars of `pieceRules` and the spread of `stoneDist` on the Combat Power scale. They return what they returned before, to the digit.
+- The Daevanion search runs in 12 ms slices. When it lands it refreshes `C.extras` itself, because the kept sums are not run again.
+
+Checked by reading every tab's text on the old and new code through the same clicks (target, prices, slider, damage, a Sync piece, an opened step): no difference.

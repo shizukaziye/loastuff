@@ -749,9 +749,16 @@
     const prob = small.reduce((a, x) => a + x.prob, 0), gain = small.reduce((a, x) => a + x.prob * x.gain, 0) / prob;
     return outs.filter((x) => small.indexOf(x) < 0).concat({ k: null, rest: true, label: 'Any small line', prob, gain, gainLo: gain, cp: gain * CP_UNIT, cpLo: gain * CP_UNIT });
   }
+  /* pieceRules walks every piece of n lines, which is the dearest sum on the page, and its answer depends only on
+     each outcome's stat, chance and worth. So the bars it finds are kept by those figures (the last 200 lists) and a
+     repeat call only rebuilds `accept` from the list it was handed. */
+  const RULE_MEMO = new Map();
   function pieceRules(outs, n) {
     n = n || GOLD_LINES;
     outs = foldSmall(outs);
+    const memoKey = n + '|' + outs.map((x) => (x.k || '') + (x.skill ? '!' : '') + ':' + x.prob + ':' + x.gain).join(';');
+    const hit = RULE_MEMO.get(memoKey);
+    if (hit) return hit.map((r) => Object.assign({}, r, { accept: r.need ? outs.filter((x) => x.gain >= r.threshold - 1e-15) : [] }));
     const bars = [...new Set(outs.filter((x) => x.gain > 1e-12).map((x) => x.gain))].sort((a, b) => b - a);
     const P = bars.map(() => [0, 0, 0, 0, 0]), S = bars.map(() => [0, 0, 0, 0, 0]), cnt = bars.map(() => 0);
     let all = 0;
@@ -773,6 +780,8 @@
       const p = P[j][m]; if (!(p > 1e-6)) return; // past a million pieces nobody is buying
       rules.push({ need: m, threshold: th, accept: outs.filter((x) => x.gain >= th - 1e-15), p, pieces: 1 / p, eGain: S[j][m] / p });
     });
+    if (RULE_MEMO.size >= 200) RULE_MEMO.delete(RULE_MEMO.keys().next().value);
+    RULE_MEMO.set(memoKey, rules.map((r) => Object.assign({}, r, { accept: null })));
     return rules;
   }
 
@@ -837,21 +846,38 @@
   /* The cheapest way to add at least `need` Combat Power. groups: [{ options: [{ cost, cp, ... }] }]; at most one
      option is taken from each group (a piece stops on one level; a line settles on one bar). Exact for the figures
      it is given, to within `unit` Combat Power. Returns reach (the most the groups can add) and at(need). */
+  /* The table is the dear part and depends only on each option's cost and its Combat Power in units, so it is kept
+     by those figures: a redraw that changes none of them (a new target, a tab, a price that moves no step) reads the
+     table it built before. Up to 24 MB of tables are kept, the oldest dropped first. */
+  const DP_MEMO = new Map(); let dpBytes = 0; const DP_MAX = 24e6;
   function cheapest(groups, maxNeed, unit) {
     unit = unit || 10;
     const reach = groups.reduce((a, g) => a + g.options.reduce((m, o) => Math.max(m, o.cp), 0), 0);
     const G = Math.max(0, Math.ceil(Math.min(maxNeed, reach) / unit));
-    let best = new Float64Array(G + 1).fill(Infinity); best[0] = 0;
-    const choice = [];
-    for (const g of groups) {
-      const nb = Float64Array.from(best), ch = new Int16Array(G + 1).fill(-1);
-      g.options.forEach((o, i) => {
-        const u = Math.floor(o.cp / unit);
-        if (!(u > 0) || !(o.cost >= 0) || !isFinite(o.cost)) return;
-        for (let c = 1; c <= G; c++) { const v = best[c > u ? c - u : 0] + o.cost; if (v < nb[c]) { nb[c] = v; ch[c] = i; } }
-      });
-      best = nb; choice.push(ch);
+    const us = groups.map((g) => g.options.map((o) => { const u = Math.floor(o.cp / unit); return !(u > 0) || !(o.cost >= 0) || !isFinite(o.cost) ? 0 : u; }));
+    let key = unit + '|' + G;
+    for (let gi = 0; gi < groups.length; gi++) { key += '/'; const opts = groups[gi].options, u = us[gi]; for (let i = 0; i < opts.length; i++) key += u[i] ? u[i] + ':' + opts[i].cost + ',' : ','; }
+    let memo = DP_MEMO.get(key);
+    if (memo) { DP_MEMO.delete(key); DP_MEMO.set(key, memo); } // most recently used last
+    else {
+      let best = new Float64Array(G + 1).fill(Infinity); best[0] = 0;
+      const choice = [];
+      for (let gi = 0; gi < groups.length; gi++) {
+        const opts = groups[gi].options, nb = Float64Array.from(best), ch = new Int16Array(G + 1).fill(-1);
+        for (let i = 0; i < opts.length; i++) {
+          const u = us[gi][i]; if (!u) continue;
+          const cost = opts[i].cost, top = Math.min(u, G);
+          // up to u units the option alone is enough (best[0] is 0); past it, it sits on the best road to c - u
+          for (let c = 1; c <= top; c++) if (cost < nb[c]) { nb[c] = cost; ch[c] = i; }
+          for (let c = u + 1; c <= G; c++) { const v = best[c - u] + cost; if (v < nb[c]) { nb[c] = v; ch[c] = i; } }
+        }
+        best = nb; choice.push(ch);
+      }
+      memo = { best, choice, bytes: (G + 1) * (8 + 2 * groups.length) + 2 * key.length };
+      DP_MEMO.set(key, memo); dpBytes += memo.bytes;
+      while (dpBytes > DP_MAX && DP_MEMO.size > 1) { const k0 = DP_MEMO.keys().next().value; dpBytes -= DP_MEMO.get(k0).bytes; DP_MEMO.delete(k0); }
     }
+    const best = memo.best, choice = memo.choice;
     function at(need) {
       let c = Math.ceil(Math.max(0, need) / unit);
       if (c > G || !isFinite(best[c])) return { ok: false, need, reach };
@@ -1203,14 +1229,19 @@
     return cp;
   }
   /* every set an engraving of `slots` lines can leave, as [[Combat Power, chance]] sorted low to high */
+  const DIST_MEMO = new Map(); // on the Combat Power scale a set's spread depends only on the weights: kept by them
   function stoneDist(kind, slots, val) {
+    const memoKey = val ? null : kind + '|' + slots + '|' + ['atk', 'critHit', 'acc', 'eva', 'db', 'wdb', 'critDmg', 'posDb', 'hp', 'def', 'other'].map(stoneW).join(',');
+    if (memoKey && DIST_MEMO.has(memoKey)) return DIST_MEMO.get(memoKey);
     const S = STONES[kind], line = new Map(), f = val || stoneVal; let left = 1;
     const put = (m, cp, p) => { const key = Math.round(cp); m.set(key, (m.get(key) || 0) + p); };
     for (const L of STONE_LINES) { if (L.dmg && !S.dmg) continue; L[S.v].forEach((v, i) => { put(line, f(L.k, v), L.p * S.tiers[i]); left -= L.p * S.tiers[i]; }); }
     put(line, f('other', 1), left);
     let d = new Map([[0, 1]]);
     for (let i = 0; i < slots; i++) { const n = new Map(); for (const [a, pa] of d) for (const [b, pb] of line) n.set(a + b, (n.get(a + b) || 0) + pa * pb); d = n; }
-    return [...d].sort((x, y) => x[0] - y[0]);
+    const out = [...d].sort((x, y) => x[0] - y[0]);
+    if (memoKey) { if (DIST_MEMO.size >= 60) DIST_MEMO.clear(); DIST_MEMO.set(memoKey, out); }
+    return out;
   }
   /* "Engrave until the set is worth at least `bar`", for a spread of bars above what the piece holds.
      o: { kind, slots, held (Combat Power of the set today), cost (Kinah for one engraving: the stone and the fee) }
