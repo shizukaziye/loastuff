@@ -118,3 +118,7 @@ Shizu, 2026-12-22: "i just wanted a toggle on the genus page to calculate with c
 - Text only one plan needs carries `only-dmg` or `only-cp` in `index.html` (the sheet picker and "The fight" against "Your Combat Power", a few words in headings, the notes on how lines are priced).
 - **Estimates** (`est: true`, shown with a `*`): the Global ranges of the defence lines (slots 2, 7, 8), HP, MP, Block and Evasion are not published. Flat ones take NCSOFT's Korean ranges for the same line; percent ones take the range of the slot 4 line they mirror. Ask Shizu for tooltips.
 - `cp/index.html` redirects to `../?mode=cp`. `cp/test.js` runs from `test.js`.
+
+## The future-proof option
+
+Shizu, 2026-12-22: "i want an option that is future proof which sounds like max attack prio"; asked how far ahead to plan, chose "Korean endgame sheet" (2026-12-24). "Price lines for" in The fight (`st.fight.future`, off by default) swaps the character for Damage Math's `kr` reference sheet (`futureSheet` in `app.js`) and keeps the boss, Penetration and the Global model settings of the sheet picked. On the default sheet a Max Attack 20 roll is then worth about twice Attack Bonus 16 or Penetration 200, and Critical Hit lines are worth nothing (the sheet is past the cap). The damage shown is damage on that sheet, not today's.
