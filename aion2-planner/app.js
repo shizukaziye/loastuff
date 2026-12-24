@@ -1001,9 +1001,10 @@
     const tick = () => {
       if (growJob !== job || growMemo.val !== val) return;
       const j = jobs[0];
-      if (j.R.tick(30).done) {
+      if (j.R.tick(12).done) { // short slices: a frame still fits between two of them, so the page scrolls while it searches
         land(j); jobs.shift();
-        if (!jobs.length || jobs[0].slot !== j.slot) render(); // once when the routes are in, once more for "same crystals"
+        // once when the routes are in, once more for "same crystals". The kept sums hold this plan: only its switches are stale.
+        if (!jobs.length || jobs[0].slot !== j.slot) { if (C && C.grow === val) C.extras = growExtras(val); render(); }
       }
       if (jobs.length) job.timer = setTimeout(tick, 0); else growJob = null;
     };
@@ -1512,12 +1513,32 @@
   }
 
   /* ---------- wiring ---------- */
-  let C = null; // the sums behind the last render
-  function render() {
-    syncRail();
-    const c = C = ctx();
-    renderTarget(c); renderGrow(c); renderPlan(c); renderPiece(c); renderSyncPieces(c); renderSync(c); renderGold(c); renderUp(c); renderDrops(c); renderCraft(c); renderStones(c); renderExtra(); renderFuse(c); renderArcana(); renderWings(); renderTitles(); renderPets(); renderPantheon(); renderLadder(c);
+  let C = null, sumsKey = ''; // the sums behind the last render, and the inputs they were worked out from
+  /* The sums take far longer than the drawing, and a new target, an opened row or another tab changes none of them:
+     they are worked out again only when something they read has changed. These fields are only read when drawing. */
+  const VIEW_ONLY = { target: 1, open: 1, syncSel: 1, tab: 1, pool: 1, tier: 1, saves: 1, cur: 1, name: 1, who: 1, openTitles: 1 };
+  let marketRev = 0;
+  function sums() {
+    const key = marketRev + '|' + JSON.stringify(st, function (k, v) { return this === st && VIEW_ONLY[k] ? undefined : v; }) + '|' + JSON.stringify(sheetValues(st.sheet));
+    if (!C || key !== sumsKey) { C = ctx(); sumsKey = key; }
+    return C;
   }
+  /* each section's drawing, by the tab that shows it: a hidden tab is drawn when it is opened, not on every change */
+  const DRAW = { target: [renderTarget], grow: [renderGrow], hone: [renderPlan, renderPiece, renderLadder], sync: [renderSyncPieces, renderSync], gold: [renderGold], craft: [renderUp, renderDrops, renderCraft],
+    stones: [renderStones], other: [renderExtra, renderFuse, renderArcana, renderWings, renderTitles, renderPets, renderPantheon], about: [] };
+  const stale = {};
+  function draw(t) { if (!stale[t] || !C) return; stale[t] = false; for (const fn of DRAW[t]) fn(C); }
+  function render() {
+    clearTimeout(lateT); lateT = 0;
+    syncRail();
+    sums();
+    for (const t in DRAW) stale[t] = true;
+    draw('target'); // the masthead's figure is the target's
+    if (tabNow) draw(tabNow);
+  }
+  /* typing: the figure is kept at once and the page follows when the keys rest, so a long sum never eats a keystroke */
+  let lateT = 0;
+  function renderSoon() { clearTimeout(lateT); lateT = setTimeout(render, 140); }
   /* ---------- tabs: one feature on screen at a time. Every section keeps its id, so old #links still land. ---------- */
   const TABS = { target: ['target'], hone: ['plan', 'piece', 'ladder'], sync: ['syncs'], stones: ['stones'], gold: ['gold'], craft: ['upgrade', 'craft'],
     grow: ['grow'], other: ['extra', 'fuse', 'arcana', 'wings', 'titles', 'pets', 'pantheon'], about: ['how', 'sources'] };
@@ -1527,10 +1548,11 @@
   function showTab(t) {
     if (!TABS[t]) t = 'target';
     tabNow = t;
+    draw(t);
     document.querySelectorAll('main.layout section[id]').forEach((sec) => { const mine = Object.keys(TABS).find((k) => TABS[k].indexOf(sec.id) >= 0); if (mine) sec.hidden = mine !== t; });
     document.querySelectorAll('#tabs a').forEach((a) => { const on = a.dataset.tab === t; a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
-    // the tab bar sits under the heading of whatever is showing
-    const head = $(TABS[t][0]).querySelector('.sec-head'); if (head) head.append($('tabs'));
+    // the tab bar stays put above the sections (it sticks under the site's bar); the first section showing drops its rule
+    document.querySelectorAll('main.layout section.first').forEach((sec) => sec.classList.remove('first')); $(TABS[t][0]).classList.add('first');
     try { localStorage.setItem(TAB_KEY, t); } catch (e) { /* storage can be unavailable */ }
   }
   /* open the tab that holds `id`, then bring it into view */
@@ -1540,20 +1562,26 @@
     el.scrollIntoView({ behavior: smooth === false ? 'auto' : 'smooth' });
   }
   function wireTabs() {
-    $('tabs').addEventListener('click', (e) => { const a = e.target.closest('a[data-tab]'); if (!a) return; e.preventDefault(); showTab(a.dataset.tab); history.replaceState(null, '', a.getAttribute('href')); });
+    $('tabs').addEventListener('click', (e) => {
+      const a = e.target.closest('a[data-tab]'); if (!a) return; e.preventDefault(); showTab(a.dataset.tab); history.replaceState(null, '', a.getAttribute('href'));
+      // scrolled down another tab: start the new one from its top, just under the bar
+      const sec = $(TABS[tabNow][0]), gap = sec.getBoundingClientRect().top - $('tabs').getBoundingClientRect().bottom; if (gap < 0) window.scrollBy(0, gap - 8);
+    });
+    // on a phone the rail comes first: keep its long groups shut so the plan is a short scroll away
+    if (window.matchMedia('(max-width: 940px)').matches) document.querySelectorAll('.rail details.grp').forEach((d, i) => { if (i > 0) d.open = false; });
     const fromHash = () => { const id = decodeURIComponent(location.hash.slice(1)); if (tabOf(id)) { reveal(id, false); return true; } return false; };
     window.addEventListener('hashchange', fromHash);
     let saved = ''; try { saved = localStorage.getItem(TAB_KEY) || ''; } catch (e) { /* storage can be unavailable */ }
     if (!fromHash()) showTab(saved);
   }
   function bindNum(id, set) {
-    $(id).addEventListener('input', (e) => { set(e.target.value === '' ? null : Math.max(0, num(e.target.value))); save(); render(); });
+    $(id).addEventListener('input', (e) => { set(e.target.value === '' ? null : Math.max(0, num(e.target.value))); save(); renderSoon(); });
   }
   function wire() {
     $('saved').addEventListener('change', (e) => { if (!e.target.value) return; keep(); loadChar(e.target.value); save(); fillRail(); render(); $('lookupNote').textContent = st.who ? 'Last read: ' + st.who : 'Set by hand.'; });
     $('saveBtn').addEventListener('click', () => { if (saveChar()) { save(); fillRail(); } else { $('sheetNote').textContent = 'Type a character name under "Read your gear" first, then press Save.'; $('f-name').focus(); } });
     $('delBtn').addEventListener('click', () => { st.saves = st.saves.filter((x) => x.id !== st.cur); st.cur = ''; save(); fillRail(); });
-    for (const id of ['f-lam', 'f-amp', 'f-ampH', 'f-sync', 'f-codex', 'f-transfer', 'f-transferH', 'f-gold', 'f-cp', 'f-target']) $(id).addEventListener('blur', () => { syncRail(); render(); });
+    for (const id of ['f-lam', 'f-amp', 'f-ampH', 'f-sync', 'f-codex', 'f-transfer', 'f-transferH', 'f-gold', 'f-cp', 'f-target']) $(id).addEventListener('blur', () => { if (lateT) render(); else syncRail(); });
     $('f-server').addEventListener('change', (e) => { st.server = e.target.value; save(); render(); });
     $('f-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') lookup(); });
     $('f-name').addEventListener('input', (e) => { st.name = e.target.value.slice(0, 24); save(); });
@@ -1564,7 +1592,10 @@
     bindNum('f-skillCp', (v) => { st.skillCp = v || 0; });
     $('f-wtype').addEventListener('change', (e) => { st.wtype = e.target.value; save(); render(); });
     bindNum('f-lam', (v) => { if (v > 0) st.lam[st.metric] = v * METRIC[st.metric].div; });
-    $('f-lamRange').addEventListener('input', (e) => { st.lam[st.metric] = posToLam(num(e.target.value), METRIC[st.metric]); save(); render(); });
+    // a drag fires faster than the sums run: the figure follows at once and the page is drawn once a frame
+    let lamRaf = 0;
+    $('f-lamRange').addEventListener('input', (e) => { st.lam[st.metric] = posToLam(num(e.target.value), METRIC[st.metric]); $('f-lam').value = fmtN(st.lam[st.metric] / METRIC[st.metric].div); save();
+      if (!lamRaf) lamRaf = requestAnimationFrame(() => { lamRaf = 0; render(); }); });
     bindNum('f-amp', (v) => { st.prices.amp = v; });
     $('f-amp').addEventListener('blur', syncRail);
     bindNum('f-enh', (v) => { st.prices.enh = v || 0; });
@@ -1580,10 +1611,14 @@
     $('f-tier').addEventListener('change', (e) => { st.tier = Number(e.target.value); save(); render(); });
   }
 
-  fillRail(); wire(); render(); wireTabs();
+  /* The market prices move most sums, so the first drawing waits for them (they are a small file from this site)
+     and the sums run once, not twice. If they are slow or missing, the page starts on the built-in prices. */
+  fillRail(); wire(); syncRail(); wireTabs();
   if (st.who) $('lookupNote').textContent = 'Last read: ' + st.who;
+  let started = false;
+  const start = () => { if (started) return false; started = true; render(); return true; };
+  const slow = setTimeout(start, 800);
   fetch('prices.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).then((d) => {
-    if (!d || !d.servers) return;
-    market = d; fillServers(); fillRail(); render();
-  }).catch(() => { /* the page works on the built-in price */ });
+    if (d && d.servers) { market = d; marketRev++; fillServers(); fillRail(); if (!start()) render(); }
+  }).catch(() => { /* the page works on the built-in price */ }).then(() => { clearTimeout(slow); start(); });
 })();
