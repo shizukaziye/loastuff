@@ -533,6 +533,24 @@ check('every Amplify Stone price is a sane number', amps.every((x) => x > 1000 &
   check('binding the helm to 100% raises only Double Chance', bg.lines.length === 1 && bg.lines[0].name === 'Double Chance' ? 1 : 0, 1, 1);
   near('and that is worth 1.9% to 2.08% of Double Chance', bg.cp, 0.18 * K.CPL.dbl, 0.01, 0);
   check('a piece at 100% gains nothing from Bind', K.bindGain('helm', 86, helm, 100).cp, 0, 0);
+  // Bind cost: ten rising steps, a piece part of the way up owes the last ones
+  check('a piece at 100% owes no Bind', K.bindCost(100, 0).cost, 0, 0);
+  check('a piece never bound owes all ten', K.bindCost(0, 0).kinah, 2130000, 2130000);
+  check('84.5% owes the last two Binds', K.bindCost(84.5, 0).kinah, 451000 + 632000, 451000 + 632000);
+  check('a Soul Codex worth is added', K.bindCost(84.5, 1000).cost, 451000 + 632000 + 180000, 451000 + 632000 + 180000);
+  // a gold piece is never bought to land again what the worn piece holds
+  {
+    K.tune(200000);
+    const A2 = require('../aion2-damage-math/model.js'), Z2 = require('../aion2-damage-math/presets.js');
+    const v = Z2.PRESETS[Object.keys(Z2.PRESETS)[0]].values || Z2.PRESETS[Object.keys(Z2.PRESETS)[0]], s2 = A2.toState(v), p2 = A2.toParams(v);
+    const outs = K.metricOuts(K.syncOutcomes(A2, s2, p2, 'gloves', { tier: 86 }), 'cp'), cs = outs.find((x) => x.k === 'combatSpeed');
+    const pc = K.piece('gloves', { ilvl: 86, enh: 5 }), base = { pc, outs, held: cs.gain, lines: 4, price: 1200000, stone: 500000, prices: { enh: 30, amp: 100000 } };
+    const chase = (g) => g.options.filter((o) => o.rule.need === 1 && Math.abs(o.rule.threshold - cs.gain) < 1e-12).length;
+    check('no worn Combat Speed: a gold piece may wait for one', chase(K.goldPlan(base)) > 0 ? 1 : 0, 1, 1);
+    check('worn Combat Speed: no gold piece waits for Combat Speed', chase(K.goldPlan(Object.assign({ heldLines: [cs.gain, 0, 0, 0] }, base))), 0, 0);
+    const b0 = K.goldPlan(base).options[0], b1 = K.goldPlan(Object.assign({ bind: 2130000 }, base)).options[0];
+    check('Bind is billed on a bought piece', b1.cost - b0.cost, 2130000, 2130000);
+  }
   K.tune(0);
 }
 
