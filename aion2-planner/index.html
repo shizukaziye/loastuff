@@ -17,7 +17,7 @@
 <link rel="stylesheet" href="/shared/tokens.css?v=1">
 <link rel="preload" href="/aion2-damage-math/fonts/marcellus-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/aion2-damage-math/style.css?v=1">
-<link rel="stylesheet" href="style.css?v=22">
+<link rel="stylesheet" href="style.css?v=23">
 </head>
 <body>
 
@@ -110,6 +110,11 @@
           <label for="f-sync">One Sync costs</label>
           <span class="inp wide"><input type="text" id="f-sync" inputmode="numeric" autocomplete="off"></span>
           <p class="hint">Kinah. The cheapest Unique piece you can buy to feed it, or 0 for a Sync Stone you were given.</p>
+        </div>
+        <div class="fld">
+          <label for="f-codex">One Soul Codex is worth</label>
+          <span class="inp wide"><input type="text" id="f-codex" inputmode="numeric" autocomplete="off"></span>
+          <p class="hint">Kinah. They do not trade. A Bind takes them with its Kinah fee: ten Binds from 0% are 408 Codex and 2.13M Kinah.</p>
         </div>
         <div class="fld">
           <label for="f-transfer">One Transfer Stone is worth</label>
@@ -233,16 +238,14 @@
 
     <section id="syncs">
       <div class="sec-head">
-        <h2>Sync: the lines worth rerolling</h2>
-        <p>A Sync swaps one Soul Binding line for a random one from the slot's list. Each row is one line on one piece: the line to give up, the weakest line worth settling for at your price, and every line better than that.</p>
+        <h2>Sync: every piece, line by line</h2>
+        <p>Pick a piece. Each line shows what it reads, what it is worth, and whether to keep it or reroll it. A low roll of a good line is fixed with Soul Codex, not a Sync.</p>
       </div>
       <div class="panel">
-        <div class="tbl-wrap">
-          <table id="syncPieces">
-            <thead></thead>
-            <tbody></tbody>
-          </table>
-        </div>
+        <div class="tiles" id="syncTiles"></div>
+        <div class="gp-key"><span class="gl want">top line</span><span class="gl v-roll">reroll</span><span class="gl">filler</span><span class="gl dead">dead</span><span class="dim">Missing Combat Power by what pays for it: Soul Codex (Bind to 100%), Philosopher’s Stones (Fuse line), Sync (rerolls that pay at your price).</span></div>
+        <div class="gp-grid" id="syncGrid"></div>
+        <div class="sd" id="syncDetail" aria-live="polite"></div>
         <p class="note" id="syncPiecesNote"></p>
         <details class="more" id="syncOdds">
           <summary>Sync odds by slot</summary>
@@ -527,7 +530,7 @@
       </div>
       <h3>Not on the chart</h3>
       <div class="prose">
-        <p>Raising a piece's Soul Binding Rate has a Combat Power figure but no Kinah price. A new line comes in below the top of its range and each Bind raises it; the rate NC shows is how far up their ranges a piece's stat lines sit on average. So <a href="#fuse">Soul Binding Rate and Soul Fuse</a> lists what each piece gains bound to 100%, and the Sync rows already count every line at its top. Ten Binds from 0% cost 2.13M Kinah and 408 Soul Codex on a Unique piece, but how many Binds a piece part of the way up still needs is not read, so Bind is not a step in the target plan. Manastones are priced in <a href="/aion2-damage-math/#stones">Damage Math</a> and Genus Insight in <a href="/aion2-genus/">Genus Boards</a>. The Revelation Amulet and Clash Runes add damage when enhanced, but their scroll and rune costs are not read yet. Steps on one piece are priced as if the other pieces stay put, which shifts each figure by a few percent at most.</p>
+        <p>Soul Binding is priced as an estimate. A new line comes in below the top of its range and each Bind raises it; the rate NC shows is how far up their ranges a piece's stat lines sit on average. Every line on the page counts at its top, and the <a href="#syncs">Sync tab</a> shows what each piece still lacks from Soul Codex (Bind to 100%) and from Philosopher's Stones (the Fuse line). Ten Binds from 0% cost 2.13M Kinah and 408 Soul Codex on a Unique piece; a piece part of the way up is taken to owe the last steps of that ladder, a tenth of the rate each, which is a guess. A bought gold piece is billed the Binds it needs beyond what the worn piece still owes, and one is never bought to land a line the worn piece already holds. Manastones are priced in <a href="/aion2-damage-math/#stones">Damage Math</a> and Genus Insight in <a href="/aion2-genus/">Genus Boards</a>. The Revelation Amulet and Clash Runes add damage when enhanced, but their scroll and rune costs are not read yet. Steps on one piece are priced as if the other pieces stay put, which shifts each figure by a few percent at most.</p>
       </div>
     </section>
 
@@ -557,10 +560,10 @@
 
 <script src="/aion2-damage-math/model.js?v=2" defer></script>
 <script src="/aion2-damage-math/presets.js?v=2" defer></script>
-<script src="kpd.js?v=29" defer></script>
+<script src="kpd.js?v=30" defer></script>
 <script src="collect.js?v=1" defer></script>
 <script src="daevanion/optimizer.js?v=5" defer></script>
-<script src="app.js?v=33" defer></script>
+<script src="app.js?v=34" defer></script>
 <script src="https://www.loseii.com/nav.js" defer></script>
 <script src="https://www.loseii.com/social-bar.js" defer></script>
 </body>

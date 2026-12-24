@@ -799,17 +799,25 @@
      held (what the worn piece's lines are worth together, same scale), lines (lines the worn piece holds: a fifth is
      added at random on arrival), price (one gold piece), stone (a Transfer Stone's worth), prices }.
      The worn piece's lines and levels are replaced, so the gain is counted against both; its Manastones stay.
+     o.bind is the Soul Binding the swap costs on top: the bought piece's lines arrive low in their ranges and have to
+     be bound to 100% from nothing, where the worn piece only owed what it still lacked (Shizu, 2026-12-24). Every
+     line on the page counts at the top of its range, so without this a gold piece looked free to bind.
      The bought piece is always Enhanced to +15 before it moves. A 36 piece cannot Amplify, so Amplify levels are
      bought on the worn piece after the Transfer, at the usual cost.
      Each option: rule, level, label, the four costs (buy, hone, amp, stones), cost, cp (levelCp + lineCp), and `same`,
      what the same Enhance levels cost on the worn piece's own item level. */
   function goldPlan(o) {
     const pc = o.pc, slot = SLOT[pc.slot], prices = o.prices || {};
-    const rules = pieceRules(o.outs, GOLD_LINES);
+    // Never buy a piece to land again what the worn one holds (Shizu, 2026-12-24: no swapping Combat Speed gloves for
+    // Combat Speed gloves). A rule stays only when the lines it waits for beat the worn piece's best lines, one for one;
+    // "any lines" stays only when the worn piece holds nothing better than an average roll, so a good line is never
+    // thrown away for cheap levels and then Synced back.
+    const mine = (o.heldLines || []).slice().sort((a, b) => b - a), avg = o.outs.reduce((a, x) => a + x.prob * x.gain, 0);
+    const rules = pieceRules(o.outs, GOLD_LINES).filter((r) => (r.need ? r.need * r.threshold > mine.slice(0, r.need).reduce((a, x) => a + x, 0) + 1e-12 : !(mine[0] > avg + 1e-12)));
     const extra = Math.max(0, (Number(o.lines) || GOLD_LINES) - GOLD_LINES);
     const one = o.outs.reduce((a, x) => a + x.prob * x.gain, 0); // a line added at random on arrival
     const road = steps(piece(pc.slot, { ilvl: pc.ilvl, enh: 0, cap: pc.cap })), cur = pc.enh + pc.amp;
-    const stones = transferStones(pc.ilvl), stoneCost = stones * Math.max(0, Number(o.stone) || 0);
+    const stones = transferStones(pc.ilvl), stoneCost = stones * Math.max(0, Number(o.stone) || 0), bind = Math.max(0, Number(o.bind) || 0);
     let heldCp = 0; for (const st of road) if (st.level <= cur) heldCp += st.cp;
     const options = [];
     let cp = 0, amp = 0;
@@ -819,11 +827,11 @@
       const hone = enhanceBill(GOLD_ILVL, 0, st.level, prices), same = enhanceBill(pc.ilvl, 0, Math.min(15, st.level), prices).cost;
       for (const rule of rules) {
         const buy = rule.pieces * o.price, lineCp = (rule.eGain + extra * one - o.held) * CP_UNIT, levelCp = cp - heldCp;
-        options.push({ rule, level: st.level, label: st.label, pieces: rule.pieces, buy, hone: hone.cost, honeKinah: hone.kinah, honeStones: hone.stones, amp, stones, stoneCost, same,
-          cost: buy + hone.cost + amp + stoneCost, cp: levelCp + lineCp, levelCp, lineCp });
+        options.push({ rule, level: st.level, label: st.label, pieces: rule.pieces, buy, hone: hone.cost, honeKinah: hone.kinah, honeStones: hone.stones, amp, stones, stoneCost, same, bind,
+          cost: buy + hone.cost + amp + stoneCost + bind, cp: levelCp + lineCp, levelCp, lineCp });
       }
     }
-    return { slot, rules, options, stones, extra, est: road.some((st) => st.est) };
+    return { slot, rules, options, stones, extra, bind, est: road.some((st) => st.est) };
   }
 
   /* The cheapest way to add at least `need` Combat Power. groups: [{ options: [{ cost, cp, ... }] }]; at most one
@@ -1082,6 +1090,17 @@
      greaves agree within 2 points). So the gain is each stat line going from the value it reads to the slot list's
      top at the piece's item level. +1 skill lines do not move. NC rounds a percent line to 0.1, so a line within the
      rounding of its top counts as there, and so does a flat line one point short. `est` marks Heroic pieces: their tops are estimates (TIER). */
+  /* What the Binds still owed cost. Each Bind is taken as a tenth of the rate, and the price as following the rate
+     (a piece at 84% owes the last two steps): the client's table is ten rising steps, and how far one Bind moves a
+     piece part of the way up is not read, so this is an ESTIMATE between 0% and 100%. A rate not read owes all ten.
+     `worth` is what one Soul Codex is worth to you in Kinah (it does not trade). Heroic is priced as Unique. */
+  function bindCost(rate, worth) {
+    const r = rate == null || !isFinite(Number(rate)) ? 0 : Math.max(0, Math.min(100, Number(rate)));
+    const binds = Math.min(BIND_STEPS.length, Math.ceil((100 - r) / 10 - 1e-9)), out = { binds, kinah: 0, codex: 0 };
+    for (const st of BIND_STEPS.slice(BIND_STEPS.length - binds)) { out.kinah += st[0]; out.codex += st[1]; }
+    out.cost = out.kinah + out.codex * Math.max(0, Number(worth) || 0);
+    return out;
+  }
   function bindGain(pool, ilvl, lines, rate) {
     const f = pool === 'bracelet' ? 1 : tierOf(Number(ilvl) || 94), out = { cp: 0, lines: [], est: isHeroic(Number(ilvl)) };
     if (!Array.isArray(lines) || !POOLS[pool] || (rate != null && Number(rate) >= 100)) return out;
@@ -1268,7 +1287,7 @@
   const petCount = (p, hid) => Math.max(0, Math.min(p.total, Math.round((hid && hid[p.key]) || 0)));
 
   const api = { RUNG_ILVL, isHeroic, enhMax, HERO_CRAFT, HERO_REAL, heroQty, linesOf, rungFrom, TRANSFER_HEROIC_WORTH, transferCost, TRANSFER_WORTH, transferStones, GOLD_ILVL, GOLD_LINES, GOLD_PRICE, goldKey, isGoldSlot, enhanceBill, pieceRules, goldPlan, leftoverSync, stoneMark, triesBy, STONE_PRICE, STONE_FEE, stoneType, STONES, STONE_MAX_TRIES, STONE_LINES, stoneVal, stoneSetCp, stoneDist, stoneRules, XPOS, extraTrack, ILVLS, ENH_ODDS, AMP_ODDS, ENH_COST, AMP_COST, GAINS, SLOTS, SLOT, CPW, CPL, CPL_GUESS, tune, CP_UNIT, lineCp, metricOuts, freshLine, bestFresh,
-    BASE, baseOf, baseAt, heldAt, LINES_CRAFTED, LINES_DROPPED, CRAFT, RUNGS, WEAPONS, MATS, rungOf, rungBill, craftRoad, swap, cheapest, POOLS, POOL_NAMES, TIER, tierOf, LINE_KEYS, BIND_STEPS, bindGain,
+    BASE, baseOf, baseAt, heldAt, LINES_CRAFTED, LINES_DROPPED, CRAFT, RUNGS, WEAPONS, MATS, rungOf, rungBill, craftRoad, swap, cheapest, POOLS, POOL_NAMES, TIER, tierOf, LINE_KEYS, BIND_STEPS, bindGain, bindCost,
     foldSmall, dmgKey, tries, enhOdds, ampCap, table, nearestIlvl, piece, steps, attemptCost, track, stretches, plan, syncOutcomes, syncRules, bestSync, cheapestSync, syncAdvice, dropKeys, chased,
     STIGMA_CAP, STIGMA_SLOTS, STIGMA_POINTS, SHARD_KINAH, SHARDS_FOR_KINAH, stigmaPts, stigmaCost, skillStep, skillCp, stigmaPlan,
     MAIN_STATS, PETS, PANTHEON, hiddenStats, petCp, petCount, NODE_COST, BOARD_W, BOARD_GROUPS, CRYSTALS, boardIds, effectCp, boardModel, nodeGain, nodeLoss, reach, bestBoard, boardPlan };
