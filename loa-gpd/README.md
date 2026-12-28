@@ -53,5 +53,11 @@ vambrace table change, `node tools/build-vambrace-dps.js` re-bakes the DPS
 axis's vambrace damage into `data/rows-dps.json`; `tools/verify.js` fails if
 the two disagree. See [docs/METHODOLOGY.md](docs/METHODOLOGY.md).
 
+**Part 2** (Korea 2026-12-23, Global 2027-01-20) is priced in a research note
+the site does not read yet: gold per 1% for every Part 2 system and what a
+whole character costs at each bracket, in
+[docs/research/part-2-gpd.md](docs/research/part-2-gpd.md), from
+`node tools/part2-gpd.js`.
+
 Lives at https://www.loseii.com/loa-gpd/ inside the [loastuff](https://github.com/shizukaziye/loastuff)
 monorepo (`loa-gpd/`), since 2026-09-22. `shizukaziye.github.io/loa-gpd` redirects here.
