@@ -34,7 +34,7 @@ Tools (each folder is served at `/<folder>/`):
 - `loa-astrogem-calc/` — Astrogem Calculator (grader, pipeline, advisor, leaderboard), with its three Workers under `worker/`
 - `loa-bracelet-calc/` — Bracelet Calculator (calculator, advisor, tier list, leaderboard), with its Worker under `worker/`
 - `loa-gpd/` — GPD Chart; no Worker of its own, it calls the astrogem and bracelet Workers
-- `loa-part-2-gpd/` — Part 2 GPD, the GPD Chart's successor for the Part 2 rework (the Combat Power formula, the math of every growth system, gold per 1% at any prices, and what a character costs at each bracket); see its [README](loa-part-2-gpd/README.md)
+- `loa-part-2-gpd/` — Part 2 GPD, the GPD Chart's successor for the Part 2 rework (a character looked up or built by hand, what it becomes in Part 2, the cheapest upgrades to each raid's Combat Power, and the math of every growth system at any prices); see its [README](loa-part-2-gpd/README.md)
 - `loa-crafting-calculator/` — Stronghold Crafting Profit
 - `loa-deal-finder/` — Deal Finder
 - `loa-hell-key-calc/` — Hell Key Calculator
