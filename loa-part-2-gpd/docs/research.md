@@ -3,14 +3,16 @@
 Research note, 2026-12-28. Korea has had Part 2 since 2026-12-23; Global gets
 it on 2027-01-20. This prices every Part 2 growth system on the chart's scale
 (gold per 1% damage), says where each one stops at a given gold-per-1% bracket,
-and adds the stops up into what a whole character costs. Nothing on the site
-reads it yet: the numbers come from `tools/part2-gpd.js`, the game tables from
-`data/part2-game.json`, the prices from `data/part2-prices.json`.
+and adds the stops up into what a whole character costs. The page beside it
+(`/loa-part-2-gpd/`) is the same model, live at any prices; this note keeps the
+research, the sources and the full tables for every price set. The numbers come
+from `model.js`, the game tables from `data/game.json`, the prices from
+`data/prices.json`. Paths are this folder's unless they start with another.
 
-    node tools/part2-gpd.js                        # Korea's prices
-    node tools/part2-gpd.js --prices na-projection
-    node tools/part2-gpd.js --all --write-doc      # rewrite the tables below
-    node tools/part2-gpd.js --check                # the model against published figures
+    node tools/report.js                        # Korea's prices, as markdown
+    node tools/report.js --prices na-projection
+    node tools/report.js --all --write-doc      # rewrite the tables below
+    node test.js                                # the model against published figures
 
 ## The short version
 
@@ -80,10 +82,10 @@ prices are still falling: material prices halved in five days.
 
 ## How the numbers are made
 
-**The scale.** `D = 100 × ln(multiplier)`, as in `docs/METHODOLOGY.md`. Gold
+**The scale.** `D = 100 × ln(multiplier)`, as in `loa-gpd/docs/METHODOLOGY.md`. Gold
 per 1% is gold divided by D. A stretch of a ladder that nobody would stop
 inside is priced as one: steps are merged until gold per 1% never falls,
-the same rule as `poolLadder` in `lookup.js`.
+the same rule as `poolLadder` in `loa-gpd/lookup.js`.
 
 **The damage.** Part 2 shows one number, Combat Power, and the Korean client's
 formula for it is known (below). The tool builds that formula and takes its
@@ -279,7 +281,7 @@ slots at 0 and at 7 to bracket this.
 
 Not changed by Part 2. The six cores are taken as given; gold buys the side
 nodes' grade through gem cutting, and the bands and their costs are the
-site's existing ones (`data/arkgrid-bands-dps.json`, NA prices), not re-priced
+site's existing ones (`loa-gpd/data/arkgrid-bands-dps.json`, NA prices), not re-priced
 for Korea. In Combat Power the three side nodes are three rows worth up to
 6.5%, 9.7% and 13% at level 120. Getting to B+ is cheap (100k per 1%); each
 band after that roughly doubles in price per 1%, ending at 21M for S.
@@ -947,7 +949,7 @@ reason, 98M for the ladder against Korea's 50M to 57M.
   652, 57 and 12,757 and takes it 1,990 to 2,155, at 6.00% with the Embers
   ticked.
 - **Expected tries**: 3.20 at 30%, 88.59 at 1%, 1.65 and 44.47 with the
-  booster, as published. `--check` holds the tool to these.
+  booster, as published. `test.js` holds the model to these.
 - **Infusion**: 516.1 infusions from rank 1 to 11, from the official rank
   table; line and grade odds from the official probability page.
 - **A Korean calculator's route.** loaup.com builds the cheapest path for an

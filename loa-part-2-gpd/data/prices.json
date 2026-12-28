@@ -1,5 +1,5 @@
 {
-  "about": "Price sets for tools/part2-gpd.js, gold per ONE unit. Edit or add a set and re-run the tool; nothing else needs changing. pheon is the gold one Pheon costs: Korea's is loaup.com's 53,000 gold for the 35 a scroll takes.",
+  "about": "Price sets for model.js, gold per ONE unit. The page lists every set here in its Prices menu and tools/report.js takes one by name: add a set and both pick it up (bump DATA_V in app.js so browsers fetch it). pheon is the gold one Pheon costs: Korea's is loaup.com's 53,000 gold for the 35 a scroll takes.",
   "sets": {
     "kr-2026-12-27": {
       "label": "Korea, traded average of 2026-12-27 (four days after the patch)",

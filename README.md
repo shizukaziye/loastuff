@@ -34,6 +34,7 @@ Tools (each folder is served at `/<folder>/`):
 - `loa-astrogem-calc/` — Astrogem Calculator (grader, pipeline, advisor, leaderboard), with its three Workers under `worker/`
 - `loa-bracelet-calc/` — Bracelet Calculator (calculator, advisor, tier list, leaderboard), with its Worker under `worker/`
 - `loa-gpd/` — GPD Chart; no Worker of its own, it calls the astrogem and bracelet Workers
+- `loa-part-2-gpd/` — Part 2 GPD, the GPD Chart's successor for the Part 2 rework (the Combat Power formula, the math of every growth system, gold per 1% at any prices, and what a character costs at each bracket); see its [README](loa-part-2-gpd/README.md)
 - `loa-crafting-calculator/` — Stronghold Crafting Profit
 - `loa-deal-finder/` — Deal Finder
 - `loa-hell-key-calc/` — Hell Key Calculator
@@ -69,6 +70,7 @@ Each step can fail on its own without blocking the others. A bake that sees a de
 - `loa-bracelet-calc`: `npm ci && npm run check` (JS and Python model parity, worker tests, its own pin checker)
 - `loa-astrogem-calc`: `tools/lint-pins.js` and `verify.py`
 - `loa-gpd`: `tools/verify.js`
+- `loa-part-2-gpd`: `test.js` (the model against published Korean figures, against itself, and the bracket costs the page quotes)
 - `verify.py` in the crafting and hell key tools, and the `tools/marketlib.py` self-test
 - `aion2-damage-math`: `test.js` (the model against published Korean figures and against itself)
 - `aion2-genus`: `test.js` (the solver against Raid Relay's cost table, its own books, and boards played roll by roll)
@@ -111,6 +113,7 @@ To switch it on: Cloudflare dashboard → Workers & Pages → `loastuff` → Set
 - [Stronghold Crafting Profit](https://www.loseii.com/loa-crafting-calculator/) — every craft ranked by net gold, gold/hr, ROI
 - [Deal Finder](https://www.loseii.com/loa-deal-finder/) — market items ranked vs a robust 14-day fair price
 - [GPD Chart](https://www.loseii.com/loa-gpd/) — every progression system priced per 1% damage on one scale, support and DPS, with a character lookup
+- [Part 2 GPD](https://www.loseii.com/loa-part-2-gpd/) — the math behind every Part 2 growth system, gold per 1% at your prices, where to stop at your budget and what a whole character costs
 - [Hell Key Calculator](https://www.loseii.com/loa-hell-key-calc/) — Paradise Hell key EV, middle-jump strategy, altar verdict, season projection
 - [LOA ON Bingo](https://loa-on-bingo.shizukaziye.workers.dev/) — live multiplayer watch-party bingo (own repo)
 - [LOA ON 2026 Summer](https://www.loseii.com/loa-on-2026-summer/) — showcase recap (a page, not a tool: the hub's count leaves it out)

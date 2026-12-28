@@ -1,5 +1,5 @@
 {
-  "about": "Lost Ark Part 2 (KR client of 2026-12-23) growth-system facts that tools/part2-gpd.js prices. Game numbers only; where each comes from is in docs/research/part-2-gpd.md, Sources. Hand-written for this repo.",
+  "about": "Lost Ark Part 2 (KR client of 2026-12-23) growth-system facts that model.js prices, for the page and for tools/report.js. Game numbers only; where each comes from is in docs/research.md, Sources. Hand-written for this repo.",
 
   "combatPower": {
     "note": "CP = k x (base attack) x product of factor rows. Base attack = (sqrt(mainStat x weaponPower / 6) + flat) x (1 + amplification / ampPerUnit) x (1 + attackPct). Factor rows are in bp (1/100 %); entries inside a row add, rows multiply, and each engraving is its own row.",
@@ -153,7 +153,7 @@
   },
 
   "arkGrid": {
-    "note": "Side-node levels (attack, boss, additional) of each grade band, from data/arkgrid-bands-dps.json; gold from data/arkgrid-rows-dps-epic.json, which prices cutting and fusing with the raw astrogem free. Cutting odds and the 900 gold a process are unchanged in Part 2; the node values are new.",
+    "note": "Side-node levels (attack, boss, additional) of each grade band, from loa-gpd/data/arkgrid-bands-dps.json; gold from loa-gpd/data/arkgrid-rows-dps-epic.json, which prices cutting and fusing with the raw astrogem free. Cutting odds and the 900 gold a process are unchanged in Part 2; the node values are new.",
     "bands": [
       { "rank": "ungraded", "attack": 0, "boss": 0, "additional": 0, "goldTotal": 0 },
       { "rank": "B", "attack": 33, "boss": 43, "additional": 39, "goldTotal": 944350 },
