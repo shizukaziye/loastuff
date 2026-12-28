@@ -147,9 +147,9 @@
     "booksPerStep": 5,
     "steps": 4,
     "slotLevels": 7,
-    "manualsPerSlotLevel": [100, 140, 180, 240, 300, 360, 450],
+    "manualsPerSlotLevel": [100, 140, 180, 240, 300, 360, 420],
     "silverPerSlotLevel": [50000, 100000, 200000, 500000, 1000000, 2000000, 5000000],
-    "note": "Slot levels take untradable manuals and silver, no gold."
+    "note": "Slot levels take untradable manuals and silver, no gold. The manual counts are one fan list (1,740 a slot); another gives 1,540 and official screenshots fit neither. Nothing is computed from them."
   },
 
   "arkGrid": {

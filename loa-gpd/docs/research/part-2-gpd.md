@@ -176,9 +176,13 @@ stat (12%) and are junk the other 75% of the time; lines 3 and 5 roll the
 special effect (5%), weapon power % (8%) or flat attack (12%). A reroll costs
 one tuning stone and 1,000 gold (300 on armour and accessories).
 
-Tuning stones are the limit. They come from daily requests, or from a shop
-that sells 5 weapon, 5 treasure, 15 armour and 15 accessory stones a week at
-1,000 Stones of Life each. With stones you already have, a reroll is 13k to
+Tuning stones are the limit. A character gets them free from daily requests
+(1 to 3 weapon or treasure stones, or 3 to 9 armour or accessory stones, on
+the requests that offer them), from the weekly Guardian Frontier reward (3 to
+7 and 9 to 21) and from Master and Nightmare raids: a few dozen a week in
+all, against a few hundred to settle every line. Beyond that a shop sells 5
+weapon, 5 treasure, 15 armour and 15 accessory stones a week at 1,000 Stones
+of Life each. With stones you already have, a reroll is 13k to
 35k gold per 1%: always worth it. Bought from the shop a weapon stone is
 35,500 gold in Korea and 71,000 on the NA projection, and "any damage line"
 comes to 200k to 950k per 1%. The bracket tables price every stone at the
@@ -216,14 +220,17 @@ grade 6 is rank 1 with junk lines, grade 5 rank 3, grade 4 rank 5, grade 3
 rank 7, grade 2 rank 8, grade 1 rank 9 with three top lines. A grade 5 scroll
 (80k to 180k gold plus about 53k of Pheons) gives more than 60 infusions
 would, for less gold, and a grade 4 (400k to 700k) is the natural 1M-bracket
-stop. Grade 3 at 2.4M to 3.1M only makes sense from the 5M bracket. At these
-prices a scroll beats rolling an accessory to the same place; rolling is for
-the halidom, sigil and bracelet, which have no scrolls, and for rank on top
-of a scroll.
+stop. Grade 3 at 2.4M to 3.1M only makes sense from the 5M bracket. Rolling
+is for the halidom, sigil and bracelet, which have no scrolls, and for rank
+on top of a scroll.
 
 Controllers, which reroll one line of an unsaved set, are left out. They are
 untradable and a handful a week, and they raise the value of every roll, so
-the line figures here are a little pessimistic.
+the line figures here are pessimistic. loaup's calculator, which spends them,
+puts a grade 5 necklace scroll well under the 62 rolls it equals, a grade 4
+level with 131 rolls and 13 controllers, and a grade 3 at twice the gold of
+283 rolls and 28 controllers. With controllers saved up, roll for grade 3
+quality instead of buying it.
 
 Community read matches: fill the empty slots, save the first decent set, then
 press only for rank; buying scrolls beats rolling; "a gold sink past a point".
@@ -259,12 +266,13 @@ nothing for damage; the table prices the real engravings.
 Each of the five engraving slots levels 0 to 7 with Engraving Manuals and
 silver, always succeeding. A level is another 75 bp on that engraving, so all
 five slots at 7 are worth about 22%, the largest free gain in the patch. The
-manuals are untradable: about 17 to 24 a week from one character's own
-sources, against a fan-reported 100 / 140 / 180 / 240 / 300 / 360 / 450 a
-level. Official screenshots show 140 on a level 0 slot and 300 on a level 4
-slot, which do not both fit that list, so treat the totals as unsettled. Old
-ability stones were converted into slot levels, which is where most of the
-levels in play came from. The Combat Power line in the tables is given for
+manuals are untradable: about 15 to 25 a week from one character's requests
+and compass, against 1,540 (loasplit) or 1,740 (mokoko) for one slot, 100 for
+the first level and 140 for the second. Official screenshots show 140 on a
+level 0 slot and 300 on a level 4 slot, which fit neither list cleanly, so
+treat the totals as unsettled. Either way it is years of manuals; old ability
+stones were converted into slot levels, which is where nearly all the levels
+in play came from. The Combat Power line in the tables is given for
 slots at 0 and at 7 to bracket this.
 
 ### Ark Grid
@@ -949,6 +957,17 @@ reason, 98M for the ladder against Korea's 50M to 57M.
   infusion-only route passes 1M, 2.5M, 5M and 25M per 1% at 14M, 28M, 39M and
   84M; this model's infusion column reads 9.3M, 22M, 38M and 86M (lower at 1M
   because it buys scrolls where that route rolls).
+- **Refine lines.** loaup's reroll calculator gives +0.80% on a weapon for
+  14.3 rerolls; this model's "any damage line" on one weapon-type piece is 15
+  rerolls for 0.76%.
+- **A second Combat Power model.** loasplit fits its own on about 10,000
+  characters. One gem from level 8 to 9 is +0.62% there and 0.58% here; five
+  engravings at 20 books are +128% and slots at 7 make it +181%, here +129%
+  and +184%; eleven level 10 gems are +88%, here +89%. It reads honing a
+  little higher: +80% for every slot at +25 against this formula's +76.5%.
+- **The population.** Korea's median dealer on Ancient-level gear (item level
+  1800 and up) reads 9,600 to 11,700 Combat Power five days in, which is this
+  table's 1M bracket.
 - **Players' own numbers**: the level 10 to 11 gem above; one tool author's
   five Keen Blunt Weapon books at 720,000 gold for +0.574% (1.25M per 1%,
   here 1.2M); a route from 5,240 to 5,700 Combat Power quoted at 2.5M to 3.7M
@@ -991,7 +1010,8 @@ notes and conversion notices (News/Notice 13608, 13623, 13624), the
 probability pages for refining and infusion, the 2026-12-25 director's
 letter, the roadmap; playlostark.com's Part 2 articles for Global. Prices:
 loaup.com's market quotes (read 2026-12-28 08:46 KST) and Honing-Forecast's
-first-day capture; NA from `market/prices.json`. Community: Inven's Lost Ark
+first-day capture; NA from `market/prices.json`. Calculators and statistics:
+loaup.com, loasplit.co.kr, loagg.com. Community: Inven's Lost Ark
 free and tips boards, arca.live's Lost Ark channel, mokoko.co.kr's guides,
 Maxroll's translated overhaul list, all 2026-12-23 to 12-28. Reddit could not
 be read from here.
