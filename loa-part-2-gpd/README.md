@@ -3,13 +3,17 @@
 https://www.loseii.com/loa-part-2-gpd/
 
 The GPD Chart's successor for Lost Ark's Part 2 rework (Korea 2026-12-23,
-Global 2027-01-20). One page: pick what you will pay for 1% damage and it
-works out where every Part 2 growth system stops, what the whole character
-costs, the buy order across all of them, and the math behind each number with
-a live table at your prices. Damage dealers only.
+Global 2027-01-20). One page: look a character up on lostark.bible (or start
+a fresh one), see what it becomes in Part 2, and get the cheapest upgrades to
+each raid's entry Combat Power, tier by tier: gold, damage gained, Combat
+Power after. Every upgrade opens into what it takes, where the materials come
+from and how the system works, and the math behind each system sits under the
+plan with a live table at your prices. Damage dealers only.
 
-Static, no Worker, no build. Everything runs in the browser from two JSON
-files.
+Static, no build. Everything runs in the browser from two JSON files; the
+lookup asks the site's two lostark.bible Workers (`astrogem-bible` and
+`bracelet-bible`, the same calls `loa-gpd/` makes). A `?region=NA&name=…`
+query looks that character up on load.
 
 ## Files
 
@@ -18,8 +22,9 @@ files.
 | `index.html` | The page: prose, formulas and the empty tables |
 | `style.css` | Its styles; colours come from `/shared/tokens.css` |
 | `model.js` | The model, for the page and for Node (`Part2Model.create(GAME, given)`) |
-| `app.js` | Reads the data, solves the build at the chosen bracket, fills the page |
-| `data/game.json` | Game tables: the Combat Power formula's constants, honing, refining, lines, infusion, gems, engravings, Ark Grid bands |
+| `planner.js` | One character: the Part 1 to Part 2 transfer, the character's own systems, the walk up the Combat Power ladder and its tiers (`Part2Planner.create(Part2Model, model)`) |
+| `app.js` | The lookup, the character editor, the plan and its details, the reference tables |
+| `data/game.json` | Game tables: the Combat Power formula's constants, honing, refining, lines, infusion, gems, engravings, Ark Grid bands, the raids' entry figures and loot odds, the official transfer tables |
 | `data/prices.json` | Price sets, gold per one unit: three Korean dates and an NA projection |
 | `test.js` | The model against published figures and against itself |
 | `tools/report.js` | The same tables as markdown, for `docs/research.md` |
@@ -35,7 +40,28 @@ stop that leaves the most over, `D × G − gold`; the systems share additive
 pools (amplification, attack %, the gem row, the infusion row), so they are
 solved one at a time against the others until none moves. Everything is
 bought at the market; what gold cannot buy (engraving slot levels, cards,
-stat points, cores) is taken as given.
+stat points, cores) is taken as given. That bracket solver is what
+`tools/report.js` and the write-up's tables use.
+
+## The planner in one paragraph
+
+`planner.js` starts from a character instead of from nothing. `translate()`
+applies the official transfer tables (`game.json`, `transfer`) to a
+lostark.bible pull: old item level to grade and refine, honing kept by slot,
+accessories to scroll grades, the bracelet to a sigil scroll, stone nodes to
+engraving slot levels, astrogems to side-node levels. Each system is then the
+same ladder as in the model with a `start`, and `path()` walks it: at every
+turn it buys the stretch that costs the least gold per 1% anywhere on the
+sheet, never un-buys, prices a scroll whole when it replaces what a slot
+holds, and stops at 30M a percent. When the Combat Power passes a raid's
+entry figure, the gear that raid drops arrives as a step with no gold.
+`tiers()` cuts the walk at each entry figure and then every 2,000.
+
+What the planner guesses, and says so on the page: the sigil scroll's grade
+(Smilegate published the lines a grade can carry, not which bracelet earns
+it), relic books (no pull carries them), the vambrace when the pull is older
+than the vambrace reader, which slots a raid's drops fill and at what grade,
+and where a character's own Ark Grid nodes sit between the priced bands.
 
 ## Changing things
 
@@ -44,6 +70,8 @@ stat points, cores) is taken as given.
   `app.js` so browsers fetch the new file, and the `?v=` on `app.js` in
   `index.html`.
 - **Game tables.** Edit `data/game.json`, run `node test.js`, bump `DATA_V`.
+- **The planner or the page.** Edit `planner.js` or `app.js`, run
+  `node test.js`, bump that file's `?v=` in `index.html`.
 - **The model.** Edit `model.js`, run `node test.js`, bump its `?v=` in
   `index.html`. `test.js` pins the whole-character cost at each bracket for
   Korea's 2026-12-27 prices to 1%; if a change is meant to move those, update

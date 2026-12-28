@@ -940,6 +940,54 @@ in the summary), not like this: Korean stones fell from 72 to 25 gold in five
 days as bound materials flooded in. The projection's honing is dear for that
 reason, 98M for the ladder against Korea's 50M to 57M.
 
+## The character planner
+
+The page no longer starts from a bracket. It starts from a character
+(`planner.js`), looked up on lostark.bible or built by hand, and walks it up
+the Combat Power ladder. The bracket tables above are still what
+`tools/report.js` prints; the page's plan is the same model run from where a
+character stands.
+
+**The transfer.** Official tables, in `data/game.json` under `transfer`:
+
+- An old piece's item level sets the new grade and refine in 5-level bands
+  (1795 to 1800 is Ancient refine 3). The six old pieces set sixteen slots:
+  the weapon also sets vambrace, belt, halidom, sigil and bracelet; helmet
+  sets the necklace, pauldrons and chest the earrings, pants and gloves the
+  rings.
+- Slot honing is the old piece's honing level. Advanced honing is gone. The
+  belt starts at 0 and the vambrace keeps its own level.
+- A Tier 4 accessory becomes a scroll of grade 1 to 6 by its two main lines
+  and, for grades 1 and 2, its third. The scroll is applied at once.
+- The best bracelet becomes an untradable sigil scroll, grade 1 to 21. Which
+  bracelet earns which grade is not published; the page reads it off the
+  bracelet's rolled lines as the bracelet calculator scores them
+  (`grade = 21 - 20 x (lines% / 17)^1.547`) and marks it an estimate.
+- Ability stone nodes become engraving slot levels (10/10 or 10/9 nodes: all
+  five slots at 7).
+- Tier 4 gems keep their level. Astrogem effect levels are summed into the
+  three side nodes.
+
+A lostark.bible pull has no relic books, so 20 of each is assumed past 1720.
+
+**The walk.** At every turn the cheapest stretch per 1% anywhere on the sheet
+is bought, a stretch nobody stops inside priced as one. Nothing is un-bought.
+More infusions on what a slot holds cost the difference; a bought scroll
+costs its whole price because the old one cannot be sold. The walk stops at
+30M a percent. That order is the cheapest route to any Combat Power, so
+cutting it at a raid's entry figure gives the cheapest route to that raid.
+
+**Gear.** Gear cannot be bought. With "gear from the raids you open" on, each
+raid's most likely bonus-loot grade arrives on the slots that raid drops when
+its entry figure is passed, and a second grade one figure later if it is at
+least a quarter of the loot. Which slots "gear" and "accessories" fill is not
+published: the eight honing slots are read as gear and the eight infusion
+slots as accessories. Refining is priced at its fee and needs spare drops.
+
+**Checked.** A transferred 1795 main at +24 with a +20 vambrace, level 10
+gems and its scrolls used comes to about 10,800 on the page against a
+reported figure of about 10,500; `test.js` holds it within 900.
+
 ## What the model was checked against
 
 - **Honing tables** match a second datamine (vairgrys.fyi) on every level's
