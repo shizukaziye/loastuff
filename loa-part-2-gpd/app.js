@@ -1,28 +1,34 @@
 /**
- * app.js — the page around model.js. It reads the game tables and the price
- * sets, solves the build at the chosen bracket and fills every table on the
- * page from it. Nothing here knows a game number: those are data/game.json.
+ * app.js — the page around model.js and planner.js. It reads a character
+ * (looked up, fresh, or edited by hand), walks it up the Combat Power ladder
+ * at the chosen prices and fills the plan and every table from that walk.
+ * Nothing here knows a game number: those are data/game.json.
  */
 (function () {
   "use strict";
-  var P2 = window.Part2Model, fmt = P2.fmt, BR = P2.BRACKETS, GROUPS = P2.GROUPS;
-  var DATA_V = "1";
+  var P2 = window.Part2Model, PL = window.Part2Planner, fmt = P2.fmt, GROUPS = P2.GROUPS;
+  var DATA_V = "2";
+  var LK_WORKER = "https://astrogem-bible.shizukaziye.workers.dev";
+  var BC_WORKER = "https://bracelet-bible.shizukaziye.workers.dev";
   var COLORS = {
     "Slot honing": "var(--s1)", "Refining": "var(--s2)", "Refine lines": "var(--s3)", "Infusion": "var(--s4)",
-    "Skill gems": "var(--s5)", "Relic books": "var(--s6)", "Ark Grid": "var(--s7)"
+    "Skill gems": "var(--s5)", "Relic books": "var(--s6)", "Ark Grid": "var(--s7)", "Gear drops": "var(--muted)"
   };
-  var GATES = [["Cathedral Master", 3900], ["Serca Master", 4400], ["Belgardin Master", 5700], ["Serca Nightmare", 6900], ["Belgardin Nightmare", 8800]];
-  var G_MIN = 50e3, G_MAX = 30e6;
-  var ARMOUR = ["helmet", "pauldrons", "chest", "pants", "gloves", "belt"];
+  var ANCHOR = { "Slot honing": "honing", "Refining": "refining", "Refine lines": "lines", "Infusion": "infusion", "Skill gems": "gems", "Relic books": "engravings", "Ark Grid": "grid", "Gear drops": "refining" };
   var HONE_TABS = [["weapon", "hone:weapon", "Weapon"], ["vambrace", "hone:vambrace", "Vambrace"], ["armor", "hone:helmet", "Armour slot or belt"]];
-  var INF_TABS = [["halidom", "Halidom or sigil"], ["bracelet", "Bracelet"], ["necklace", "Necklace"], ["earring1", "Earring"], ["ring1", "Ring"]];
+  var INF_TABS = [["halidom", "Halidom"], ["sigil", "Sigil"], ["bracelet", "Bracelet"], ["necklace", "Necklace"], ["earring1", "Earring 1"], ["ring1", "Ring 1"]];
   var LINE_KIND = { weaponPowerPct: "Weapon power %", flatAttack: "Flat attack", mainStat: "Main stat", special: "Maximization or Proficiency" };
   var INF_KIND = { skillPower: "Skill Power", skillDamage: "Skill Damage", flatAttack: "Flat attack", mainStat: "Main stat", none: "Nothing" };
+  var GRADE_NAME = { uncommon: "Uncommon", rare: "Rare", epic: "Epic", legendary: "Legendary", relic: "Relic", ancient: "Ancient" };
 
-  var GAME, SETS, M;
-  var S = { set: "kr-2026-12-27", prices: null, G: 1e6, grade: "ancient", slots: 0, honeKind: "weapon", infSlot: "halidom", hidden: {}, orderAll: false };
-  var C = {};          // what the current prices and settings work out to
-  var SETROWS = {};    // whole-character rows of the stock price sets, by settings
+  var GAME, SETS, M, pl;
+  var S = {
+    set: "kr-2026-12-27", prices: null,
+    char: null, ledger: null, today: null, source: "fresh", pulledAt: null,
+    refine: true, drops: true, cpActual: null,
+    honeKind: "weapon", infSlot: "halidom", openTier: {}, openRow: {}
+  };
+  var C = {};          // what the character, prices and settings work out to
 
   // ───────────────────────── small things ─────────────────────────
 
@@ -88,14 +94,11 @@
     return t;
   }
 
-  function gToPos(G) { return Math.round(1000 * Math.log(G / G_MIN) / Math.log(G_MAX / G_MIN)); }
-  function posToG(pos) {
-    var g = G_MIN * Math.pow(G_MAX / G_MIN, pos / 1000);
-    var mag = Math.pow(10, Math.floor(Math.log10(g)) - 1);
-    g = Math.round(g / mag) * mag;                                  // two figures: 1.2M, 850k
-    for (var i = 0; i < BR.length; i++) if (Math.abs(Math.log(g / BR[i])) < 0.045) return BR[i];
-    return g;
-  }
+  function pct(d, digits) { var v = 100 * (Math.exp(d / 100) - 1); return "+" + dec(v, digits == null ? (v >= 10 ? 1 : 2) : digits) + "%"; }
+  function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+  function plural(n, one, many) { return full(n) + " " + (n === 1 ? one : (many || one + "s")); }
+  function cpRound(cp) { return full(Math.round(cp)); }
+  function p(text, cls) { return el("p", { class: cls, text: text }); }
 
   /** What `v` more of one thing adds to a character whose formula terms are `p`, in D. */
   function worth(p, kind, v) {
@@ -117,395 +120,681 @@
 
   // ───────────────────────── working it out ─────────────────────────
 
-  function systemsFor(P) {
-    var s = M.buildSystems(P);
-    return S.grade === "ancient" ? s : s.filter(function (x) { return x.group !== "Refine lines"; });
-  }
-  function wholeRow(P) {
-    var sys = systemsFor(P);
-    var cells = BR.map(function (G) { return M.costOf(sys, M.solve(sys, G)); });
-    cells.push(M.costOf(sys, M.evaluate(sys, M.maxPick(sys))));
-    return cells;
-  }
+  function opts() { return { refine: S.refine, drops: S.drops, scale: C.scale }; }
 
-  function rebuild() {
-    M = P2.create(GAME, { gearGrade: S.grade, engravingSlotLevel: S.slots });
-    C = { systems: systemsFor(S.prices), byId: {}, sols: {} };
+  function compute() {
+    var P = S.prices, o = { refine: S.refine, drops: S.drops };
+    C = { byId: {}, scale: 1 };
+    C.systems = pl.systemsOf(S.char, P, o);
     C.systems.forEach(function (s) { C.byId[s.id] = s; });
-    C.zero = M.solve(C.systems, 0);
-    C.top = M.evaluate(C.systems, M.maxPick(C.systems));
-    render();
-    queueSetRows();
+    var st = pl.stateOf(S.char, C.systems), pick = {};
+    C.systems.forEach(function (s) { pick[s.id] = s.start; });
+    C.sol = { pick: pick, state: st, ln: M.lnCP(st) };
+    C.cpModel = pl.cpK() * Math.exp(C.sol.ln);
+    if (S.cpActual > 0) C.scale = S.cpActual / C.cpModel;
+    C.cp = C.cpModel * C.scale;
+    C.parts = M.cpParts(st);
+    C.plan = pl.path(S.char, P, opts());
+    var prev = C.plan.start.cp;
+    C.plan.steps.forEach(function (s, i) { s.i = i; s.cpGain = s.cp - prev; prev = s.cp; });
+    C.T = pl.tiers(C.plan);
+    C.next = null;
+    for (var i = 0; i < C.plan.steps.length; i++) if (C.plan.steps[i].gold > 0) { C.next = C.plan.steps[i]; break; }
+    // the same character with refining always on offer, for the reference tables
+    C.refSys = {};
+    (S.refine ? C.systems : pl.systemsOf(S.char, P, { refine: true })).forEach(function (s) { if (s.group === "Refining") C.refSys[s.slot] = s; });
   }
-  function solAt(G) { return C.sols[G] || (C.sols[G] = M.solve(C.systems, G)); }
 
   function edited() {
     var base = copy(SETS[S.set]); base.arkGridScale = 1;
     return JSON.stringify(pricePart(base)) !== JSON.stringify(pricePart(S.prices));
   }
   function pricePart(P) { return [P.stone, P.fusion, P.juice, P.core, P.pheon, P.gem, P.scroll, P.book, P.arkGridScale, P.estherEnergy]; }
+  function priceWords() { return (edited() ? "yours, edited from " : "") + SETS[S.set].label; }
 
-  // ───────────────────────── render ─────────────────────────
-
-  function render() {
-    C.sol = solAt(S.G);
-    C.parts = M.cpParts(C.sol.state);
-    C.total = M.costOf(C.systems, C.sol);
-    C.damage = 100 * (C.sol.ln - C.zero.ln);
-    renderRail();
-    renderHero();
-    renderBuild();
-    renderBrackets();
-    renderSetTable();
-    renderOrder();
-    renderCP();
-    renderHoning();
-    renderRefining();
-    renderLines();
-    renderInfusion();
-    renderGems();
-    renderEngravings();
-    renderGrid();
-    renderEsther();
+  var timer = null;
+  function later(ms) { clearTimeout(timer); timer = setTimeout(rebuild, ms || 200); }
+  function rebuild() {
+    clearTimeout(timer);
+    compute();
+    render();
   }
 
-  function renderRail() {
-    $("g-read").textContent = gLabel(S.G);
-    $("g-range").value = gToPos(S.G);
-    $("g-range").setAttribute("aria-valuetext", gLabel(S.G) + " gold per 1%");
-    Array.prototype.forEach.call($("g-chips").children, function (b) { b.setAttribute("aria-pressed", String(+b.dataset.g === S.G)); });
-    var ed = edited();
-    $("reset").disabled = !ed;
-    $("set-note").textContent = (ed ? "Edited from: " : "") + (SETS[S.set].source || SETS[S.set].basis || "");
+  // ───────────────────────── the lookup ─────────────────────────
+
+  var seq = 0, polls = [];
+  function status(text, cls) { var n = $("lk-status"); n.textContent = text; n.className = "find-status" + (cls ? " " + cls : ""); }
+  function authHeaders() {
+    var B = window.BibleOAuth, h = {};
+    try { if (B && B.accessToken && B.accessToken()) h.Authorization = "Bearer " + B.accessToken(); } catch (e) {}
+    return h;
+  }
+  function getAstro(region, name, since) {
+    var url = LK_WORKER + "/?region=" + encodeURIComponent(region) + "&name=" + encodeURIComponent(name) + "&queue=1" + (since ? "&wait=1&since=" + since : "");
+    return fetch(url, { headers: authHeaders() }).then(function (r) { return r.json(); }).then(function (j) {
+      var d = j && j.data ? j.data : j;
+      if (d && j && j.queued) d.queued = true;
+      return d;
+    });
+  }
+  function getBracelet(region, name) {
+    var url = BC_WORKER + "/character?region=" + (region === "EU" ? "CE" : "NA") + "&name=" + encodeURIComponent(name) + "&queue=1&pos=1";
+    return fetch(url, { headers: authHeaders() }).then(function (r) { return r.json(); }).catch(function () { return null; });
+  }
+  function hasAstro(d) { return !!(d && (d.equipment || d.accessories || d.itemLevel)); }
+  function hasBracelet(d) { return !!(d && d.profile); }
+
+  function lookup(region, name) {
+    name = (name || "").trim();
+    if (!name) { status("Enter a character name.", "err"); return; }
+    polls.forEach(clearTimeout); polls = [];
+    var mine = ++seq, pull = { astro: null, bracelet: null }, done = { astro: false, bracelet: false }, why = "";
+    status("Looking up " + name + "…");
+    $("lk-go").disabled = true;
+    try { localStorage.setItem("p2gpd_last", JSON.stringify({ r: region, n: name })); } catch (e) {}
+
+    function land() {
+      if (mine !== seq) return;
+      if (pull.astro || pull.bracelet) {
+        applyPull(pull, region, name);
+        var missing = !pull.astro ? "its accessories, gems, stone and astrogems" : !pull.bracelet ? "its bracelet" : "";
+        var wait = (!pull.astro && !done.astro) || (!pull.bracelet && !done.bracelet);
+        status(missing ? (wait ? "Read part of " + name + "; still waiting on " + missing + "…" : "Read " + name + " without " + missing + ": set what is missing under Edit this character.")
+          : "Read " + (S.today.name || name) + " from lostark.bible" + (S.pulledAt ? ", as it was on " + new Date(S.pulledAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "") + ".", missing && !wait ? "warn" : "");
+      } else if (done.astro && done.bracelet) status(why || "No character called " + name + " was found on " + region + ".", "err");
+      if (done.astro && done.bracelet) $("lk-go").disabled = false;
+    }
+
+    var tries = 0;
+    (function step(since) {
+      getAstro(region, name, since).then(function (d) {
+        if (mine !== seq) return;
+        if (hasAstro(d)) { pull.astro = d; done.astro = true; land(); return; }
+        if (d && d.queued && ++tries <= 40) {
+          status("lostark.bible is reading " + name + ": in the queue (" + tries + ")…");
+          polls.push(setTimeout(function () { step(d.pulledAt || since || 1); }, 5000));
+          return;
+        }
+        if (d && d.needSignIn) why = name + " is not cached yet. Open it once in the Astrogem calculator on this site, then look it up again.";
+        else if (d && (d.error || d.message)) why = "lostark.bible lookup: " + String(d.error || d.message) + ".";
+        done.astro = true; land();
+      }).catch(function () { if (mine !== seq) return; why = "The lookup did not answer. Try again in a minute."; done.astro = true; land(); });
+    })(0);
+
+    var btries = 0;
+    (function bstep() {
+      getBracelet(region, name).then(function (d) {
+        if (mine !== seq) return;
+        if (hasBracelet(d)) { pull.bracelet = d; done.bracelet = true; land(); return; }
+        if (d && d.queued && ++btries <= 12) { polls.push(setTimeout(bstep, 10000)); land(); return; }
+        done.bracelet = true; land();
+      });
+    })();
   }
 
-  function cpNow(st) { return M.combatPower(st, S.slots); }
-  function gateText(cp) {
-    var hit = null;
-    GATES.forEach(function (g) { if (cp >= g[1]) hit = g; });
-    return hit ? "clears " + hit[0] + " (" + full(hit[1]) + ")" : "below " + GATES[0][0] + " (" + full(GATES[0][1]) + ")";
+  function applyPull(pull, region, name) {
+    if (S.source === "edited" && S.today && S.today.name === name) return;   // a late half must not undo edits
+    var t = pl.translate(pull);
+    S.char = t.char; S.ledger = t.rows; S.today = t.today; S.source = "lookup";
+    if (!S.today.name) S.today.name = name;
+    S.today.region = region;
+    S.pulledAt = (pull.astro && pull.astro.pulledAt) || (pull.bracelet && pull.bracelet.pulledAt) || null;
+    S.cpActual = null; $("cp-actual").value = "";
+    S.openTier = {}; S.openRow = {};
+    try { history.replaceState(null, "", "?region=" + encodeURIComponent(region) + "&name=" + encodeURIComponent(name)); } catch (e) {}
+    buildEditor();
+    rebuild();
   }
+
+  function startFresh() {
+    polls.forEach(clearTimeout); polls = []; seq++;
+    $("lk-go").disabled = false;
+    S.char = pl.fresh("rare"); S.ledger = null; S.today = null; S.source = "fresh"; S.pulledAt = null;
+    S.cpActual = null; $("cp-actual").value = "";
+    S.openTier = {}; S.openRow = {};
+    try { history.replaceState(null, "", location.pathname); } catch (e) {}
+    status("A fresh character: Rare gear, nothing honed, no gems. Change anything under Edit this character.");
+    buildEditor();
+    rebuild();
+  }
+
+  // ───────────────────────── the character ─────────────────────────
+
+  function who() { return S.today && S.today.name ? S.today.name : (S.source === "fresh" ? "A fresh character" : "Your character"); }
+  function cleared() { var raids = C.T.cleared.filter(function (g) { return g.raid; }); return raids.length ? raids[raids.length - 1] : null; }
+  function firstTier() { return C.T.tiers[0] || null; }
 
   function renderHero() {
-    $("hero-k").textContent = "A whole character at " + gLabel(S.G) + " gold per 1%";
+    $("hero-k").textContent = who() + (S.source === "edited" ? ", edited" : "") + " in Part 2";
     var v = clear($("hero-v"));
-    v.appendChild(document.createTextNode(fmt(C.total)));
-    v.appendChild(el("small", { text: "gold" }));
-    $("hero-s").textContent = "Combat Power about " + full(Math.round(cpNow(C.sol.state) / 100) * 100) + ", ×" + dec(Math.exp(C.damage / 100), 1) +
-      " the bare character. Prices: " + (edited() ? "yours, edited from " : "") + SETS[S.set].label + ".";
+    v.appendChild(document.createTextNode(cpRound(C.cp)));
+    v.appendChild(el("small", { text: "Combat Power" }));
+    var c = cleared(), t = firstTier(), words = c ? "Clears " + c.label + " (" + full(c.cp) + ")." : "Below the first raid's " + full(pl.gates()[0].cp) + ".";
+    if (t) words += " " + full(t.gate.cp) + (t.gate.label ? ", " + t.gate.label + "," : "") + (t.reached ? " is " + (t.gold > 0 ? fmt(t.gold) + " gold" : "no gold") + " away." : " is past what gold alone reaches.");
+    $("hero-s").textContent = words + " Prices: " + priceWords() + ".";
   }
 
-  // ---- the build ----
-
-  function stopRows() {
-    var b = C.byId, rows = [
-      { name: "Weapon honing", ids: ["hone:weapon"] },
-      { name: "Vambrace honing", ids: ["hone:vambrace"] },
-      { name: "Armour and belt honing", ids: ARMOUR.map(function (k) { return "hone:" + k; }), each: "each of 6" },
-      { name: "Refining", ids: ["refine"] }
-    ];
-    P2.LINE_CLASSES.forEach(function (lc) { if (b["line:" + lc.id]) rows.push({ name: "Refine lines, " + lc.id, ids: ["line:" + lc.id], each: lc.count + " lines" }); });
-    rows.push({ name: "Halidom and sigil infusion", ids: ["inf:halidom", "inf:sigil"], each: "each" });
-    rows.push({ name: "Bracelet infusion", ids: ["inf:bracelet"] });
-    rows.push({ name: "Necklace infusion", ids: ["inf:necklace"] });
-    rows.push({ name: "Earring infusion", ids: ["inf:earring1", "inf:earring2"], each: "each" });
-    rows.push({ name: "Ring infusion", ids: ["inf:ring1", "inf:ring2"], each: "each" });
-    var gems = []; for (var i = 0; i < GAME.gems.count; i++) gems.push("gem:" + i);
-    rows.push({ name: "Skill gems", ids: gems });
-    rows.push({ name: "Relic books", ids: M.given.engravings.map(function (e) { return "book:" + e; }) });
-    rows.push({ name: "Ark Grid side nodes", ids: ["grid"] });
-    return rows;
-  }
-
-  function infText(o) {
-    var a = [];
-    if (o.scroll) a.push("grade " + o.scroll + " scroll");
-    if (o.infusions) a.push(full(o.infusions) + " infusion" + (o.infusions === 1 ? "" : "s"));
-    return (a.length ? a.join(" + ") : "untouched") + (o.infusions || o.scroll ? " · rank " + dec(o.meanRank, 1) : "");
-  }
-  function stopText(row, sol) {
-    var first = C.byId[row.ids[0]], o = first.options[sol.pick[first.id]];
-    switch (first.group) {
-      case "Slot honing":
-        var lv = row.ids.map(function (id) { return sol.pick[id]; }), lo = Math.min.apply(null, lv), hi = Math.max.apply(null, lv);
-        return lo === hi ? "+" + lo : "+" + lo + " to +" + hi;
-      case "Refining": return o.label;
-      case "Refine lines": return o.floor ? o.label + " · " + dec(o.rerolls, 1) + " rerolls a line" : "as rolled";
-      case "Infusion": return infText(o);
-      case "Skill gems":
-        var n = {}; sol.state.gems.forEach(function (l) { n[l] = (n[l] || 0) + 1; });
-        return Object.keys(n).sort(function (a, b2) { return b2 - a; }).map(function (l) { return n[l] + " × " + (+l ? "level " + l : "none"); }).join(", ");
-      case "Relic books":
-        var done = M.given.engravings.filter(function (e) { return sol.state.books[e] === GAME.engravings.steps; });
-        var books = 0; M.given.engravings.forEach(function (e) { books += sol.state.books[e] * GAME.engravings.booksPerStep; });
-        if (!books) return "none";
-        return books + " of 100 books" + (done.length && done.length < 5 ? " · " + done.join(", ") + " at 20" : "");
-      default: return o.label;
-    }
-  }
-
-  /** The next thing a system would buy past its stop, and that stretch's gold per 1%. */
-  function nextStep(s, sol) {
-    var cur = sol.pick[s.id], st = M.cloneState(sol.state);
-    if (s.group === "Infusion") {
-      var fr = M.frontier(s, sol), curGold = s.options[cur].cost, curD = M.gainOf(s, st, 0, cur);
-      for (var i = 0; i < fr.length; i++) {
-        if (fr[i].gold > curGold + 1 && fr[i].damage > curD + 0.005) {
-          return { label: infText(fr[i].option).split(" · ")[0], rate: (fr[i].gold - curGold) / (fr[i].damage - curD), sys: s };
-        }
-      }
-      return null;
-    }
-    var lad = M.ladder(s, sol);
-    for (var j = 0; j < lad.length; j++) {
-      var g = lad[j];
-      if (g.toIndex <= cur) continue;
-      var from = Math.max(g.fromIndex, cur);
-      var gold = s.options[g.toIndex].cost - s.options[from].cost, d = M.gainOf(s, M.cloneState(sol.state), from, g.toIndex);
-      if (d <= 1e-9) continue;
-      return { label: (s.group === "Relic books" ? s.name + ", " : "") + s.options[g.toIndex].label, rate: gold / d, sys: s };
-    }
-    return null;
-  }
-
-  function renderBuild() {
-    var sol = C.sol, cp = cpNow(sol.state);
-    var tiles = clear($("tiles"));
+  function renderCharacter() {
+    var fresh = S.source === "fresh", t = S.today;
+    $("char-title").textContent = fresh ? "A fresh character" : who() + " in Part 2";
+    $("char-lede").textContent = fresh
+      ? "Nothing built yet: sixteen Rare pieces, no honing, no gems, no engravings. Look a character up above, or set any part of this one under Edit this character."
+      : "Everything a character has built transfers. This is what each piece becomes, by the official transfer tables, with every scroll it is handed already used." +
+        (t && t.cls ? " Read as a " + t.cls + (t.itemLevel ? " at item level " + trim(t.itemLevel, 2) : "") + "." : "");
+    var tiles = clear($("tiles")), c = cleared(), n = firstTier(), parts = C.parts;
     function tile(k, v, s) { tiles.appendChild(el("div", { class: "tile" }, [el("p", { class: "k", text: k }), el("p", { class: "v", text: v }), el("p", { class: "s", text: s })])); }
-    tile("Whole character", fmt(C.total), "gold from nothing, all bought");
-    tile("Damage over bare", "×" + dec(Math.exp(C.damage / 100), 2), dec(C.damage, 0) + " D");
-    tile("Combat Power, about", full(Math.round(cp / 100) * 100), gateText(cp));
-    tile("Average gold per 1%", C.damage > 0 ? fmt(C.total / C.damage) : "—", "the last percent cost up to " + gLabel(S.G));
+    tile("Combat Power", cpRound(C.cp), S.cpActual > 0 ? "yours; the page's own sum is " + cpRound(C.cpModel) : (t && t.cp ? "was " + full(t.cp) + " on the old scale" : "the page's estimate"));
+    tile("Item level", trim(parts.itemLevel, 1), "average of sixteen pieces");
+    tile("Clears", c ? c.raid.raid : "—", c ? c.raid.difficulty + " · " + full(c.cp) : "under " + full(pl.gates()[0].cp));
+    tile("Next", n ? full(n.gate.cp) : "—", n ? (n.gate.label || "milestone") + " · " + (n.reached ? fmt(n.gold) + " gold" : "past gold alone") : "nothing left to buy");
 
-    // where the gold goes
-    var seg = clear($("seg")), leg = clear($("seg-legend")), words = [];
-    GROUPS.forEach(function (g) {
-      var gold = M.costOf(C.systems, sol, function (s) { return s.group === g; });
-      if (!C.systems.some(function (s) { return s.group === g; })) return;
-      var share = C.total > 0 ? gold / C.total : 0;
-      if (gold > 0) {
-        var part = el("span", { style: "--c:" + COLORS[g] + ";flex:" + Math.max(share, 0.004) + " 1 0", title: g + ": " + fmt(gold) + " gold, " + Math.round(share * 100) + "%" });
-        if (share >= 0.07) part.textContent = Math.round(share * 100) + "%"; else part.className = "tiny";
-        seg.appendChild(part);
+    var panel = $("ledger-panel");
+    if (!S.ledger) { panel.style.display = "none"; return; }
+    panel.style.display = "";
+    var rows = [], last = null, flags = {};
+    S.ledger.forEach(function (r) {
+      if (r.group !== last) { rows.push({ head: r.group }); last = r.group; }
+      var now = el("span", null, [r.now]);
+      if (r.flag) { now.appendChild(tag(r.flag === "missing" ? "not read" : r.flag)); flags[r.flag] = 1; }
+      rows.push({ cells: [r.was, { node: now, cls: "l" }] });
+    });
+    put("ledger", table(["Today", { t: "In Part 2", cls: "l" }], rows, null, "ledger"));
+    var notes = [];
+    if (flags.estimate) notes.push("Estimates: Smilegate published which lines a sigil scroll can carry and not which bracelet earns which grade, so the grade is read off the bracelet's rolled lines.");
+    if (flags.assumed) notes.push("Assumed: lostark.bible does not list relic books, so 20 of each is taken for a character past 1720.");
+    if (flags.missing) notes.push("Not read: the lookup did not carry it. Set it under Edit this character.");
+    if (S.source === "edited") notes.push("You have edited this character since; the plan follows your edits, not this table.");
+    notes.push("Cards, combat stats and the six Ark Grid cores are taken as a finished dealer's. Supports are not modelled.");
+    $("ledger-note").textContent = notes.join(" ");
+  }
+
+  // ---- the editor ----
+
+  function numInput(value, min, max, on, cls, label) {
+    var i = el("input", { type: "number", min: String(min), max: String(max), step: "1", inputmode: "numeric", class: cls || "sm", "aria-label": label });
+    i.value = value;
+    i.addEventListener("input", function () {
+      var v = Math.round(parseFloat(i.value));
+      if (!(v >= min)) return;
+      on(Math.min(max, v)); touched();
+    });
+    return i;
+  }
+  function pickInput(value, options, on, label) {
+    var s = el("select", { class: "sm", "aria-label": label });
+    options.forEach(function (o) { s.appendChild(el("option", { value: String(o[0]), text: o[1] })); });
+    s.value = String(value);
+    s.addEventListener("change", function () { on(s.value); touched(); });
+    return s;
+  }
+  function touched() { S.source = "edited"; later(250); }
+
+  function buildEditor() {
+    var c = S.char, host = clear($("editor")), INF = GAME.infusion;
+    var grades = PL.GRADES.map(function (g) { return [g, GRADE_NAME[g]]; }), refines = [0, 1, 2, 3, 4, 5].map(function (r) { return [r, String(r)]; });
+    var rows = PL.SLOTS.map(function (slot) {
+      var name = PL.SLOT_NAME[slot], cells = [name];
+      cells.push({ node: pickInput(c.gear[slot].grade, grades, function (v) { c.gear[slot].grade = v; }, name + " grade") });
+      cells.push({ node: pickInput(c.gear[slot].refine, refines, function (v) { c.gear[slot].refine = +v; }, name + " refine") });
+      cells.push(PL.HONE.indexOf(slot) >= 0 ? { node: numInput(c.hone[slot], 0, 25, function (v) { c.hone[slot] = v; }, null, name + " slot honing") } : { t: "", cls: "dim" });
+      if (PL.INFUSE.indexOf(slot) >= 0) {
+        var n = slot === "sigil" ? 21 : (slot === "halidom" || slot === "bracelet" ? 0 : 6), so = [[0, "none"]];
+        for (var g = 1; g <= n; g++) so.push([g, "grade " + g]);
+        cells.push(n ? { node: pickInput(c.inf[slot].scroll, so, function (v) { c.inf[slot].scroll = +v; }, name + " scroll") } : { t: "no scrolls", cls: "dim" });
+        cells.push({ node: numInput(c.inf[slot].n, 0, 3000, function (v) { c.inf[slot].n = v; }, "sm wide", name + " infusions") });
+      } else { cells.push({ t: "", cls: "dim" }); cells.push({ t: "", cls: "dim" }); }
+      return { cells: cells };
+    });
+    host.appendChild(el("h4", { text: "Gear" }));
+    host.appendChild(el("div", { class: "scroll" }, [table(["Piece", "Grade", "Refine", "Slot honing", "Scroll used", "Infusions since"], rows, null, "edit-t")]));
+    host.appendChild(p("Honing belongs to the slot and stays when the piece changes. \"Scroll used\" is the scroll already applied to the slot, 1 being the best; \"infusions since\" is how many times it has been infused after that.", "note"));
+
+    host.appendChild(el("h4", { text: "Skill gems" }));
+    var gems = el("div", { class: "ed-row" });
+    c.gems.forEach(function (lv, i) { gems.appendChild(numInput(lv, 0, 12, function (v) { c.gems[i] = v; }, "sm", "Gem " + (i + 1) + " level")); });
+    var all = el("button", { class: "btn", type: "button", text: "Set all to the first" });
+    all.addEventListener("click", function () { for (var i = 1; i < c.gems.length; i++) c.gems[i] = c.gems[0]; buildEditor(); touched(); });
+    gems.appendChild(all);
+    host.appendChild(gems);
+
+    host.appendChild(el("h4", { text: "Engravings" }));
+    var books = [0, 1, 2, 3, 4].map(function (s) { return [s, String(s * GAME.engravings.booksPerStep)]; }), lvls = [];
+    for (var L = 0; L <= GAME.engravings.slotLevels; L++) lvls.push([L, String(L)]);
+    host.appendChild(el("div", { class: "scroll" }, [table(["Engraving", "Relic books read", "Slot level"], M.given.engravings.map(function (e, i) {
+      return { cells: [e, { node: pickInput(c.books[e], books, function (v) { c.books[e] = +v; }, e + " relic books") }, { node: pickInput(c.slotLevels[i], lvls, function (v) { c.slotLevels[i] = +v; }, e + " slot level") }] };
+    }), null, "edit-t")]));
+    host.appendChild(p("Every damage engraving scores the same in Combat Power, so these five stand for whichever five you run.", "note"));
+
+    host.appendChild(el("h4", { text: "Ark Grid side nodes" }));
+    var nodes = el("div", { class: "ed-row" });
+    [["attack", "Attack"], ["additional", "Additional damage"], ["boss", "Boss damage"]].forEach(function (k) {
+      nodes.appendChild(el("label", { class: "ed-lab" }, [k[1] + " ", numInput(c.nodes[k[0]], 0, 120, function (v) { c.nodes[k[0]] = v; }, "sm", k[1] + " node level")]));
+    });
+    host.appendChild(nodes);
+  }
+
+  // ───────────────────────── the plan ─────────────────────────
+
+  function lineName(s) { return s.name; }
+  function infChange(s, from, to) {
+    var a = s.options[from], b = s.options[to], words = [];
+    if (a.si !== b.si) words.push("buy a grade " + b.scroll + " scroll");
+    var n = a.si === b.si ? b.infusions - a.infusions : b.infusions;
+    if (n) words.push(plural(n, "infusion"));
+    return words.join(" + ") + " · rank " + dec(a.meanRank, 1) + " → " + dec(b.meanRank, 1);
+  }
+
+  /** A tier's steps as rows: one a system, then like slots that made the same move read as one. */
+  function rowsOf(tier) {
+    var per = {}, order = [];
+    tier.steps.forEach(function (s) {
+      if (s.event) { order.push({ event: s.event, slots: s.slots, group: "Gear drops", gold: 0, d: s.d, cp: s.cpGain, first: s.i, key: "drop:" + s.i, n: 1 }); return; }
+      var r = per[s.id];
+      if (!r) { r = per[s.id] = { sys: s.sys, group: s.group, from: s.from, to: s.to, gold: 0, d: 0, cp: 0, first: s.i }; order.push(r); }
+      r.to = s.to; r.gold += s.gold; r.d += s.d; r.cp += s.cpGain;
+    });
+    var merged = {}, out = [];
+    order.forEach(function (r) {
+      if (r.event) { out.push(r); return; }
+      var s = r.sys, like = s.group === "Slot honing" || s.group === "Refining" || s.group === "Skill gems" || s.group === "Infusion";
+      var key = like ? s.group + "|" + s.kind + "|" + s.options[r.from].label + "|" + s.options[r.to].label : s.id;
+      var m = merged[key];
+      if (!m) { m = merged[key] = { key: key, group: s.group, parts: [], gold: 0, d: 0, cp: 0, first: r.first }; out.push(m); }
+      m.parts.push(r); m.gold += r.gold; m.d += r.d; m.cp += r.cp;
+    });
+    out.forEach(function (m) {
+      if (m.event) {
+        m.name = "Gear from " + m.event.label; m.change = plural(m.slots.length, "piece") + " to " + GRADE_NAME[m.event.grade] + ", unrefined";
+        return;
       }
-      leg.appendChild(el("li", null, [el("i", { style: "--c:" + COLORS[g] }), g + " ", el("b", { text: fmt(gold) })]));
-      words.push(g + " " + fmt(gold));
+      var r = m.parts[0], s = r.sys, n = m.parts.length, a = s.options[r.from], b = s.options[r.to];
+      m.n = n;
+      switch (s.group) {
+        case "Slot honing":
+          m.name = n === 1 ? s.name + " honing" : (s.kind === "armor" ? "Armour honing" : "Honing") + " × " + n;
+          m.change = a.label + " → " + b.label; break;
+        case "Refining":
+          m.name = n === 1 ? "Refine the " + s.name.toLowerCase() : "Refine " + n + " pieces";
+          m.change = GRADE_NAME[s.grade] + ", " + a.label + " → " + b.level; break;
+        case "Refine lines":
+          m.name = "Reroll refine lines"; m.change = s.name + ": " + a.label + " → " + b.label; break;
+        case "Infusion":
+          m.name = (n === 1 ? s.name : s.name.replace(/ \d$/, "") + " × " + n) + " infusion"; m.change = infChange(s, r.from, r.to); break;
+        case "Skill gems":
+          m.name = n === 1 ? "One skill gem" : n + " skill gems"; m.change = a.label + " → " + b.label; break;
+        case "Relic books":
+          m.name = s.name + " relic books"; m.change = a.label.replace(" books", "") + " → " + b.label; break;
+        default:
+          m.name = "Ark Grid side nodes"; m.change = (a.yours ? "yours" : a.label) + " → " + b.label;
+      }
     });
-    $("seg").setAttribute("aria-label", "Gold by system: " + words.join(", "));
-    $("seg-sub").textContent = "Gold from nothing by system, " + fmt(C.total) + " in all at " + gLabel(S.G) + " per 1%.";
-
-    // the stops
-    var rows = stopRows().map(function (r) {
-      var gold = M.costOf(C.systems, sol, function (s) { return r.ids.indexOf(s.id) >= 0; });
-      var d = M.gainOfGroup(C.systems, sol, function (s) { return r.ids.indexOf(s.id) >= 0; });
-      var next = null;
-      r.ids.forEach(function (id) { var n = nextStep(C.byId[id], sol); if (n && (!next || n.rate < next.rate)) next = n; });
-      var name = el("span", null, [r.name]);
-      if (r.each) name.appendChild(tag(r.each));
-      return { cells: [{ node: name }, { t: stopText(r, sol), cls: "l" }, fmt(gold), dec(d, 1), { t: next ? "to " + next.label : "finished", cls: "l" + (next ? "" : " dim") }, next ? fmt(next.rate) : "—"] };
-    });
-    rows.push({ cls: "total", cells: ["Whole character", { t: "", cls: "l" }, fmt(C.total), dec(C.damage, 1), { t: "", cls: "l" }, ""] });
-    put("stops", table(["System", { t: "Stops at", cls: "l" }, "Gold", "Gives, D", { t: "Next step", cls: "l" }, "Gold per 1%"], rows));
+    return out.sort(function (x, y) { return x.first - y.first; });
   }
 
-  // ---- every bracket ----
-
-  function renderBrackets() {
-    var Gs = BR.slice();
-    if (Gs.indexOf(S.G) < 0) { Gs.push(S.G); Gs.sort(function (a, b) { return a - b; }); }
-    var cols = Gs.map(solAt).concat([C.top]);
-    var head = ["System"].concat(Gs.map(function (G) { return { t: gLabel(G), cls: G === S.G ? "on" : null }; })).concat(["At the caps"]);
-    function on(i) { return i < Gs.length && Gs[i] === S.G ? "on" : null; }
-    function row(name, f, cls) { return { cls: cls, cells: [name].concat(cols.map(function (c, i) { return { t: f(c), cls: on(i) }; })) }; }
-    var rows = GROUPS.filter(function (g) { return C.systems.some(function (s) { return s.group === g; }); }).map(function (g) {
-      return row(g, function (c) { return fmt(M.costOf(C.systems, c, function (s) { return s.group === g; })); });
+  function renderPlan() {
+    var T = C.T, host = clear($("tiers"));
+    // the ladder at a glance
+    var run = 0, runD = 0, rows = [];
+    T.cleared.slice(-2).forEach(function (g) { rows.push({ cls: "dim", cells: [full(g.cp), { t: g.label || "milestone", cls: "l" }, "cleared", "", ""] }); });
+    T.tiers.forEach(function (t, i) {
+      run += t.gold; runD += t.d;
+      var a = el("a", { href: "#tier-" + i, text: full(t.gate.cp) });
+      rows.push({ cells: [{ node: a }, { t: (t.gate.label || "milestone") + (t.reached ? "" : " · not reached"), cls: "l" }, t.reached ? fmt(t.gold) : "—", t.reached ? fmt(run) : "—", t.reached ? pct(runD, 0) : "—"] });
     });
-    rows.push(row("Whole character", function (c) { return fmt(M.costOf(C.systems, c)); }, "total"));
-    rows.push(row("Damage over bare, D", function (c) { return dec(100 * (c.ln - C.zero.ln), 0); }, "sep"));
-    rows.push(row("…as a multiplier", function (c) { return "×" + dec(Math.exp(c.ln - C.zero.ln), 2); }));
-    rows.push(row("Average gold per 1%", function (c) { var d = 100 * (c.ln - C.zero.ln); return d > 0 ? fmt(M.costOf(C.systems, c) / d) : "—"; }));
-    rows.push(row("Combat Power, engraving slots at 0", function (c) { return full(Math.round(M.combatPower(c.state, 0) / 100) * 100); }, "sep"));
-    rows.push(row("Combat Power, all slots at 7", function (c) { return full(Math.round(M.combatPower(c.state, 7) / 100) * 100); }));
-    put("bracket-table", table(head, rows, "Gold per 1% bracket. Prices: " + (edited() ? "yours, edited from " : "") + SETS[S.set].label + "."));
+    put("gates", el("div", { class: "panel" }, [el("div", { class: "scroll" }, [table(["Combat Power", { t: "Opens", cls: "l" }, "Gold for this step", "Gold from today", "Damage over today"], rows,
+      who() + " at " + cpRound(C.cp) + " Combat Power. Prices: " + priceWords() + ".")])]));
+
+    if (!T.tiers.length) host.appendChild(p("Nothing left that gold buys under " + fmt(pl.RATE_CAP) + " a percent. What remains is rolling for better lines.", "loading"));
+    T.tiers.forEach(function (t, i) { host.appendChild(tierBlock(t, i)); });
+    if (T.beyond) host.appendChild(tierBlock(T.beyond, T.tiers.length));
+
+    var notes = [];
+    notes.push("The walk stops when the next percent costs over " + fmt(pl.RATE_CAP) + " gold" + (C.plan.steps.length ? ", at about " + cpRound(C.plan.end.cp) + " Combat Power for this character" : "") + ".");
+    if (S.drops) notes.push("Gear drops are read as the most likely grade of each raid's bonus loot arriving when the raid opens, on the slots it drops. In game that is weeks of clears and luck.");
+    if (S.refine) notes.push("Refining is priced at its fee; each refine also needs an unrefined spare of the same slot and grade.");
+    notes.push("Combat Power is the gate; the damage column is the same number read as damage, which holds for everything here except engravings and gems your class does not use.");
+    $("plan-note").textContent = notes.join(" ");
   }
 
-  function setKey() { return S.grade + "|" + S.slots; }
-  var setTimer = null;
-  function queueSetRows() {
-    var key = setKey();
-    if (!SETROWS[key]) SETROWS[key] = {};
-    clearTimeout(setTimer);
-    var todo = Object.keys(SETS).filter(function (n) { return !SETROWS[key][n]; });
-    if (!todo.length) return;
-    setTimer = setTimeout(function () {
-      if (key !== setKey()) return;
-      var P = copy(SETS[todo[0]]); P.arkGridScale = 1;
-      SETROWS[key][todo[0]] = wholeRow(P);
-      renderSetTable();
-      queueSetRows();
-    }, 30);
-  }
-  function renderSetTable() {
-    var key = setKey(), have = SETROWS[key] || {};
-    var head = ["Prices"].concat(BR.map(function (G) { return { t: gLabel(G), cls: G === S.G ? "on" : null }; })).concat(["At the caps"]);
-    function cells(name, vals, here) {
-      var n = el("span", null, [name]); if (here) n.appendChild(tag("shown", true));
-      return { cells: [{ node: n }].concat(vals.map(function (v, i) { return { t: v == null ? "…" : fmt(v), cls: i < BR.length && BR[i] === S.G ? "on" : null }; })) };
+  function tierBlock(t, i) {
+    var gate = t.gate, key = gate ? gate.cp : "beyond", open = S.openTier[key] != null ? S.openTier[key] : i === 0;
+    var head = el("summary", null, [
+      el("span", { class: "t-cp" }, [gate ? full(gate.cp) : "Past the last figure"]),
+      el("span", { class: "t-name", text: gate ? (gate.label || "Combat Power milestone") + (t.reached ? "" : " · gold alone stops at " + cpRound(t.cpTo)) : "what is left under " + fmt(pl.RATE_CAP) + " a percent" }),
+      el("span", { class: "t-num" }, [el("b", { text: fmt(t.gold) }), " gold"]),
+      el("span", { class: "t-num" }, [el("b", { text: pct(t.d, 1) }), " damage"]),
+      el("span", { class: "t-num wide" }, [cpRound(t.cpFrom) + " → ", el("b", { text: cpRound(t.cpTo) })])
+    ]);
+    var body = el("div", { class: "t-body" });
+    var det = el("details", { class: "tier" + (t.reached || !gate ? "" : " short"), id: "tier-" + i }, [head, body]);
+    function fill() {
+      if (body.firstChild) return;
+      if (gate && gate.raid) {
+        var r = gate.raid, loot = Object.keys(r.loot).map(function (g) { return GRADE_NAME[g] + " " + r.loot[g] + "%"; }).join(", ");
+        body.appendChild(p("Opens " + r.raid + " " + r.difficulty + ": " + full(r.gold) + " gold a week" + (r.tradable ? ", " + full(r.tradable) + " of it tradable in Party Mode" : ", character-bound") +
+          ". It drops " + (r.drops === "both" ? "gear and accessories" : r.drops === "gear" ? "weapons and armour" : "accessories") + "; its bonus loot is " + loot + ".", "t-raid"));
+      }
+      body.appendChild(el("div", { class: "up-head", "aria-hidden": "true" }, [el("span", { text: "Upgrade" }), el("span", { text: "Gold" }), el("span", { text: "Damage" }), el("span", { class: "wide", text: "Combat Power" }), el("span", { class: "wide", text: "Gold per 1%" })]));
+      rowsOf(t).forEach(function (m) { body.appendChild(rowBlock(m, key)); });
     }
-    var rows = [];
-    if (edited()) {
-      var mine = BR.map(function (G) { return M.costOf(C.systems, solAt(G)); });
-      mine.push(M.costOf(C.systems, C.top));
-      rows.push(cells("Your prices", mine, true));
-    }
-    Object.keys(SETS).forEach(function (n) {
-      rows.push(cells(SETS[n].label, have[n] || BR.concat([0]).map(function () { return null; }), n === S.set && !edited()));
-    });
-    put("set-table", table(head, rows));
+    if (open) { det.open = true; fill(); }
+    det.addEventListener("toggle", function () { S.openTier[key] = det.open; if (det.open) fill(); });
+    return det;
   }
 
-  // ---- the buy order ----
-
-  /**
-   * Stretches that cost about the same a percent, read as one row: a row takes
-   * the next stretch while that one is within 1.6 times the row's first, or
-   * while both are loose change (under 30k a percent). Never across `cut`,
-   * the build's own stop, so a row is wholly in the build or wholly past it.
-   */
-  function coarsen(rows, cut) {
-    var out = [];
-    rows.forEach(function (r) {
-      var last = out[out.length - 1], rt = r.gold / r.damage;
-      if (last && last.toIndex !== cut && (rt <= last.first * 1.6 || (rt < 30e3 && last.gold / last.damage < 30e3))) {
-        last.to = r.to; last.toIndex = r.toIndex; last.gold += r.gold; last.damage += r.damage; last.end = r.end;
-      } else out.push({ from: r.from, to: r.to, fromIndex: r.fromIndex, toIndex: r.toIndex, gold: r.gold, damage: r.damage, first: rt, end: r.end });
-    });
-    return out;
+  function rowBlock(m, tierKey) {
+    var key = tierKey + "|" + m.key;
+    var head = el("summary", null, [
+      el("span", { class: "up-name" }, [el("span", { class: "key", style: "--c:" + COLORS[m.group], title: m.group }), el("span", null, [el("b", { text: m.name }), " ", el("span", { class: "chg", text: m.change })])]),
+      el("span", { class: "num", text: m.gold > 0 ? fmt(m.gold) : "no gold" }),
+      el("span", { class: "num", text: pct(m.d) }),
+      el("span", { class: "num wide", text: "+" + full(Math.round(m.cp)) }),
+      el("span", { class: "num wide", text: m.gold > 0 ? rate(m.gold, m.d) : "—" })
+    ]);
+    var body = el("div", { class: "up-body" });
+    var det = el("details", { class: "up" }, [head, body]);
+    function fill() { if (!body.firstChild) body.appendChild(detail(m)); }
+    if (S.openRow[key]) { det.open = true; fill(); }
+    det.addEventListener("toggle", function () { S.openRow[key] = det.open; if (det.open) fill(); });
+    return det;
   }
 
-  function orderRows() {
-    var sol = C.sol, b = C.byId, out = [];
-    function ladderOf(id, sys, each, stepText) {
-      var s = b[id]; if (!s) return;
-      var rows = M.ladder(s, sol).filter(function (g) { return g.damage > 1e-6 && g.gold > 0; });
-      coarsen(rows, sol.pick[id]).forEach(function (g) {
-        out.push({ group: s.group, sys: sys, each: each, step: stepText ? stepText(g, s) : g.from + " → " + g.to, gold: g.gold, damage: g.damage, rate: g.gold / g.damage, inBuild: g.toIndex <= sol.pick[id] });
-      });
-    }
-    function waysOf(id, sys, each) {
-      var s = b[id], cur = s.options[sol.pick[id]].cost, cut = 0, rows = [];
-      M.frontier(s, sol).forEach(function (p, i) {
-        if (p.gold <= cur + 1) cut = i;
-        if (!i || !(p.stepDamage > 1e-6)) return;
-        rows.push({ fromIndex: i - 1, toIndex: i, gold: p.stepGold, damage: p.stepDamage, end: p });
-      });
-      coarsen(rows, cut).forEach(function (g) {
-        out.push({ group: s.group, sys: sys, each: each, step: "→ " + infText(g.end.option), gold: g.gold, damage: g.damage, rate: g.gold / g.damage, inBuild: g.toIndex <= cut });
-      });
-    }
-    ladderOf("hone:weapon", "Weapon");
-    ladderOf("hone:vambrace", "Vambrace");
-    ladderOf("hone:helmet", "Armour slot or belt", "each of 6");
-    ladderOf("refine", "Refining", "16 pieces", function (g) { return g.from + " → " + g.to.replace("refine ", ""); });
-    P2.LINE_CLASSES.forEach(function (lc) {
-      ladderOf("line:" + lc.id, "Refine lines", lc.count + " lines", function (g) {
-        return (lc.pieceClass === "weaponTypes" ? "weapon-type " : "armour and accessories ") + GAME.gear.lines.positions[lc.pos].join("/") + " → " + g.to + ", shop stones";
-      });
+  // ---- what one upgrade is, in full ----
+
+  function facts(list) {
+    var d = el("dl", { class: "facts" });
+    list.forEach(function (f) { if (f) d.appendChild(el("div", null, [el("dt", { text: f[0] }), el("dd", { text: f[1] })])); });
+    return d;
+  }
+  function block(title, kids) { return el("div", { class: "d-block" }, [el("h5", { text: title })].concat(kids)); }
+  function bullets(items) { return el("ul", null, items.filter(Boolean).map(function (t) { return el("li", { text: t }); })); }
+  /** Materials: [name, quantity, gold each or null, gold or null]. */
+  function mats(list, caption) {
+    var sum = 0, rows = list.map(function (x) {
+      if (x[3] != null) sum += x[3];
+      return { cells: [x[0], x[1] == null ? "" : (x[1] >= 100 ? full(x[1]) : trim(x[1], 1)), x[2] == null ? "" : (Math.abs(x[2]) >= 1e5 ? fmt(x[2]) : Math.abs(x[2]) >= 100 ? full(x[2]) : trim(x[2], 1)), x[3] == null ? "—" : fmt(x[3])] };
     });
-    waysOf("inf:halidom", "Halidom or sigil", "each");
-    waysOf("inf:bracelet", "Bracelet");
-    waysOf("inf:necklace", "Necklace");
-    waysOf("inf:earring1", "Earring", "each");
-    waysOf("inf:ring1", "Ring", "each");
-    ladderOf("gem:0", "Skill gem", "each of 11", function (g) { return g.from + " → " + g.to.replace("level ", ""); });
-    M.given.engravings.forEach(function (e) { ladderOf("book:" + e, e + " books", null, function (g) { return g.from.replace(" books", "") + " → " + g.to.replace(" books", ""); }); });
-    ladderOf("grid", "Ark Grid");
-    return out;
+    rows.push({ cls: "total", cells: ["All of it", "", "", fmt(sum)] });
+    return el("div", { class: "scroll" }, [table(["You need", "How many", "Gold each", "Gold"], rows, caption, "dense")]);
+  }
+  /** What is left of a system past where this upgrade ends: the gold and damage of taking it to its last option. */
+  function restOf(s, from) {
+    var st = M.cloneState(C.plan.end.state), last = s.options.length - 1;
+    if (s.group === "Infusion" || from >= last) return null;
+    return { gold: s.options[last].cost - s.options[from].cost, d: M.gainOf(s, st, from, last), label: s.options[last].label };
   }
 
-  function renderOrder() {
-    var all = orderRows();
-    // the filter doubles as the legend: one chip a system, in the systems' fixed order
-    var f = clear($("ord-filter"));
-    GROUPS.forEach(function (g) {
-      if (!all.some(function (r) { return r.group === g; })) return;
-      var btn = el("button", { class: "lg", type: "button", "aria-pressed": String(!S.hidden[g]) }, [el("span", { class: "key", style: "--c:" + COLORS[g] }), g]);
-      btn.addEventListener("click", function () { S.hidden[g] = !S.hidden[g]; renderOrder(); });
-      f.appendChild(btn);
-    });
-    var lo = Infinity, hi = 0;
-    all.forEach(function (r) { lo = Math.min(lo, r.rate); hi = Math.max(hi, r.rate); });
-    lo = Math.min(lo, S.G); hi = Math.max(hi, S.G);
-    var a = Math.log10(lo) - 0.12, z = Math.log10(hi) + 0.12;
-    function x(v) { return 100 * (Math.log10(v) - a) / (z - a); }
-    var ticks = [];
-    for (var e = Math.ceil(a); e <= Math.floor(z); e++) ticks.push(Math.pow(10, e));
-
-    var box = clear($("ord"));
-    var tk = el("div", { class: "ticks", "aria-hidden": "true" });
-    ticks.forEach(function (t) { tk.appendChild(el("span", { style: "left:" + x(t) + "%", text: t >= 1e3 ? gLabel(t) : String(t) })); });
-    box.appendChild(el("div", { class: "ord-axis" }, [
-      el("div", { class: "h", text: "Step" }), el("div", { class: "h r gold", text: "Gold" }), el("div", { class: "h r dmg", text: "D" }), tk, el("div", { class: "h r", text: "Gold per 1%" })
+  function detail(m) {
+    var kids = [], P = S.prices;
+    kids.push(facts([
+      ["This upgrade", m.change],
+      ["Gold", m.gold > 0 ? full(m.gold) : "none"],
+      ["Damage", pct(m.d) + (m.n > 1 ? " in all" : "")],
+      ["Combat Power", "+" + full(Math.round(m.cp))],
+      m.gold > 0 ? ["Gold per 1%", rate(m.gold, m.d)] : null
     ]));
-    var rows = all.filter(function (r) { return !S.hidden[r.group]; });
-    function byRate(p, q) { return p.rate - q.rate; }
-    var mine = rows.filter(function (r) { return r.inBuild; }).sort(byRate), past = rows.filter(function (r) { return !r.inBuild; }).sort(byRate);
-    function split(text, n) { box.appendChild(el("div", { class: "ord-split" }, [el("span", null, [text + " · ", el("b", { text: n + (n === 1 ? " step" : " steps") })])])); }
-    function draw(r, isPast) {
-      var track = el("div", { class: "ord-track", "aria-hidden": "true" });
-      ticks.forEach(function (t) { track.appendChild(el("i", { class: "gl", style: "left:" + x(t) + "%" })); });
-      track.appendChild(el("i", { class: "ref", style: "left:" + x(S.G) + "%" }));
-      track.appendChild(el("i", { class: "dot", style: "left:" + x(r.rate) + "%;--c:" + COLORS[r.group] }));
-      var name = el("div", { class: "ord-name" }, [el("span", { class: "key", style: "--c:" + COLORS[r.group], title: r.group }), el("span", null, [el("span", { class: "sys", text: r.sys }), " ", el("span", { class: "step", text: r.step }), r.each ? tag(r.each) : null])]);
-      box.appendChild(el("div", { class: "ord-row" + (isPast ? " past" : "") }, [
-        name, el("div", { class: "ord-num", text: fmt(r.gold) }), el("div", { class: "ord-num", text: dec(r.damage, 2) }), track, el("div", { class: "ord-val", text: fmt(r.rate) })
-      ]));
-    }
-    // folded, the list keeps the dozen rows either side of the line: what was bought last and what comes next
-    var KEEP = 12, fold = !S.orderAll;
-    function more(n, text) {
-      var btn = el("button", { class: "btn ord-more", type: "button", text: text });
-      btn.addEventListener("click", function () { S.orderAll = !S.orderAll; renderOrder(); });
-      box.appendChild(el("div", { class: "ord-fold" }, [btn]));
-    }
-    split("In your build at " + gLabel(S.G) + " per 1%", mine.length);
-    if (fold && mine.length > KEEP) more(mine.length - KEEP, "Show the " + (mine.length - KEEP) + " cheaper steps");
-    (fold ? mine.slice(-KEEP) : mine).forEach(function (r) { draw(r, false); });
-    split("Past your bracket, next to buy first", past.length);
-    (fold ? past.slice(0, KEEP) : past).forEach(function (r) { draw(r, true); });
-    if (fold && past.length > KEEP) more(past.length - KEEP, "Show the " + (past.length - KEEP) + " dearer steps");
-    if (!fold && (mine.length > KEEP || past.length > KEEP)) more(0, "Show only the steps near your bracket");
+    var f = DETAIL[m.group](m, P);
+    if (f.need) kids.push(block("What it takes", f.need));
+    kids.push(block("Where it comes from", [bullets(f.where)]));
+    kids.push(block("How it works", f.how.map(function (t) { return p(t); }).concat([el("p", null, [el("a", { href: "#" + ANCHOR[m.group], text: "The math behind " + (m.group === "Gear drops" ? "gear grades and refining" : m.group.toLowerCase()) + " ↓" })])])));
+    if (f.rest) kids.push(block("The rest of this system", f.rest));
+    return el("div", { class: "detail" }, kids);
   }
+
+  var DETAIL = {
+    "Slot honing": function (m, P) {
+      var need = {}, tries = 0, levels = 0, names = [], tab = null;
+      m.parts.forEach(function (r) {
+        var s = r.sys; tab = M.honeTable(s.kind); names.push(s.name);
+        for (var i = r.from; i < r.to; i++) {
+          var d = s.detail[i];
+          need.stones = (need.stones || 0) + d.stones; need.fusion = (need.fusion || 0) + d.fusion; need.fee = (need.fee || 0) + d.gold;
+          need.juice = (need.juice || 0) + tab.juiceQty[i] * d.juiced; tries += d.tries; levels++;
+        }
+      });
+      var stone = tab.stone === "destruction" ? "Destruction Stone of Life" : "Guardian Stone of Life", juice = tab.juice === "ember" ? "Great Ember" : "Great Needle";
+      var list = [[stone, need.stones, P.stone[tab.stone], need.stones * P.stone[tab.stone]], ["Lumenter fusion material", need.fusion, P.fusion, need.fusion * P.fusion]];
+      if (need.juice > 0.05) list.push([juice + " (booster)", need.juice, P.juice[tab.juice], need.juice * P.juice[tab.juice]]);
+      list.push(["Honing fee, gold", null, null, need.fee]);
+      var s0 = m.parts[0].sys, rest = restOf(s0, m.parts[0].to);
+      return {
+        need: [mats(list, "On average: " + plural(levels, "level") + (m.n > 1 ? " across " + names.join(", ") : "") + ", about " + dec(tries, 1) + " tries. Luck moves it either way; the pity bar caps the worst case."),
+          p("The booster is counted on the tries where its dose costs less than the try it saves" + (need.juice > 0.05 ? "." : ": at these prices that is none of them."), "note")],
+        where: [
+          "Stones of Life, fusion material and boosters are all sold on the Market; that is the price used here.",
+          "Bound Stones of Life come from Adventurer Requests (five a day) and raid clears, and spend before any gold does.",
+          "The fee is paid in gold on every try, successful or not."
+        ],
+        how: [
+          "Honing now belongs to the slot, not the piece: it stays when the gear in the slot changes. Eight slots take it, each to +25.",
+          "A level does not add to the piece. It adds amplification to one shared pool, and the pool multiplies your whole base attack by 1 + amplification ÷ 14,000. That is why a level on armour is worth nearly what the same level on the weapon is.",
+          "Each try has the listed chance; failed tries fill a pity bar and the next try is certain once it is full."
+        ],
+        rest: rest && rest.d > 0.01 ? [p(s0.name + " from " + s0.options[m.parts[0].to].label + " to +25 is " + fmt(rest.gold) + " more gold for " + pct(rest.d) + ", " + rate(rest.gold, rest.d) + " a percent on average. The last levels carry most of that.")] : null
+      };
+    },
+
+    "Refining": function (m, P) {
+      var s = m.parts[0].sys, steps = 0, names = [];
+      m.parts.forEach(function (r) { steps += r.to - r.from; names.push(r.sys.name); });
+      var list = [["Unrefined spare, same slot, " + GRADE_NAME[s.grade], steps, null, null], ["Refining fee, gold", steps, s.fee, steps * s.fee]];
+      var from = GAME.raids.list.filter(function (r) { return r.loot[s.grade]; }).map(function (r) { return r.raid + " " + r.difficulty + " (" + r.loot[s.grade] + "%)"; });
+      return {
+        need: [mats(list, plural(steps, "refine") + (m.n > 1 ? " across " + names.join(", ") : "") + ". Each one feeds the piece an unrefined copy of itself."),
+          s.fee ? null : p(GAME.gear.refineFee.silverNote, "note")].filter(Boolean),
+        where: [
+          "The spare cannot be bought: it has to drop. " + (from.length ? GRADE_NAME[s.grade] + " pieces are in the bonus loot of " + from.join(", ") + "." : "No raid lists " + GRADE_NAME[s.grade] + " pieces in its bonus loot: they come from the transfer only."),
+          "Belgardin drops weapons and armour, Serca drops accessories, Horizon Cathedral drops both.",
+          "Keep every unrefined duplicate of a slot you wear until that slot is at refine 5."
+        ],
+        how: [
+          "Every piece refines five times. A refine is +5 item level on that piece, which multiplies its weapon power or main stat by 1.02834.",
+          "On Ancient gear each refine also opens one refine line on the piece, five in all, which is where tuning stones go.",
+          "A grade is 25 item levels, the same as five refines: a fully refined piece equals an unrefined piece one grade up."
+        ],
+        rest: null
+      };
+    },
+
+    "Refine lines": function (m, P) {
+      var r = m.parts[0], s = r.sys, a = s.options[r.from], b = s.options[r.to], LN = GAME.gear.lines;
+      var n = s.count * (b.rerolls - a.rerolls), w = s.pieceClass === "weaponTypes", fee = LN.rerollGold[s.pieceClass], shop = LN.stoneShop.stonesOfLifeEach * (w ? P.stone.destruction : P.stone.guardian);
+      var cap = LN.stoneShop.weeklyCap, week = w ? cap.weapon + cap.treasure : cap.armor + cap.accessory;
+      return {
+        need: [mats([
+          [(w ? "Weapon and treasure" : "Armour and accessory") + " tuning stones", n, shop, n * shop],
+          ["Reroll fee, gold", n, fee, n * fee]
+        ], "On average, over the " + s.count + " lines of this kind your Ancient pieces hold once refined: reroll each until it shows " + b.label + ", " + dec(b.rerolls, 1) + " rerolls a line."),
+          p("With stones you already hold, only the fee is gold: " + fmt(n * fee) + ", " + rate(n * fee, m.d) + " a percent. The shop sells " + week + " of these stones a week, so this is about " + plural(Math.ceil(n / week), "week") + " of shop stones.", "note")],
+        where: [
+          "Tuning stones cannot be traded. Free ones come from Adventurer Requests, the weekly Guardian Frontier reward and raid clears.",
+          "The growth material shop sells them for 1,000 Stones of Life each: 5 weapon and 5 treasure stones a week for Destruction Stones, 15 armour and 15 accessory stones for Guardian Stones. That is the gold price used here.",
+          "Tier 5 accessories arrive with the Charnier raid and start their lines from nothing: hold accessory stones if that is close."
+        ],
+        how: [
+          "An Ancient piece opens one line per refine, five a piece. Lines 1, 2 and 4 roll from one table and lines 3 and 5 from another.",
+          "A tuning stone rerolls one line; you keep the old roll or take the new one. Rolling until a line meets a floor costs (1 − chance) ÷ chance rerolls on average.",
+          "Weapon power, flat attack and main stat go into base attack; Maximization and Proficiency go into their own row of the formula."
+        ],
+        rest: null
+      };
+    },
+
+    "Infusion": function (m, P) {
+      var INF = GAME.infusion, list = [], names = [], s = m.parts[0].sys, r0 = m.parts[0], a = s.options[r0.from], b = s.options[r0.to];
+      var n = a.si === b.si ? b.infusions - a.infusions : b.infusions, k = m.parts.length, treasure = s.infKind === "treasure";
+      m.parts.forEach(function (r) { names.push(r.sys.name); });
+      if (a.si !== b.si) {
+        var market = s.slot.replace(/\d$/, "");
+        list.push([cap(market) + " scroll, grade " + b.scroll, k, P.scroll[market][b.scroll], k * P.scroll[market][b.scroll]]);
+        list.push(["Pheons, " + INF.scrolls.pheonFee + " a scroll", k * INF.scrolls.pheonFee, P.pheon, k * INF.scrolls.pheonFee * P.pheon]);
+      }
+      if (n) {
+        list.push([(treasure ? "Treasure" : "Accessory") + " cores, " + INF.coresPerInfusion + " an infusion", k * n * INF.coresPerInfusion, P.core[s.infKind], k * n * INF.coresPerInfusion * P.core[s.infKind]]);
+        list.push(["Infusion fee, gold", k * n, INF.goldPerInfusion[s.infKind], k * n * INF.goldPerInfusion[s.infKind]]);
+      }
+      var def = a.si !== b.si ? INF.scrolls.accessory[b.scroll] : null;
+      return {
+        need: [mats(list, (k > 1 ? names.join(", ") + ": " : "") + (a.si !== b.si ? "the scroll sets the slot to rank " + def.rank + " with its three lines" + (n ? ", then " + plural(n, "infusion") + " each" : "") : plural(n, "infusion") + (k > 1 ? " each" : "")) +
+          ". Average rank " + dec(a.meanRank, 1) + " → " + dec(b.meanRank, 1) + "."),
+          a.si !== b.si && a.scroll ? p("The scroll replaces what the slot holds now (your grade " + a.scroll + " scroll" + (a.infusions ? " and " + plural(a.infusions, "infusion") : "") + "). Nothing of that comes back, and the plan has counted it.", "note") : null,
+          n ? p("The infusion count is where the next rank's average falls. Rank and lines are both luck: stop early if you land it, and save a set the moment it beats what you hold.", "note") : null].filter(Boolean),
+        where: [
+          treasure ? "Treasure cores are sold on the Market and come from Adventurer Requests and raids." : "Accessory cores are sold on the Market and come from Adventurer Requests and raids.",
+          s.slot === "halidom" || s.slot === "bracelet" ? "No scrolls exist for this slot: rolling is the only way." :
+            s.slot === "sigil" ? "A sigil scroll only comes from an old bracelet in the transfer and cannot be traded." :
+            "Scrolls are made from Tier 4 accessories and sold on the Market; using one costs " + INF.scrolls.pheonFee + " Pheons. Grade 1 is the best.",
+          "Progress belongs to the slot and stays when the item in it changes."
+        ],
+        how: [
+          "Eight slots take infusion. One infusion costs " + INF.coresPerInfusion + " cores and a fee and does two things: it adds experience toward the slot's rank, 1 to 11, with a small chance to jump a rank, and it rolls three new lines that you may save over the old three.",
+          "Rank multiplies whatever the saved lines give, by 0.85 + 0.15 × rank. Lines are Skill Power, Skill Damage, flat attack or main stat, each in five grades.",
+          "A scroll skips the rolling: it sets a rank and three fixed lines at once. Up to about grade 4 it costs less than the infusions it replaces."
+        ],
+        rest: null
+      };
+    },
+
+    "Skill gems": function (m, P) {
+      var s = m.parts[0].sys, r = m.parts[0], a = s.options[r.from], b = s.options[r.to], n = m.parts.length;
+      var list = [["Level " + b.level + " gem", n, P.gem[b.level], n * P.gem[b.level]]];
+      if (a.level) list.push(["Sell back: level " + a.level + " gem", n, -P.gem[a.level], -n * P.gem[a.level]]);
+      var rest = restOf(s, r.to);
+      return {
+        need: [mats(list, "Bought at the level and the old gem sold. Fusing your own instead takes three of a level for one of the next."),
+          p("Selling pays a market fee the plan does not count; fusing spare gems you hold avoids it.", "note")],
+        where: [
+          "Gems are tradable: the Market, or fuse three of a level into one of the next (two level 11 make a level 12).",
+          "Tier 4 gems kept their level in the transfer and became Luminous gems.",
+          "Gems are the only purchase here that sells back."
+        ],
+        how: [
+          "Eleven gems. Each adds attack percent to base attack and its own share of the gem row in the formula, so a gem counts whatever skill it sits on.",
+          "A level is worth about the same half percent every time and costs three times the last, so gold per 1% triples each level."
+        ],
+        rest: rest && rest.d > 0.01 ? [p("One gem from level " + b.level + " to 12 is " + fmt(rest.gold) + " more gold for " + pct(rest.d) + ".")] : null
+      };
+    },
+
+    "Relic books": function (m, P) {
+      var r = m.parts[0], s = r.sys, per = GAME.engravings.booksPerStep, n = (r.to - r.from) * per, rest = restOf(s, r.to);
+      return {
+        need: [mats([[s.name + " relic engraving book", n, P.book[s.name], n * P.book[s.name]]], "Five books a step, twenty to finish an engraving.")],
+        where: [
+          "Relic engraving books are tradable and sold on the Market.",
+          "Every damage engraving gains the same per step, so the cheapest book is always the best buy: " + M.given.engravings.slice().sort(function (x, y) { return P.book[x] - P.book[y]; })[0] + " at these prices."
+        ],
+        how: [
+          "Each engraving is its own row in the Combat Power formula: 1,500 bp, plus 75 bp for every five relic books, plus 75 bp for every level of its slot.",
+          "Slot levels come from Engraving Manuals, which are not tradable. They are in the no-gold list below."
+        ],
+        rest: rest && rest.d > 0.01 ? [p("The remaining " + (GAME.engravings.steps - r.to) * per + " books are " + fmt(rest.gold) + " for " + pct(rest.d) + ".")] : null
+      };
+    },
+
+    "Ark Grid": function (m, P) {
+      var r = m.parts[0], s = r.sys, a = s.options[r.from], b = s.options[r.to], rest = restOf(s, r.to);
+      function nodes(o) { return o.nodes.attack + " / " + o.nodes.additional + " / " + o.nodes.boss; }
+      return {
+        need: [facts([["Side-node levels", nodes(a) + " → " + nodes(b) + " (attack / additional damage / boss damage)"], ["Astrogems, gold", fmt(m.gold) + " on average"]]),
+          p("Ark Grid costs are the site's NA astrogem figures for reaching each band from nothing, scaled by the Ark Grid setting under Other. Your own nodes are placed between bands by what they are worth, so read this one as a rough figure.", "note")],
+        where: [
+          "Astrogems are tradable: the Market, or cut your own from Ark Grid gems (Adventurer Requests hand those out).",
+          "Cores drop and are not bought; the page takes six Relic cores as given."
+        ],
+        how: [
+          "Astrogems set in the grid add points to three side nodes: attack power, additional damage and boss damage, each to level 120.",
+          "Each node is its own row in the formula, so the three multiply. The bands (B, B+, A- and on) are the grades the site's astrogem calculator gives a grid."
+        ],
+        rest: rest && rest.d > 0.01 ? [p("From " + b.label + " to S is " + fmt(rest.gold) + " more for " + pct(rest.d) + ".")] : null
+      };
+    },
+
+    "Gear drops": function (m) {
+      var ev = m.event, r = ev.raid, names = m.slots.map(function (s) { return PL.SLOT_NAME[s]; });
+      var loot = Object.keys(r.loot).map(function (g) { return GRADE_NAME[g] + " " + r.loot[g] + "%"; }).join(", ");
+      return {
+        need: [facts([["Pieces replaced", names.join(", ")], ["New grade", GRADE_NAME[ev.grade] + ", unrefined (item level " + GAME.gear.gradeItemLevel[ev.grade] + ")"], ["Gold", "none: clears and time"]]),
+          p("This is the plan's guess at what " + ev.label + " hands you: its bonus loot is " + loot + ", and " + GRADE_NAME[ev.grade] + (ev.late ? " is counted one step after the raid opens, as the less likely grade." : " is the most likely.") + " Which slots a raid fills is published only as \"gear\" and \"accessories\". Turn \"Gear from the raids you open\" off to plan without it.", "note")],
+        where: [
+          r.raid + " " + r.difficulty + ", entry " + full(r.cp) + " Combat Power, " + full(r.gold) + " gold a week.",
+          "The clear drops pieces; the paid bonus loot rolls a grade at the odds above. Odds of the clear's own drops are not published.",
+          "A new piece arrives unrefined. The slot keeps its honing and its infusion."
+        ],
+        how: [
+          "Gear has six grades, 25 item levels apart: Uncommon 1675, Rare 1700, Epic 1725, Legendary 1750, Relic 1775, Ancient 1800. Each 5 item levels multiplies the piece's stat by 1.02834.",
+          "Only Ancient pieces open refine lines.",
+          "Gear cannot be bought, which is why a character's Combat Power is capped by the raids it can enter."
+        ],
+        rest: null
+      };
+    }
+  };
+
+  // ---- what costs no gold ----
+
+  function renderFree() {
+    var st = C.sol.state, base = C.sol.ln, rows = [];
+    function gain(f) { var c = M.cloneState(st); f(c); return 100 * (M.lnCP(c) - base); }
+    var E = GAME.engravings, top = E.slotLevels;
+    var dSlots = gain(function (c) { c.slotLevels = c.slotLevels.map(function () { return top; }); });
+    var manuals = 0; S.char.slotLevels.forEach(function (L) { for (var i = L; i < top; i++) manuals += E.manualsPerSlotLevel[i]; });
+    rows.push({ cells: ["Engraving slots to level " + top, dSlots > 0.005 ? pct(dSlots, 1) : "done", { t: dSlots > 0.005 ? "About " + full(manuals) + " Engraving Manuals and silver. Manuals are untradable: 15 to 25 a week from Adventurer Requests. Put every one into a slot." : "All five slots are at level " + top + ".", cls: "l" }] });
+
+    var LN = GAME.gear.lines, fee = 0, stones = 0, lst = M.cloneState(st);
+    P2.LINE_CLASSES.forEach(function (lc) {
+      var s = C.byId["line:" + lc.id]; if (!s || s.options.length < 2 || s.start >= 1) return;
+      var n = M.lineCounts(st.gear)[lc.id], o = s.options[1];
+      s.apply(lst, o); stones += n * o.rerolls; fee += n * o.rerolls * LN.rerollGold[lc.pieceClass];
+    });
+    var dLines = 100 * (M.lnCP(lst) - base);
+    rows.push({ cells: ["Free tuning stones on open refine lines", dLines > 0.005 ? pct(dLines, 1) : "—", { t: dLines > 0.005 ? "Reroll every open line to any damage line: about " + full(stones) + " stones and " + fmt(fee) + " gold in fees. Stones come from Adventurer Requests, the Guardian Frontier and raids." : "Refine lines open on Ancient pieces as they are refined. This character has none open that still sit as rolled.", cls: "l" }] });
+
+    var dRef = gain(function (c) { for (var s in c.gear) c.gear[s] = { grade: c.gear[s].grade, refine: GAME.gear.maxRefine }; });
+    var todo = 0; PL.SLOTS.forEach(function (s) { todo += GAME.gear.maxRefine - S.char.gear[s].refine; });
+    rows.push({ cells: ["Refine every piece to 5", dRef > 0.005 ? pct(dRef, 1) : "done", { t: dRef > 0.005 ? plural(todo, "spare piece") + " of the right slot and grade, which only drop. " + (S.refine ? "The plan counts these at their fee." : "Left out of the plan: you turned refining off.") : "Every piece is at refine 5.", cls: "l" }] });
+
+    var empty = PL.INFUSE.filter(function (s) { return !S.char.inf[s].scroll && !S.char.inf[s].n; });
+    rows.push({ cells: ["Scrolls from the transfer", S.ledger ? "counted" : "—", { t: S.ledger ? "Every accessory and the best bracelet became a scroll in the mail. The page has already applied them; in game, use them before buying anything." + (empty.length ? " Empty: " + empty.map(function (s) { return PL.SLOT_NAME[s].toLowerCase(); }).join(", ") + "." : "") : "A fresh character has none.", cls: "l" }] });
+    rows.push({ cells: ["Bound materials", "—", { t: "Adventurer Requests (five a day) hand out Stones of Life, cores, tuning stones, gems and bound gold. They cover much of the first tiers, so read those tiers' gold as a ceiling.", cls: "l" }] });
+    put("free-table", table(["What", "Worth", { t: "What it takes", cls: "l" }], rows, "On " + who().replace(/^A /, "a ") + " as it stands."));
+  }
+
+  // ───────────────────────── the math sections ─────────────────────────
 
   // ---- combat power ----
 
   function renderCP() {
-    var p = C.parts, CPg = GAME.combatPower;
-    $("cp-sub").textContent = "The build at " + gLabel(S.G) + " per 1%, term by term. Item level " + p.itemLevel + ", engraving slots at " + S.slots + ".";
+    var q = C.parts, CPg = GAME.combatPower;
+    $("cp-sub").textContent = who() + ", term by term. Average item level " + trim(q.itemLevel, 1) + ".";
     function x(v) { return "×" + dec(v, 3); }
     var rows = [
-      { cells: ["Main stat", full(p.ms), ""] },
-      { cells: ["Weapon power" + (p.wpPct ? ", +" + dec(p.wpPct, 1) + "% from lines" : ""), full(p.wp * (1 + p.wpPct / 100)), ""] },
-      { cells: ["√(main stat × weapon power ÷ 6)", full(p.raw), ""] },
-      { cells: ["Flat attack", full(p.flat), ""] },
-      { cells: ["Amplification", full(p.amp), x(1 + p.amp / CPg.ampPerUnit)] },
-      { cells: ["Attack %", dec(p.atkPct, 2) + "%", x(1 + p.atkPct / 100)] },
-      { cls: "total", cells: ["Base attack", full(p.baseAttack), ""] }
+      { cells: ["Main stat", full(q.ms), ""] },
+      { cells: ["Weapon power" + (q.wpPct ? ", +" + dec(q.wpPct, 1) + "% from lines" : ""), full(q.wp * (1 + q.wpPct / 100)), ""] },
+      { cells: ["√(main stat × weapon power ÷ 6)", full(q.raw), ""] },
+      { cells: ["Flat attack", full(q.flat), ""] },
+      { cells: ["Amplification", full(q.amp), x(1 + q.amp / CPg.ampPerUnit)] },
+      { cells: ["Attack %", dec(q.atkPct, 2) + "%", x(1 + q.atkPct / 100)] },
+      { cls: "total", cells: ["Base attack", full(q.baseAttack), ""] }
     ];
-    p.rows.forEach(function (r, i) { rows.push({ cls: i ? null : "sep", cells: [r.name, full(r.bp) + " bp", x(1 + r.bp / 1e4)] }); });
+    q.rows.forEach(function (r, i) { rows.push({ cls: i ? null : "sep", cells: [r.name, full(r.bp) + " bp", x(1 + r.bp / 1e4)] }); });
     rows.push({ cls: "dim", cells: ["Given: stats, cards, six cores", "", x(M.givenFactor())] });
-    rows.push({ cls: "total", cells: ["Combat Power", full(p.cp), ""] });
+    if (S.cpActual > 0) {
+      rows.push({ cls: "total", cells: ["The page's sum", full(q.cp), ""] });
+      rows.push({ cls: "dim", cells: ["Scaled to the figure you entered", "", x(C.scale)] });
+    }
+    rows.push({ cls: "total", cells: ["Combat Power", full(q.cp * C.scale), ""] });
     put("cp-parts", table(["Term", "Value", "Factor"], rows));
 
     var more = [
-      ["+100 amplification", worth(p, "amp", 100)],
-      ["+1% attack", worth(p, "atk", 1)],
-      ["+1,000 flat attack", worth(p, "flatAttack", 1000)],
-      ["+1% weapon power", worth(p, "weaponPowerPct", (100 + p.wpPct) * 0.01)],
-      ["+1% main stat", worth(p, "mainStat", p.ms * 0.01)],
-      ["+100 bp in the gem row", worth(p, "gemBp", 100)],
-      ["+100 bp in the infusion row", worth(p, "lineBp", 100)],
-      ["+75 bp on one engraving", worth(p, "engBp", 75)]
+      ["+100 amplification", worth(q, "amp", 100)],
+      ["+1% attack", worth(q, "atk", 1)],
+      ["+1,000 flat attack", worth(q, "flatAttack", 1000)],
+      ["+1% weapon power", worth(q, "weaponPowerPct", (100 + q.wpPct) * 0.01)],
+      ["+1% main stat", worth(q, "mainStat", q.ms * 0.01)],
+      ["+100 bp in the gem row", worth(q, "gemBp", 100)],
+      ["+100 bp in the infusion row", worth(q, "lineBp", 100)],
+      ["+75 bp on one engraving", worth(q, "engBp", 75)]
     ];
     put("cp-next", table(["One more of", "Worth, D"], more.map(function (m) { return { cells: [m[0], dec(m[1], 3)] }; })));
   }
@@ -520,11 +809,11 @@
   }
 
   function renderHoning() {
-    var series = honeSeries();
+    var series = honeSeries(), ref = C.next ? C.next.rate : null;
     var leg = clear($("hone-legend"));
     series.forEach(function (s) { leg.appendChild(el("li", null, [el("i", { class: "line-key", style: "--c:" + s.color }), s.name])); });
-    leg.appendChild(el("li", null, [el("i", { class: "line-key", style: "--c:var(--muted);border-top-style:dashed;width:22px" }), "your bracket, " + gLabel(S.G)]));
-    lineChart($("hone-chart"), series);
+    if (ref) leg.appendChild(el("li", null, [el("i", { class: "line-key", style: "--c:var(--muted);border-top-style:dashed;width:22px" }), "your next purchase, " + fmt(ref) + " a percent"]));
+    lineChart($("hone-chart"), series, ref);
 
     Array.prototype.forEach.call($("hone-tabs").querySelectorAll("button"), function (b) { b.setAttribute("aria-pressed", String(b.dataset.k === S.honeKind)); });
     var cur = series.filter(function (s) { return s.kind === S.honeKind; })[0], tab = M.honeTable(cur.kind), prev = 0;
@@ -533,23 +822,23 @@
       prev = tab.ampTotal[i];
       var share = d.juiced / d.tries;
       return {
-        cls: i + 1 === cur.pick ? "here" : (i + 1 > cur.pick ? "dim" : null),
-        cells: [{ node: nm("+" + (i + 1), i + 1 === cur.pick) }, trim(tab.ratePct[i], 1) + "%", full(d.perTry) + " + " + full(d.juice), dec(plain.tries, 2) + " → " + dec(d.tries, 2),
+        cls: i + 1 === cur.pick ? "here" : (i + 1 < cur.pick ? "dim" : null),
+        cells: [{ node: nm("+" + (i + 1), i + 1 === cur.pick, "you are here") }, trim(tab.ratePct[i], 1) + "%", full(d.perTry) + " + " + full(d.juice), dec(plain.tries, 2) + " → " + dec(d.tries, 2),
           share > 0.995 ? "every try" : share < 0.005 ? "none" : Math.round(share * 100) + "%", fmt(d.cost), "+" + amp, dec(st.damage, 2), rate(st.gold, st.damage)]
       };
     });
     put("hone-table", table(["Level", "Rate", "Try + dose", "Tries", "Boosted", "Level", "Amp.", "D", "Gold per 1%"], rows,
-      cur.name + ": stones are " + (tab.stone === "destruction" ? "Destruction" : "Guardian") + " Stones of Life, the booster is the Great " + (tab.juice === "ember" ? "Ember" : "Needle") +
+      cur.name + (cur.kind === "armor" ? " (your helmet slot shown)" : "") + ": stones are " + (tab.stone === "destruction" ? "Destruction" : "Guardian") + " Stones of Life, the booster is the Great " + (tab.juice === "ember" ? "Ember" : "Needle") +
       ". Try, dose and level are gold; tries are without the booster → as bought.", "dense"));
   }
 
-  /** Gold per 1% by level, one line a slot kind, log scale, with a crosshair that reads all three. */
-  function lineChart(host, series) {
+  /** Gold per 1% by level, one line a slot kind, log scale, with a crosshair that reads all three; `ref` draws a dashed line at that rate. */
+  function lineChart(host, series, ref) {
     var NS = "http://www.w3.org/2000/svg", W = 760, H = 300, L = 54, R = 14, T = 12, B = 36;
     function sv(tag2, attrs) { var e = document.createElementNS(NS, tag2); for (var k in attrs) e.setAttribute(k, attrs[k]); return e; }
     var lo = Infinity, hi = 0;
     series.forEach(function (s) { s.steps.forEach(function (st) { var r = st.gold / st.damage; if (isFinite(r)) { lo = Math.min(lo, r); hi = Math.max(hi, r); } }); });
-    lo = Math.min(lo, S.G); hi = Math.max(hi, S.G);
+    if (ref) { lo = Math.min(lo, ref); hi = Math.max(hi, ref); }
     var a = Math.log10(lo) - 0.15, z = Math.log10(hi) + 0.15;
     function X(i) { return L + (W - L - R) * i / 24; }
     function Y(v) { return T + (H - T - B) * (1 - (Math.log10(v) - a) / (z - a)); }
@@ -564,7 +853,7 @@
       var tx = sv("text", { class: "ax-t", x: X(lv - 1), y: H - B + 16, "text-anchor": "middle" }); tx.textContent = "+" + lv; svg.appendChild(tx);
     });
     var ttl = sv("text", { class: "ax-title", x: (L + W - R) / 2, y: H - 4, "text-anchor": "middle" }); ttl.textContent = "Honing level"; svg.appendChild(ttl);
-    svg.appendChild(sv("line", { class: "refline", x1: L, x2: W - R, y1: Y(S.G), y2: Y(S.G) }));
+    if (ref) svg.appendChild(sv("line", { class: "refline", x1: L, x2: W - R, y1: Y(ref), y2: Y(ref) }));
     series.forEach(function (s) {
       var d = s.steps.map(function (st, i) { return (i ? "L" : "M") + X(i).toFixed(1) + " " + Y(st.gold / st.damage).toFixed(1); }).join(" ");
       var path = sv("path", { class: "series", d: d }); path.style.stroke = s.color; svg.appendChild(path);
@@ -608,48 +897,50 @@
   // ---- refining ----
 
   function renderRefining() {
-    var s = C.byId.refine, pick = C.sol.pick.refine, steps = M.steps(s, C.sol), cum = 0;
-    var gradeName = S.grade[0].toUpperCase() + S.grade.slice(1);
-    var rows = s.options.map(function (o, r) {
-      var gs = M.gearStats(r), st = r ? steps[r - 1] : null;
-      if (st) cum += st.damage;
-      return { cls: r === pick ? "here" : null, cells: [{ node: nm("Refine " + r, r === pick) }, gs.itemLevel, full(gs.wp), full(gs.ms), fmt(o.cost), r ? dec(cum, 2) : "—", st ? rate(st.gold, st.damage) : "—"] };
+    var st = C.sol.state, rows = PL.SLOTS.map(function (slot) {
+      var s = C.refSys[slot], pc = S.char.gear[slot], cur = s.start, last = s.options.length - 1;
+      var next = cur < last ? M.gainOf(s, M.cloneState(st), cur, cur + 1) : 0, all = cur < last ? M.gainOf(s, M.cloneState(st), cur, last) : 0;
+      return { cells: [PL.SLOT_NAME[slot], { t: GRADE_NAME[pc.grade], cls: "l" }, pc.refine, M.pieceLevel(pc), s.fee ? full(s.fee) : "silver", cur < last ? dec(next, 2) : "—", cur < last && s.fee ? rate(s.fee, next) : "—", cur < last ? dec(all, 2) : "done"] };
     });
-    put("refine-table", table(["Step", "Item level", "Weapon power", "Main stat", "Fees so far", "D so far", "Gold per 1%"], rows,
-      gradeName + " gear, all 16 pieces refined together, beside your build."));
+    put("refine-table", table(["Piece", { t: "Grade", cls: "l" }, "Refine", "Item level", "Fee a refine", "Next refine, D", "Gold per 1%", "To refine 5, D"], rows,
+      "Your sixteen pieces as they stand. A weapon-type piece carries weapon power and an armour or accessory piece main stat, so one refine is worth different amounts on each.", "dense"));
   }
 
   // ---- refine lines ----
 
   function renderLines() {
-    var p = C.parts, LN = GAME.gear.lines, rows = [];
+    var q = C.parts, LN = GAME.gear.lines, rows = [];
     [["weaponTypes", "Weapon, vambrace, halidom, sigil"], ["others", "Armour, belt, accessories, bracelet"]].forEach(function (pc) {
       ["A", "B"].forEach(function (pos) {
         rows.push({ head: pc[1] + " · lines " + LN.positions[pos].join(", ") });
         var junk = 100;
         Object.keys(LN[pos]).forEach(function (kind) {
-          var v = LN[pos][kind][pc[0]], pct = kind === "weaponPowerPct";
-          function show(x) { return pct ? trim(x, 2) + "%" : full(x); }
+          var v = LN[pos][kind][pc[0]], isPct = kind === "weaponPowerPct";
+          function show(x) { return isPct ? trim(x, 2) + "%" : full(x); }
           junk -= LN[pos][kind].chancePct;
           rows.push({ cells: [LINE_KIND[kind], LN[pos][kind].chancePct + "%", show(v[0]) + " to " + show(v[1]), show(v[2]),
-            dec(worth(p, kind, v[0]), 3) + " to " + dec(worth(p, kind, v[1]), 3), dec(worth(p, kind, v[2]), 3)] });
+            dec(worth(q, kind, v[0]), 3) + " to " + dec(worth(q, kind, v[1]), 3), dec(worth(q, kind, v[2]), 3)] });
         });
         rows.push({ cls: "dim", cells: ["No damage", junk + "%", "", "", "0", ""] });
       });
     });
     put("line-odds", table(["Line", "Chance", "Range", "Flash", "Worth, D", "Flash, D"], rows));
 
-    if (S.grade !== "ancient") { put("line-floors", el("p", { class: "loading", text: "Refine lines open on Ancient gear only. Switch the gear grade to Ancient to price them." })); return; }
+    var total = 0; P2.LINE_CLASSES.forEach(function (lc) { total += C.byId["line:" + lc.id].count; });
+    if (!total) { put("line-floors", el("p", { class: "loading", text: "Refine lines open on Ancient gear only, and this character wears none yet. The table fills in once a piece is Ancient." })); return; }
+    // priced beside the character with every Ancient piece refined, so each line counted is open
+    var st = M.cloneState(C.sol.state);
+    if (S.refine) for (var slot in st.gear) if (st.gear[slot].grade === "ancient") st.gear[slot].refine = GAME.gear.maxRefine;
     var fr = [];
     P2.LINE_CLASSES.forEach(function (lc) {
       var s = C.byId["line:" + lc.id], fee = LN.rerollGold[lc.pieceClass], pick = C.sol.pick[s.id];
-      fr.push({ head: lc.id + " · " + lc.count + " lines" });
+      if (!s.count) return;
+      fr.push({ head: lc.id + " · " + s.count + " lines" });
       s.options.forEach(function (o, i) {
-        // as rolled, any damage line, the build's own floor and the highest floor on offer
         if (i > 1 && i !== pick && i !== s.options.length - 1) return;
-        var name = el("span", null, [o.label]); if (i === pick) name.appendChild(tag("your stop", true));
+        var name = el("span", null, [o.label]); if (i === pick) name.appendChild(tag("you are here", true));
         if (!i) { fr.push({ cls: i === pick ? "here" : null, cells: [{ node: name }, "100%", "0", "0", "—", "—", "—"] }); return; }
-        var d = M.gainOf(s, M.cloneState(C.sol.state), 0, i), n = lc.count * o.rerolls;
+        var d = M.gainOf(s, M.cloneState(st), 0, i), n = s.count * o.rerolls;
         fr.push({ cls: i === pick ? "here" : null, cells: [{ node: name }, dec(o.pKeep * 100, 1) + "%", dec(o.rerolls, 1), full(n), dec(d, 2), rate(n * fee, d), rate(o.cost, d)] });
       });
     });
@@ -661,9 +952,34 @@
 
   // ---- infusion ----
 
+  function infText(o) {
+    var a = [o.label.replace(/ \+ .*$/, "")];
+    if (o.infusions) a.push(full(o.infusions) + " infusion" + (o.infusions === 1 ? "" : "s"));
+    return a.join(" + ");
+  }
+  /** From what the slot holds: every way on from here that no cheaper way beats, cheapest first. */
+  function waysFrom(s) {
+    var st = M.cloneState(C.sol.state), cur = s.start, pts = [{ j: cur, gold: 0, d: 0 }];
+    s.options.forEach(function (o, j) {
+      if (j === cur) return;
+      var gold = s.move(cur, j); if (!(gold >= 0)) return;
+      pts.push({ j: j, gold: gold, d: M.gainOf(s, st, cur, j) });
+    });
+    pts.sort(function (a, b) { return a.gold - b.gold || b.d - a.d; });
+    var hull = [];
+    pts.forEach(function (q) {
+      if (hull.length && q.d <= hull[hull.length - 1].d + 0.005) return;
+      while (hull.length > 1) {
+        var a = hull[hull.length - 2], b = hull[hull.length - 1];
+        if ((b.gold - a.gold) * (q.d - b.d) >= (q.gold - b.gold) * (b.d - a.d)) hull.pop(); else break;
+      }
+      hull.push(q);
+    });
+    return hull;
+  }
+
   function renderInfusion() {
     var INF = GAME.infusion, P = S.prices;
-    // one line
     function five(a, f) { return a.map(f).join(" / "); }
     var rows = ["skillPower", "skillDamage", "flatAttack", "mainStat"].map(function (k) {
       function vals(kind) {
@@ -676,7 +992,6 @@
     put("inf-lines", table(["One line rolls", "Chance", "Halidom or sigil, by grade", "Accessory or bracelet, by grade"], rows,
       "Grades lowest to highest roll at " + INF.gradePct.join(" / ") + "%. Three lines a roll: " + dec(Math.pow(INF.kindPct.none / 100, 3) * 100, 1) + "% of rolls are three blanks."));
 
-    // the rank
     var per = { treasure: INF.coresPerInfusion * P.core.treasure + INF.goldPerInfusion.treasure, accessory: INF.coresPerInfusion * P.core.accessory + INF.goldPerInfusion.accessory };
     var run = 0;
     var rr = M.rankSteps().map(function (r) {
@@ -686,34 +1001,40 @@
     put("inf-rank", table(["Rank", "XP / an infusion", "Jump", "At most", "Average", "From rank 1", "Gold, halidom", "Gold, accessory"], rr,
       "Infusions a rank takes at most and on average, then the running average from rank 1 and its gold. One infusion is " + full(per.treasure) + " gold on the halidom and sigil and " + full(per.accessory) + " on an accessory or the bracelet at your prices.", "dense"));
 
-    // the ways
     Array.prototype.forEach.call($("inf-tabs").querySelectorAll("button"), function (b) { b.setAttribute("aria-pressed", String(b.dataset.k === S.infSlot)); });
-    var s = C.byId["inf:" + S.infSlot], pick = C.sol.pick[s.id], fr = M.frontier(s, C.sol);
-    var ways = fr.map(function (pt, i) {
-      return { cls: pt.index === pick ? "here" : null, cells: [{ node: nm(i ? infText(pt.option).split(" · ")[0] : "untouched", pt.index === pick) }, fmt(pt.gold), dec(pt.option.meanRank, 1), dec(pt.damage, 2), i ? rate(pt.stepGold, pt.stepDamage) : "—"] };
+    var s = C.byId["inf:" + S.infSlot], hull = waysFrom(s);
+    var ways = hull.map(function (pt, i) {
+      var o = s.options[pt.j], prev = hull[i - 1];
+      return { cls: i ? null : "here", cells: [{ node: nm(infText(o), !i, "you are here") }, i ? fmt(pt.gold) : "—", dec(o.meanRank, 1), i ? dec(pt.d, 2) : "—", i ? rate(pt.gold - prev.gold, pt.d - prev.d) : "—"] };
     });
-    put("inf-ways", table(["Way", "Gold from empty", "Rank", "D", "Gold per 1% over the row above"], ways, "One slot from empty, beside your build: each row is the best use of that much gold."));
+    put("inf-ways", table(["Way", "Gold from here", "Rank", "D over today", "Gold per 1% over the row above"], ways,
+      "Your " + s.name.toLowerCase() + " slot from what it holds: each row is the best use of that much gold. A bought scroll replaces the one in the slot."));
 
     var market = S.infSlot.replace(/\d$/, "");
-    if (!P.scroll[market]) { put("inf-scrolls", el("p", { class: "note", text: "No scrolls exist for this slot: rolling is the only way." })); return; }
-    var short = { skillPower: "SP", skillDamage: "SD" };
+    if (!P.scroll[market]) {
+      put("inf-scrolls", el("p", { class: "note", text: S.infSlot === "sigil" ? "Sigil scrolls come only from an old bracelet and cannot be traded: past the one you were handed, rolling is the only way." : "No scrolls exist for this slot: rolling is the only way." }));
+      return;
+    }
+    var short = { skillPower: "SP", skillDamage: "SD" }, st = M.cloneState(C.sol.state);
     var sc = Object.keys(INF.scrolls.accessory).sort().map(function (g) {
       var def = INF.scrolls.accessory[g], idx = -1;
-      s.options.forEach(function (o, i) { if (o.scroll === +g && o.infusions === 0) idx = i; });
-      var o = s.options[idx], d = M.gainOf(s, M.cloneState(C.sol.state), 0, idx);
-      return { cells: ["Grade " + g, def.rank, { t: def.lines.map(function (l) { return short[l[0]] + " " + (l[1] + 1); }).join(" · "), cls: "l" }, fmt(P.scroll[market][g]), fmt(o.cost), dec(d, 2), rate(o.cost, d)] };
+      s.options.forEach(function (o, i) { if (o.bought && o.scroll === +g && o.infusions === 0) idx = i; });
+      var o = s.options[idx], d = M.gainOf(s, st, s.start, idx), mine = s.options[s.start].scroll === +g && !s.options[s.start].bought;
+      return { cls: mine ? "here" : null, cells: [{ node: nm("Grade " + g, mine, "yours") }, def.rank, { t: def.lines.map(function (l) { return short[l[0]] + " " + (l[1] + 1); }).join(" · "), cls: "l" }, fmt(P.scroll[market][g]), fmt(o.cost),
+        d > 0.005 ? dec(d, 2) : "no gain", d > 0.005 ? rate(o.cost, d) : "—"] };
     });
-    put("inf-scrolls", table(["Scroll", "Rank", { t: "Lines", cls: "l" }, "Price", "With Pheons", "D from empty", "Gold per 1%"], sc,
+    put("inf-scrolls", table(["Scroll", "Rank", { t: "Lines", cls: "l" }, "Price", "With Pheons", "D over what you hold", "Gold per 1%"], sc,
       "Every scroll of a grade holds the same. Lines are Skill Power (SP) or Skill Damage (SD) at line grade 1 (lowest) to 5."));
   }
 
   // ---- gems ----
 
   function renderGems() {
-    var s = C.byId["gem:0"], pick = C.sol.pick["gem:0"], steps = M.steps(s, C.sol), CPg = GAME.combatPower;
+    var low = 0; S.char.gems.forEach(function (l, i) { if (l < S.char.gems[low]) low = i; });
+    var s = C.byId["gem:" + low], pick = C.sol.pick[s.id], steps = M.steps(s, C.sol), CPg = GAME.combatPower;
     var rows = steps.map(function (st, i) {
       var lv = i + 1;
-      return { cls: lv === pick ? "here" : (lv > pick ? "dim" : null), cells: [{ node: nm("Level " + lv, lv === pick) }, CPg.gemBp[lv] + " bp", trim(GAME.gems.attackPct[lv], 2) + "%", fmt(S.prices.gem[lv]), fmt(st.gold), dec(st.damage, 2), rate(st.gold, st.damage)] };
+      return { cls: lv === pick ? "here" : (lv < pick ? "dim" : null), cells: [{ node: nm("Level " + lv, lv === pick, "your lowest") }, CPg.gemBp[lv] + " bp", trim(GAME.gems.attackPct[lv], 2) + "%", fmt(S.prices.gem[lv]), fmt(st.gold), dec(st.damage, 2), rate(st.gold, st.damage)] };
     });
     put("gem-table", table(["Gem", "In the gem row", "Attack %", "Price", "Over the level below", "D", "Gold per 1%"], rows));
   }
@@ -721,32 +1042,35 @@
   // ---- engravings ----
 
   function renderEngravings() {
+    var E = GAME.engravings;
     var rows = M.given.engravings.map(function (e) {
-      var s = C.byId["book:" + e], pick = C.sol.pick[s.id], st = M.steps(s, C.sol)[0];
-      return { cells: [{ node: nm(e) }, fmt(st.gold), dec(st.damage, 2), rate(st.gold, st.damage), pick * GAME.engravings.booksPerStep + " of 20"] };
+      var s = C.byId["book:" + e], pick = C.sol.pick[s.id], st = pick < E.steps ? M.steps(s, C.sol)[pick] : null;
+      return { cells: [{ node: nm(e) }, pick * E.booksPerStep + " of 20", st ? fmt(st.gold) : "—", st ? dec(st.damage, 2) : "done", st ? rate(st.gold, st.damage) : "—"] };
     });
-    put("book-table", table(["Engraving", "Five books", "D", "Gold per 1%", "Your stop"], rows, null, "dense"));
+    put("book-table", table(["Engraving", "Read", "Next five books", "D", "Gold per 1%"], rows, null, "dense"));
 
-    var st0 = C.sol.state, base = M.lnCP(st0, { slotLevel: 0 }), lv = [];
-    for (var L = 0; L <= GAME.engravings.slotLevels; L++) {
-      lv.push({ cls: L === S.slots ? "here" : null, cells: [{ node: nm("Level " + L, L === S.slots, "set") }, L ? dec(100 * (M.lnCP(st0, { slotLevel: L }) - base), 1) : "—", full(Math.round(M.combatPower(st0, L) / 100) * 100)] });
+    var st0 = M.cloneState(C.sol.state), lv = [], same = S.char.slotLevels.every(function (x) { return x === S.char.slotLevels[0]; });
+    function at(L) { st0.slotLevels = st0.slotLevels.map(function () { return L; }); return M.lnCP(st0); }
+    var base = at(0);
+    for (var L = 0; L <= E.slotLevels; L++) {
+      var here = same && S.char.slotLevels[0] === L, ln = at(L);
+      lv.push({ cls: here ? "here" : null, cells: [{ node: nm("Level " + L, here, "yours") }, L ? dec(100 * (ln - base), 1) : "—", full(Math.round(pl.cpK(C.scale) * Math.exp(ln) / 10) * 10)] });
     }
-    put("slot-table", table(["Slots at", "D over 0", "Combat Power"], lv, null, "dense"));
+    put("slot-table", table(["Slots at", "D over 0", "Combat Power"], lv, same ? null : "Your slots are at " + S.char.slotLevels.join(", ") + ".", "dense"));
   }
 
   // ---- ark grid ----
 
   function renderGrid() {
-    var s = C.byId.grid, pick = C.sol.pick.grid, bands = GAME.arkGrid.bands, CPg = GAME.combatPower;
-    var lad = M.ladder(s, C.sol);
-    var rows = lad.map(function (g) {
-      var b = bands[g.toIndex];
-      return { cls: g.toIndex === pick ? "here" : (g.toIndex > pick ? "dim" : null), cells: [{ node: nm(g.from + " → " + g.to, g.toIndex === pick) }, b.attack + " / " + b.additional + " / " + b.boss,
+    var s = C.byId.grid, pick = C.sol.pick.grid, CPg = GAME.combatPower;
+    var rows = M.ladder(s, C.sol).map(function (g) {
+      var b = s.options[g.toIndex].nodes;
+      return { cls: g.toIndex === pick ? "here" : (g.toIndex < pick ? "dim" : null), cells: [{ node: nm(g.from + " → " + g.to, g.toIndex === pick, "you are here") }, b.attack + " / " + b.additional + " / " + b.boss,
         M.nodeBp(b.attack, CPg.nodeBp.attackAt120) + " / " + M.nodeBp(b.additional, CPg.nodeBp.additionalAt120) + " / " + M.nodeBp(b.boss, CPg.nodeBp.bossAt120),
         fmt(s.options[g.toIndex].cost), fmt(g.gold), dec(g.damage, 2), rate(g.gold, g.damage)] };
     });
     put("grid-table", table(["Band", "Node levels", "Rows, bp", "Gold from nothing", "This stretch", "D", "Gold per 1%"], rows,
-      "Node levels and their rows are attack / additional damage / boss damage."));
+      "Node levels and their rows are attack / additional damage / boss damage." + (s.options[pick].yours ? " Your own nodes sit between two bands and are priced by what they are worth." : "")));
   }
 
   // ---- esther ----
@@ -822,29 +1146,38 @@
     });
   }
 
-  var frame = 0;
-  function onBracket(G) {
-    S.G = G;
-    $("g-read").textContent = gLabel(G);
-    if (frame) return;
-    frame = requestAnimationFrame(function () { frame = 0; render(); });
+  // ───────────────────────── render and start ─────────────────────────
+
+  function render() {
+    var ed = edited();
+    $("reset").disabled = !ed;
+    $("set-note").textContent = (ed ? "Edited from: " : "") + (SETS[S.set].source || SETS[S.set].basis || "");
+    renderHero();
+    renderCharacter();
+    renderPlan();
+    renderFree();
+    renderCP();
+    renderHoning();
+    renderRefining();
+    renderLines();
+    renderInfusion();
+    renderGems();
+    renderEngravings();
+    renderGrid();
+    renderEsther();
   }
 
   function init() {
+    M = P2.create(GAME);
+    pl = PL.create(P2, M);
     var sel = $("set");
     Object.keys(SETS).forEach(function (n) { sel.appendChild(el("option", { value: n, text: SETS[n].label })); });
     sel.value = S.set;
     sel.addEventListener("change", function () { loadSet(sel.value); rebuild(); });
-    for (var L = 0; L <= GAME.engravings.slotLevels; L++) $("slots").appendChild(el("option", { value: L, text: "Level " + L }));
-    $("slots").addEventListener("change", function () { S.slots = +$("slots").value; rebuild(); });
-    $("grade").addEventListener("change", function () { S.grade = $("grade").value; rebuild(); });
-    BR.forEach(function (G) {
-      var b = el("button", { class: "chipbtn", type: "button", "data-g": G, text: gLabel(G), "aria-pressed": "false" });
-      b.addEventListener("click", function () { onBracket(G); });
-      $("g-chips").appendChild(b);
-    });
-    $("g-range").addEventListener("input", function () { onBracket(posToG(+$("g-range").value)); });
     $("reset").addEventListener("click", function () { loadSet(S.set); rebuild(); });
+    $("opt-refine").addEventListener("change", function () { S.refine = $("opt-refine").checked; rebuild(); });
+    $("opt-drops").addEventListener("change", function () { S.drops = $("opt-drops").checked; rebuild(); });
+    $("cp-actual").addEventListener("input", function () { var v = parseFloat($("cp-actual").value); S.cpActual = v > 0 ? v : null; later(300); });
     HONE_TABS.forEach(function (t) {
       var b = el("button", { class: "chipbtn", type: "button", "data-k": t[0], text: t[2] });
       b.addEventListener("click", function () { S.honeKind = t[0]; renderHoning(); });
@@ -855,9 +1188,26 @@
       b.addEventListener("click", function () { S.infSlot = t[0]; renderInfusion(); });
       $("inf-tabs").appendChild(b);
     });
+    $("find").addEventListener("submit", function (ev) { ev.preventDefault(); lookup($("lk-region").value, $("lk-name").value); });
+    $("lk-fresh").addEventListener("click", startFresh);
     S.prices = copy(SETS[S.set]); S.prices.arkGridScale = 1;
     buildPrices();
+
+    S.char = pl.fresh("rare");
+    buildEditor();
     rebuild();
+
+    var q = new URLSearchParams(location.search), name = (q.get("name") || "").trim(), region = (q.get("region") || "").toUpperCase();
+    if (name) {
+      if (region === "EU" || region === "CE") $("lk-region").value = "EU";
+      $("lk-name").value = name;
+      lookup($("lk-region").value, name);
+    } else {
+      try {
+        var last = JSON.parse(localStorage.getItem("p2gpd_last") || "null");
+        if (last && last.n) { $("lk-name").value = last.n; if (last.r === "EU") $("lk-region").value = "EU"; }
+      } catch (e) {}
+    }
   }
 
   function fail(err) {

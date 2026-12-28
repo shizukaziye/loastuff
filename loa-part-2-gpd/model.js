@@ -121,6 +121,31 @@
       STAT_PIECES.forEach(function (k) { ms += g.mainStatAt1675[k] * Math.pow(g.growthPerRefine, (il - 1675) / 5); });
       return { wp: wp, ms: ms, itemLevel: il };
     }
+    /** The same sums for a character whose pieces differ: gear is { slot: { grade, refine } } for all sixteen. */
+    function pieceLevel(pc) { return GAME.gear.gradeItemLevel[pc.grade] + 5 * pc.refine; }
+    function gearOf(gear) {
+      var g = GAME.gear, wp = 0, ms = g.mainStatOutsideGear, sum = 0, i, il;
+      for (i = 0; i < WEAPON_TYPES.length; i++) { il = pieceLevel(gear[WEAPON_TYPES[i]]); sum += il; wp += g.weaponPowerAt1680[WEAPON_TYPES[i]] * Math.pow(g.growthPerRefine, (il - 1680) / 5); }
+      for (i = 0; i < STAT_PIECES.length; i++) { il = pieceLevel(gear[STAT_PIECES[i]]); sum += il; ms += g.mainStatAt1675[STAT_PIECES[i]] * Math.pow(g.growthPerRefine, (il - 1675) / 5); }
+      return { wp: wp, ms: ms, itemLevel: sum / (WEAPON_TYPES.length + STAT_PIECES.length) };
+    }
+    /** Refine lines open on a character's Ancient pieces, by line class id: line k opens at refine k. */
+    function lineCounts(gear) {
+      var n = {}, pos = GAME.gear.lines.positions;
+      LINE_CLASSES.forEach(function (lc) { n[lc.id] = 0; });
+      for (var slot in gear) {
+        var pc = gear[slot];
+        if (pc.grade !== "ancient" || !pc.refine) continue;
+        var cls = WEAPON_TYPES.indexOf(slot) >= 0 ? "weaponTypes" : "others";
+        for (var c = 0; c < LINE_CLASSES.length; c++) {
+          var lc = LINE_CLASSES[c];
+          if (lc.pieceClass !== cls) continue;
+          var ks = pos[lc.pos];
+          for (var k = 0; k < ks.length; k++) if (ks[k] <= pc.refine) n[lc.id]++;
+        }
+      }
+      return n;
+    }
     function refineGold(level, grade) {
       var fee = GAME.gear.refineFee[grade || GIVEN.gearGrade];
       return level * (WEAPON_TYPES.length * fee.weaponTypes + STAT_PIECES.length * fee.others);
@@ -297,11 +322,32 @@
       return rows;
     }
 
-    function scrollSet(kind, grade) {
-      var sc = INF.scrolls.accessory[grade];
-      return setOf(sc.lines.map(function (l) { return { bp: INF.lineBp[kind][l[0]][l[1]], flat: 0, ms: 0 }; }));
+    function linesSet(kind, lines) {
+      return setOf(lines.map(function (l) { return { bp: INF.lineBp[kind][l[0]][l[1]], flat: 0, ms: 0 }; }));
     }
+    function scrollSet(kind, grade) { return linesSet(kind, INF.scrolls.accessory[grade].lines); }
     var CURVE_CACHE = {};
+    /**
+     * The same curve from any start: a slot already at `rank0` holding `lines`
+     * ([kind, grade] each, or none). `key` names the start for the cache.
+     */
+    function curveFrom(kind, key, rank0, lines) {
+      var ck = kind + "|" + key;
+      if (CURVE_CACHE[ck]) return CURVE_CACHE[ck];
+      var set = lines && lines.length ? linesSet(kind, lines) : null, dist = rankDist(rank0, N_GRID);
+      return (CURVE_CACHE[ck] = N_GRID.map(function (n) {
+        var e = bestOfN(kind, n, set), d = dist[n];
+        var c = { atkPct: 0, bp: 0, flat: 0, ms: 0 }, meanRank = 0;
+        for (var r = 1; r <= 11; r++) {
+          c.atkPct += d[r] * INF.rankAttackPctPerRank[kind] * (r - 1);
+          c.bp += d[r] * e.bp[r];
+          c.flat += d[r] * rankMult(r) * e.flat;
+          c.ms += d[r] * rankMult(r) * e.ms;
+          meanRank += d[r] * r;
+        }
+        return { infusions: n, contrib: c, meanRank: meanRank };
+      }));
+    }
     /**
      * What a slot of `kind` holds on average after each count of infusions in
      * N_GRID, from no scroll (grade 0) or a scroll of `grade`. Prices do not come
@@ -358,7 +404,7 @@
      * or the engraving slot level for this one reading.
      */
     function lnCP(st, ov) {
-      var CPg = GAME.combatPower, gs = gearStats(st.refine, ov && ov.grade);
+      var CPg = GAME.combatPower, gs = st.gear ? gearOf(st.gear) : gearStats(st.refine, ov && ov.grade);
       var slotLevel = ov && ov.slotLevel != null ? ov.slotLevel : GIVEN.engravingSlotLevel;
       var amp = 0, i;
       for (i = 0; i < HONE_SLOTS.length; i++) { var h = HONE_SLOTS[i], lv = st.hone[h.slot]; if (lv) amp += GAME.slotHoning[h.kind].ampTotal[lv - 1]; }
@@ -366,17 +412,18 @@
       for (i = 0; i < st.gems.length; i++) { atk += GAME.gems.attackPct[st.gems[i]]; gemBp += CPg.gemBp[st.gems[i]]; }
       var flat = GIVEN.orbFlatAttack, ms = gs.ms, lineBp = 0, wpPct = 0, special = 0;
       for (var slot in st.inf) { var c = st.inf[slot]; atk += c.atkPct; lineBp += c.bp; flat += c.flat; ms += c.ms; }
+      var open = st.lineFloor ? lineCounts(st.gear) : null;
       for (var id in st.lines) {
-        var rl = st.lines[id];
-        wpPct += rl.n * rl.c.weaponPowerPct; flat += rl.n * rl.c.flatAttack; ms += rl.n * rl.c.mainStat; special += rl.n * rl.c.special;
+        var rl = st.lines[id], ln0 = open ? open[id] : rl.n;
+        wpPct += ln0 * rl.c.weaponPowerPct; flat += ln0 * rl.c.flatAttack; ms += ln0 * rl.c.mainStat; special += ln0 * rl.c.special;
       }
       var base = (Math.sqrt(ms * gs.wp * (1 + wpPct / 100) / 6) + flat) * (1 + amp / CPg.ampPerUnit) * (1 + atk / 100);
       var ln = Math.log(base) + Math.log(1 + gemBp / 1e4) + Math.log(1 + lineBp / 1e4) +
                Math.log(1 + special * CPg.specialLinePointBp / 1e4);
       for (i = 0; i < GIVEN.engravings.length; i++) {
-        ln += Math.log(1 + (CPg.engravingBp.relicStep[st.books[GIVEN.engravings[i]]] + CPg.engravingBp.perSlotLevel * slotLevel) / 1e4);
+        ln += Math.log(1 + (CPg.engravingBp.relicStep[st.books[GIVEN.engravings[i]]] + CPg.engravingBp.perSlotLevel * (st.slotLevels ? st.slotLevels[i] : slotLevel)) / 1e4);
       }
-      var band = GAME.arkGrid.bands[st.grid];
+      var band = st.nodes || GAME.arkGrid.bands[st.grid];
       ln += Math.log(1 + nodeBp(band.attack, CPg.nodeBp.attackAt120) / 1e4) +
             Math.log(1 + nodeBp(band.additional, CPg.nodeBp.additionalAt120) / 1e4) +
             Math.log(1 + nodeBp(band.boss, CPg.nodeBp.bossAt120) / 1e4);
@@ -401,26 +448,27 @@
 
     /** The same figure taken apart: every term of the formula as this character has it. */
     function cpParts(st, ov) {
-      var CPg = GAME.combatPower, gs = gearStats(st.refine, ov && ov.grade);
+      var CPg = GAME.combatPower, gs = st.gear ? gearOf(st.gear) : gearStats(st.refine, ov && ov.grade);
       var slotLevel = ov && ov.slotLevel != null ? ov.slotLevel : GIVEN.engravingSlotLevel;
+      var open = st.lineFloor ? lineCounts(st.gear) : null;
       var p = { amp: 0, atkPct: GIVEN.companionAttackPct, gemBp: 0, flat: GIVEN.orbFlatAttack, ms: gs.ms, wp: gs.wp, lineBp: 0, wpPct: 0, special: 0, itemLevel: gs.itemLevel };
       HONE_SLOTS.forEach(function (h) { var lv = st.hone[h.slot]; if (lv) p.amp += honeTable(h.kind).ampTotal[lv - 1]; });
       st.gems.forEach(function (lv) { p.atkPct += GAME.gems.attackPct[lv]; p.gemBp += CPg.gemBp[lv]; });
       for (var slot in st.inf) { var c = st.inf[slot]; p.atkPct += c.atkPct; p.lineBp += c.bp; p.flat += c.flat; p.ms += c.ms; }
       for (var id in st.lines) {
-        var rl = st.lines[id];
-        p.wpPct += rl.n * rl.c.weaponPowerPct; p.flat += rl.n * rl.c.flatAttack; p.ms += rl.n * rl.c.mainStat; p.special += rl.n * rl.c.special;
+        var rl = st.lines[id], ln0 = open ? open[id] : rl.n;
+        p.wpPct += ln0 * rl.c.weaponPowerPct; p.flat += ln0 * rl.c.flatAttack; p.ms += ln0 * rl.c.mainStat; p.special += ln0 * rl.c.special;
       }
       p.raw = Math.sqrt(p.ms * p.wp * (1 + p.wpPct / 100) / 6);
       p.baseAttack = (p.raw + p.flat) * (1 + p.amp / CPg.ampPerUnit) * (1 + p.atkPct / 100);
-      var band = GAME.arkGrid.bands[st.grid];
+      var band = st.nodes || GAME.arkGrid.bands[st.grid];
       p.rows = [
         { name: "Skill gems", bp: p.gemBp },
         { name: "Infusion lines", bp: p.lineBp },
         { name: "Special refine lines", bp: p.special * CPg.specialLinePointBp }
       ];
-      GIVEN.engravings.forEach(function (e) {
-        p.rows.push({ name: e, engraving: true, bp: CPg.engravingBp.relicStep[st.books[e]] + CPg.engravingBp.perSlotLevel * slotLevel });
+      GIVEN.engravings.forEach(function (e, i) {
+        p.rows.push({ name: e, engraving: true, bp: CPg.engravingBp.relicStep[st.books[e]] + CPg.engravingBp.perSlotLevel * (st.slotLevels ? st.slotLevels[i] : slotLevel) });
       });
       p.rows.push({ name: "Ark Grid, attack node", bp: nodeBp(band.attack, CPg.nodeBp.attackAt120) });
       p.rows.push({ name: "Ark Grid, additional damage node", bp: nodeBp(band.additional, CPg.nodeBp.additionalAt120) });
@@ -634,11 +682,12 @@
     return {
       GAME: GAME, given: GIVEN, ref: REF, HONE_SLOTS: HONE_SLOTS,
       honeLevel: honeLevel, honeTable: honeTable,
-      gearStats: gearStats, refineGold: refineGold,
+      gearStats: gearStats, gearOf: gearOf, pieceLevel: pieceLevel, lineCounts: lineCounts, refineGold: refineGold,
+      WEAPON_TYPES: WEAPON_TYPES, STAT_PIECES: STAT_PIECES,
       refineLineOutcomes: refineLineOutcomes, refineLineOptions: refineLineOptions,
       infusionLineOutcomes: infusionLineOutcomes, allSets: allSets, rankDist: rankDist, rankMult: rankMult,
       meanInfusionsToRank: meanInfusionsToRank, meanInfusionsToMax: meanInfusionsToMax, rankSteps: rankSteps,
-      infusionCurve: infusionCurve, infusionOptions: infusionOptions, scrollSet: scrollSet,
+      infusionCurve: infusionCurve, curveFrom: curveFrom, infusionOptions: infusionOptions, scrollSet: scrollSet,
       lnCP: lnCP, combatPower: combatPower, cpParts: cpParts, givenFactor: givenFactor, nodeBp: nodeBp,
       emptyState: emptyState, cloneState: cloneState, buildSystems: buildSystems,
       solve: solve, evaluate: evaluate, maxPick: maxPick,
