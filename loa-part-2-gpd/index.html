@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Part 2 GPD: the math behind every Lost Ark Part 2 system — Loseii</title>
+<meta name="description" content="Lost Ark Part 2 on one scale, gold per 1% damage: the Combat Power formula, slot honing, refining and refine lines, infusion, gems, relic books, engraving slots and Ark Grid, each with its math, a live table at your prices, where to stop at your budget and what a whole character costs.">
+<meta name="theme-color" content="#0c0e12">
+<link rel="canonical" href="https://www.loseii.com/loa-part-2-gpd/">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Part 2 GPD — the math behind every Lost Ark Part 2 system">
+<meta property="og:description" content="Gold per 1% damage for every Part 2 growth system, where to stop at your budget, and what a whole character costs.">
+<meta property="og:url" content="https://www.loseii.com/loa-part-2-gpd/">
+<meta property="og:image" content="https://www.loseii.com/og.png">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/shared/tokens.css?v=1">
+<link rel="stylesheet" href="style.css?v=1">
+<script src="model.js?v=1" defer></script>
+<script src="app.js?v=1" defer></script>
+</head>
+<body>
+
+<header class="mast">
+  <div class="mast-in">
+    <div>
+      <p class="eyebrow">Lost Ark · Part 2 · damage dealers</p>
+      <h1>Part 2 GPD</h1>
+      <p class="lede">Every Part 2 growth system on one scale, gold per 1% damage. Pick what you will pay for a percent and the page works out where each system stops, what the whole character costs, and shows the math behind each number.</p>
+    </div>
+    <div class="hero" aria-live="polite">
+      <p class="hero-k" id="hero-k">A whole character at 1M gold per 1%</p>
+      <p class="hero-v" id="hero-v">…</p>
+      <p class="hero-s" id="hero-s">Loading the game tables and prices.</p>
+    </div>
+  </div>
+  <nav class="toc" aria-label="On this page">
+    <a href="#build">Your build</a>
+    <a href="#brackets">Every bracket</a>
+    <a href="#order">Buy order</a>
+    <a href="#advice">Recommendations</a>
+    <a href="#scale">The scale</a>
+    <a href="#cp">Combat Power</a>
+    <a href="#honing">Slot honing</a>
+    <a href="#refining">Refining</a>
+    <a href="#lines">Refine lines</a>
+    <a href="#infusion">Infusion</a>
+    <a href="#gems">Gems</a>
+    <a href="#engravings">Engravings</a>
+    <a href="#grid">Ark Grid</a>
+    <a href="#esther">Esther</a>
+    <a href="#confidence">Confidence</a>
+    <a href="#sources">Sources</a>
+  </nav>
+</header>
+
+<main class="layout">
+
+  <!-- ============ rail: bracket, prices, what is given ============ -->
+  <aside class="rail" aria-label="Bracket and prices">
+    <div class="rail-head">
+      <h2>Your bracket</h2>
+      <div class="g-read"><b id="g-read">1M</b><span>gold per 1% damage</span></div>
+      <label class="sr" for="g-range">Gold per 1% damage</label>
+      <input type="range" id="g-range" min="0" max="1000" step="1" value="500">
+      <div class="chips" id="g-chips" role="group" aria-label="Bracket presets"></div>
+      <p class="rail-note">The most you will pay for one more percent. Every step that costs less is bought, in every system at once.</p>
+    </div>
+    <div class="rail-head">
+      <div class="fld stack">
+        <label for="set">Prices</label>
+        <select id="set"></select>
+        <p class="hint" id="set-note"></p>
+      </div>
+      <div class="fld">
+        <label for="grade">Gear grade</label>
+        <select id="grade" class="narrow">
+          <option value="ancient">Ancient</option>
+          <option value="relic">Relic</option>
+          <option value="legendary">Legendary</option>
+        </select>
+        <p class="hint">Sets the item level and the refine fee. Refine lines open on Ancient gear only.</p>
+      </div>
+      <div class="fld">
+        <label for="slots">Engraving slot level</label>
+        <select id="slots" class="narrow"></select>
+        <p class="hint">All five slots. Manuals, not gold: it moves Combat Power, and what a book is worth, a little.</p>
+      </div>
+    </div>
+    <div id="prices"></div>
+    <div class="rail-head" style="border-bottom:0;border-top:1px solid var(--line)">
+      <button class="btn" id="reset" type="button" disabled>Reset prices</button>
+      <p class="rail-note">Gold for one unit. Edit any price and every table on the page follows.</p>
+    </div>
+  </aside>
+
+  <div class="content">
+
+    <!-- ============ your build ============ -->
+    <section id="build">
+      <div class="sec-head">
+        <p class="kicker">The answer</p>
+        <h2>Where each system stops at your bracket</h2>
+        <p>The character that buys every step under your price and nothing above it, from nothing, with everything bought at the market.</p>
+      </div>
+      <div class="tiles" id="tiles"></div>
+      <div class="panel">
+        <h4>Where the gold goes</h4>
+        <p class="sub" id="seg-sub">Gold from nothing, by system.</p>
+        <div class="seg" id="seg" role="img" aria-label="Gold by system"></div>
+        <ul class="legend" id="seg-legend"></ul>
+      </div>
+      <div class="panel">
+        <div class="scroll" id="stops"><p class="loading">Loading…</p></div>
+        <p class="note">"Next step" is the next stretch of that system and what it costs per 1%, which is the bracket at which it gets bought. Infusion ranks are averages: the same count of infusions lands a rank either side.</p>
+      </div>
+    </section>
+
+    <!-- ============ every bracket ============ -->
+    <section id="brackets">
+      <div class="sec-head">
+        <p class="kicker">The cost of a character</p>
+        <h2>Gold from nothing to every bracket</h2>
+        <p>The same rule at eight prices for a percent, and at the caps. Read a column as: a character that stops buying at this price has spent this much.</p>
+      </div>
+      <div class="panel">
+        <div class="scroll" id="bracket-table"><p class="loading">Loading…</p></div>
+        <p class="note">Raid entry, for reading the Combat Power rows: Cathedral Master 3,900 · Serca Master 4,400 · Belgardin Master 5,700 · Serca Nightmare 6,900 · Belgardin Nightmare 8,800. "At the caps" is every ladder finished, rank 11 on every infusion slot and any damage line on every refine line; it can cost less than the 25M column, which keeps rolling infusion lines past rank 11.</p>
+      </div>
+      <div class="panel">
+        <h4>The same character at other prices</h4>
+        <p class="sub">Whole character, gold from nothing. Korea's three rows are real markets five days apart; the NA row is a projection, because Part 2 does not trade there yet.</p>
+        <div class="scroll" id="set-table"><p class="loading">Working out the other price sets…</p></div>
+      </div>
+    </section>
+
+    <!-- ============ buy order ============ -->
+    <section id="order">
+      <div class="sec-head">
+        <p class="kicker">Everything on one scale</p>
+        <h2>The buy order</h2>
+        <p>Every stretch of every system, cheapest percent first, measured beside the character above. A stretch nobody stops inside is priced as one step. Everything above the line is in your build; the first row under it is what to buy when your budget grows. The list opens on the steps nearest your bracket.</p>
+      </div>
+      <div class="panel">
+        <div class="ord-filter" id="ord-filter" role="group" aria-label="Systems shown"></div>
+        <div class="ord" id="ord"><p class="loading">Loading…</p></div>
+        <p class="note">The scale is logarithmic: each gridline is ten times the one before. "Each" rows are one of several identical slots, so buy the stretch on every one of them. An infusion row is the scroll to buy or the count of infusions to reach, from the row before it on the same slot.</p>
+      </div>
+    </section>
+
+    <!-- ============ recommendations ============ -->
+    <section id="advice">
+      <div class="sec-head">
+        <p class="kicker">What I would do</p>
+        <h2>Recommendations</h2>
+        <p>The order holds at every price set on this page; the brackets named are Korea's prices of December 27, four days after the patch. Move them with the buy order above as prices change.</p>
+      </div>
+      <ol class="tiers">
+        <li>
+          <h4>Take everything that costs no gold first <span>worth more than any purchase below 1M</span></h4>
+          <p>Refine every piece you hold a spare for: the fee is the cheapest damage in the game and each grade of gear is worth five refines. Put manuals into engraving slots: all five at level 7 is about 22%, the largest free gain in the patch. Spend the tuning stones you are given on "any damage line" and put one infusion on every empty slot, because the first roll is three free lines.</p>
+        </li>
+        <li>
+          <h4>Up to 250k per 1% <span>the floor every character should reach</span></h4>
+          <p>Weapon and every armour slot to +11, vambrace to +5, level 7 gems, a grade 5 scroll on the necklace and rings, a dozen infusions on the halidom, sigil and bracelet, Ark Grid side nodes to B+. About 6M gold if all of it were bought; most of it arrives bound.</p>
+        </li>
+        <li>
+          <h4>Up to 1M per 1% <span>where Korea's median Ancient-gear dealer sits</span></h4>
+          <p>Weapon and armour to +19, vambrace to +20, level 9 gems, grade 4 scrolls on the necklace and rings, halidom and sigil to about rank 7, Cursed Doll and Raid Captain books, Ark Grid A-. About 40M gold. This is the bracket to plan a main around: it clears every raid's entry figure with engraving slots at 0, and past it the same percent costs several times more.</p>
+        </li>
+        <li>
+          <h4>Up to 5M per 1% <span>a finished main</span></h4>
+          <p>Everything honed to +23 or better, level 10 gems, every infusion slot to rank 11 on grade 3 scrolls, all five engravings at 20 books, Ark Grid A+. About 135M gold.</p>
+        </li>
+        <li>
+          <h4>Past 5M <span>200M more for the last 17 D</span></h4>
+          <p>Level 11 and 12 gems, grade 1 and 2 scrolls, infusing past rank 11 for lines, the last two honing levels on armour, Ark Grid S, the Esther weapon. Together they are 200M of the 335M a 25M-bracket character costs.</p>
+        </li>
+      </ol>
+      <h3>Rules that do not depend on the price</h3>
+      <div class="prose">
+        <ul>
+          <li><strong>Hone the slots together.</strong> Every level on every slot feeds one amplification pool, and a weapon level and an armour-slot level cost nearly the same per 1% at the same number. A +25 weapon beside +11 armour has paid over 4M a percent while 430k percents were still on the shelf.</li>
+          <li><strong>Use the booster when its dose costs less than the try.</strong> A Great Ember or Great Needle doubles the rate, so it halves the tries; it pays whenever the dose is cheaper than one try's stones, fusion and gold. At Korea's prices that is every weapon and vambrace level and only some armour levels.</li>
+          <li><strong>Buy scrolls for the accessories, roll the rest.</strong> A scroll sets rank and all three lines at once and is cheaper than the infusions it replaces up to grade 4. The halidom, sigil and bracelet have no scrolls: roll a dozen times, save the first decent set, then keep going only for rank.</li>
+          <li><strong>Stop infusing at rank 11 unless you are at the very top.</strong> After 516 infusions you have already seen the best set you are likely to see; rolling on for lines alone costs 3M to 40M a percent.</li>
+          <li><strong>Read your bracket off your gems.</strong> A gem level triples in price and gives about the same half percent every time, so it is the cleanest marker in the game: if you run level 9 gems you are a 1M-bracket character and anything under 1M elsewhere is overdue.</li>
+          <li><strong>Buy the cheap book first.</strong> Every damage engraving gains the same 0.65% per five books, so gold per 1% is just the book's price. Cursed Doll costs a third of the others.</li>
+          <li><strong>Buy tuning stones from the shop only once your bracket reaches their price,</strong> and hold accessory stones: Tier 5 accessories arrive with the Charnier raid, take new stones and start their lines from nothing.</li>
+          <li><strong>Do not all-in during the first weeks.</strong> Korea's honing materials halved in five days as bound materials flooded in. A 10M-bracket character cost 267M on day one and 191M five days later. NA's first week will look like Korea's first day.</li>
+          <li><strong>Combat Power can be gamed; damage cannot.</strong> The formula scores every damage engraving the same, so five junk engravings at 20 books pass a raid gate for a few thousand gold. That is a gate pass, not a percent of damage.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ============ the scale ============ -->
+    <section id="scale">
+      <div class="sec-head">
+        <p class="kicker">The math · 1</p>
+        <h2>The scale: D, gold per 1%, and what a bracket means</h2>
+      </div>
+      <div class="prose">
+        <p>Damage upgrades multiply, so they are measured on a scale where multiplying becomes adding. An upgrade that multiplies damage by <em>m</em> is worth</p>
+      </div>
+      <div class="eq">
+        <div>D = 100 × ln(m)</div>
+        <div>gold per 1% = gold ÷ D</div>
+      </div>
+      <div class="prose">
+        <p>For small steps D is the percent you would say out loud: +1% is 0.995 D, +5% is 4.88 D. The reason to bother is that D adds and percents do not. +10% then +5% is ×1.155, not +15%; in D it is 9.53 + 4.88 = 14.41, which is exactly 100 × ln(1.155). A character 200 D above bare is ×7.4 the bare character, and every D along the way was worth the same 1% of whatever the character already did.</p>
+        <p><strong>Stretches.</strong> Some steps are a bad deal alone and a fine one with the step after them, such as a honing level just before the amplification per level jumps. Nobody stops inside such a stretch, so it is priced as one step: its total gold over its total D. After that pooling, every ladder only ever gets dearer, and "buy everything under my price" has a single answer.</p>
+        <p><strong>A bracket</strong> is the price you stop at. At bracket G every system takes the stop that leaves the most over, D × G − gold. On a ladder that is "every stretch that costs G or less a percent". Where a system is a choice between ways and not a ladder, an infusion scroll of one grade or another and then so many infusions, the same rule picks between them.</p>
+        <p><strong>The systems are solved together.</strong> Amplification from all eight honing slots is one sum; attack % from gems, infusion ranks and companions is one sum; all eleven gems share a row and all infusion lines share a row. A point added to a big sum is worth less than a point added to a small one, so what the weapon's +20 is worth depends on where the armour stands. The page settles one system at a time against the others and repeats until nothing moves.</p>
+      </div>
+    </section>
+
+    <!-- ============ combat power ============ -->
+    <section id="cp">
+      <div class="sec-head">
+        <p class="kicker">The math · 2</p>
+        <h2>Combat Power, taken apart</h2>
+        <p>Part 2 gates raids on Combat Power and the client computes it from your sheet with one formula. It is exact on what you wear, and until someone measures Part 2 damage on a dummy it is the best damage figure there is. Every percent on this page is a percent of this number.</p>
+      </div>
+      <div class="eq">
+        <div>Combat Power = 0.000246 × 2.6983 × base attack × row × row × row …</div>
+        <div>base attack &nbsp;= ( √(main stat × weapon power ÷ 6) + flat attack )</div>
+        <div>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;× (1 + amplification ÷ 14,000) × (1 + attack %)</div>
+        <div>row &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; = 1 + (the row's entries added up, in bp) ÷ 10,000</div>
+        <div class="c">2.6983 is the level 70 factor. A bp is a hundredth of a percent.</div>
+      </div>
+      <div class="prose">
+        <p>Three things follow before any price is known.</p>
+        <ul>
+          <li><strong>Main stat and weapon power sit under a square root.</strong> +1% of either is +0.5% damage. Refining raises both at once, which is why it is worth its full percentage.</li>
+          <li><strong>Inside a sum, the next point is worth less.</strong> Amplification is one sum over eight slots: the first 140 points are +1%, but at 7,000 it takes 210. The same goes for attack % and for the gem and infusion rows.</li>
+          <li><strong>Rows multiply, and each engraving is its own row.</strong> A new row always pays in full. That is why five engravings at 15% to 18% each double Combat Power between them, and why an engraving slot level, 75 bp on five rows of their own, is worth so much.</li>
+        </ul>
+      </div>
+      <div class="two" style="margin-top:14px">
+        <div class="panel">
+          <h4>This character's Combat Power</h4>
+          <p class="sub" id="cp-sub">The build at your bracket, term by term.</p>
+          <div class="scroll" id="cp-parts"><p class="loading">Loading…</p></div>
+        </div>
+        <div class="panel">
+          <h4>What one more is worth here</h4>
+          <p class="sub">The same amount added to this character, in D. It changes as the bracket does, because every sum is larger at a higher bracket.</p>
+          <div class="scroll" id="cp-next"><p class="loading">Loading…</p></div>
+        </div>
+      </div>
+      <p class="note">Taken as given, because gold does not buy them: 3,667 combat stat points at 3 bp each, full cards (1,500 bp), six Relic cores at 17 points, 2% attack from companions and the season orb's 4,300 flat attack. They scale Combat Power and cancel out of every gold-per-1% figure.</p>
+    </section>
+
+    <!-- ============ slot honing ============ -->
+    <section id="honing">
+      <div class="sec-head">
+        <p class="kicker">The math · 3</p>
+        <h2>Slot honing</h2>
+        <p>Honing belongs to the slot now, not the item: 25 levels on eight slots (weapon, vambrace, five armour pieces and the belt). A level adds attack amplification, 14,000 of it to the 100%. All eight at +25 is 10,710, or ×1.765.</p>
+      </div>
+      <div class="prose">
+        <p>A try costs Stones of Life, Lumenter fusion material and gold, and succeeds at the level's base rate <em>p</em>. A failed try does not raise the next try's rate; it fills Artisan's Energy by the try's rate ÷ 2.15, and a full bar is a sure success. So after <em>N</em> = ⌈2.15 ÷ p⌉ failures the next try cannot fail, and the tries a level takes on average are</p>
+      </div>
+      <div class="eq">
+        <div>tries = 1 + (1−p) + (1−p)² + … + (1−p)<sup>N</sup> = ( 1 − (1−p)<sup>N+1</sup> ) ÷ p</div>
+        <div class="c">30%: 3.20 tries, never more than 9. &nbsp;1%: 88.6 tries, never more than 216. Without the bar those would be 3.33 and 100.</div>
+      </div>
+      <div class="prose">
+        <p><strong>The booster.</strong> A full dose of Great Embers (weapon, vambrace) or Great Needles (armour, belt) doubles the try's rate, and the doubled rate fills the bar. Tries roughly halve: 1.65 at 30%, 44.5 at 1%. Leaving the bar out, a level costs <em>try ÷ p</em> without it and <em>(try + dose) ÷ 2p</em> with it, so the dose pays exactly when it costs less than the try. With the bar the line moves by a few percent. The table decides try by try, which matters at the edge: with a nearly full bar the last try is sure and takes no dose.</p>
+        <p><strong>What a level is worth</strong> is its amplification against the whole pool, whichever slot it is on:</p>
+      </div>
+      <div class="eq">
+        <div>D of a level = 100 × ln( (14,000 + pool + this level's amplification) ÷ (14,000 + pool) )</div>
+        <div class="c">A weapon or vambrace level adds 70 to 180, an armour or belt level 22 to 60. The amplification per level steps up at +16, +21 and +24, which is why the levels just before those are pooled with them.</div>
+      </div>
+      <div class="panel">
+        <h4>Gold per 1%, level by level</h4>
+        <p class="sub">One slot of each kind, at your prices, beside your build. The dashed line is your bracket: levels under it are bought.</p>
+        <ul class="legend" id="hone-legend"></ul>
+        <div class="chart-wrap" id="hone-chart"></div>
+      </div>
+      <div class="panel">
+        <div class="ctrl-row" id="hone-tabs" role="group" aria-label="Slot"><span class="lab">Slot</span></div>
+        <div class="scroll" id="hone-table"><p class="loading">Loading…</p></div>
+        <p class="note">"Boosted" is the share of tries that take the dose when each try is decided on its own. Gold per level is the average with that choice; a level can still take up to the worst case in tries.</p>
+      </div>
+      <div class="take">
+        <p class="k">What to do</p>
+        <p>Level all eight slots in step, by the buy order, not one slot to the top. The weapon and an armour slot cost about the same per 1% at the same level; the vambrace is dearer at the bottom, because its tries cost twice the weapon's from +1 for the same amplification, and the cheapest slot near the top, because its rate never falls below 3%. The last two levels of the weapon and of each armour slot are a third of the whole ladder's gold.</p>
+      </div>
+    </section>
+
+    <!-- ============ refining ============ -->
+    <section id="refining">
+      <div class="sec-head">
+        <p class="kicker">The math · 4</p>
+        <h2>Refining</h2>
+        <p>Gear drops at a grade and is refined five times by feeding it an unrefined spare of the same slot and grade, plus a fee. Each refine is +5 item level on that piece.</p>
+      </div>
+      <div class="prose">
+        <p>A piece's stat grows by the same factor for every 5 item levels, whatever its grade:</p>
+      </div>
+      <div class="eq">
+        <div>stat = stat at 1675 × 1.02834<sup>(item level − 1675) ÷ 5</sup></div>
+        <div class="c">Weapon, vambrace, halidom and sigil carry weapon power; armour, belt and accessories carry main stat. Legendary gear is item level 1750, Relic 1775, Ancient 1800.</div>
+      </div>
+      <div class="prose">
+        <p>One refine on all sixteen pieces multiplies weapon power and gear main stat by 1.02834 each. Under the square root that is ×1.02834 on the gear's share of base attack, a little under 2.8 D, less the flat attack and the main stat that does not come from gear. A grade is 25 item levels, the same as five refines: Ancient over Relic is ×1.15 before a single line is rolled.</p>
+      </div>
+      <div class="panel">
+        <div class="scroll" id="refine-table"><p class="loading">Loading…</p></div>
+        <p class="note">Fees are 15,000 gold a step on Ancient weapon-type pieces and 4,500 on the other twelve; Relic is a third of that, Legendary a sixth. The 4,500 is on an official screenshot, the 15,000 from the client tables only.</p>
+      </div>
+      <div class="take">
+        <p class="k">What to do</p>
+        <p>Always refine. No bracket on this page skips it. The fee is not the cost: the spare piece is, and it only drops. Keep every unrefined duplicate of a slot you wear until that slot is at refine 5.</p>
+      </div>
+    </section>
+
+    <!-- ============ refine lines ============ -->
+    <section id="lines">
+      <div class="sec-head">
+        <p class="kicker">The math · 5</p>
+        <h2>Refine lines</h2>
+        <p>Each refine on Ancient gear opens one effect line, five a piece, eighty on a character. A line rolls once for free; a reroll takes one tuning stone of the piece's kind and a fee, replaces the line at once and can come out worse.</p>
+      </div>
+      <div class="panel">
+        <h4>What one roll can be</h4>
+        <p class="sub">A normal roll is one of six evenly spaced values across the range. 5% of rolls flash to the value in the last column. "Worth" is one line on your character, in D.</p>
+        <div class="scroll" id="line-odds"><p class="loading">Loading…</p></div>
+      </div>
+      <div class="prose">
+        <p>Three lines in four are nothing, so the question is how good a line to hold out for. Fix a floor and reroll until the line is at least that good. If a roll passes the floor with chance <em>q</em>, then from the free first roll</p>
+      </div>
+      <div class="eq">
+        <div>rerolls = (1 − q) ÷ q</div>
+        <div>the kept line is worth the average of the rolls that pass</div>
+        <div class="c">"Any damage line" is q = 25%: three rerolls a line. Holding out for the best kind is q = 5%: nineteen.</div>
+      </div>
+      <div class="panel">
+        <h4>Floors, and what they cost per 1%</h4>
+        <p class="sub">All lines of a kind, from as rolled, beside your build. A tuning stone has two prices: nothing, if it came from daily requests, the Guardian Frontier or raids, and 1,000 Stones of Life if it came from the weekly shop.</p>
+        <div class="scroll" id="line-floors"><p class="loading">Loading…</p></div>
+        <p class="note">The shop sells 5 weapon, 5 treasure, 15 armour and 15 accessory stones a week, about half a reroll a line. Floors that would take more than twelve weeks of that stock are left out. A flash is counted as one more good roll; that it then stays on the line is ignored, which makes a reroll look slightly worse than it is.</p>
+      </div>
+      <div class="take">
+        <p class="k">What to do</p>
+        <p>With stones in hand a reroll is the cheapest damage after refining itself: spend every free stone, to "any damage line". Buying stones from the shop is a different purchase: read its column against your bracket before you do. Hold accessory stones for Tier 5 accessories.</p>
+      </div>
+    </section>
+
+    <!-- ============ infusion ============ -->
+    <section id="infusion">
+      <div class="sec-head">
+        <p class="kicker">The math · 6</p>
+        <h2>Infusion</h2>
+        <p>Eight slots take infusion: halidom, sigil, bracelet, necklace, two earrings and two rings. Progress stays with the slot when the item changes. One infusion costs 10 cores and a fee, and does two things at once: it rolls three lines, and it moves the slot's rank.</p>
+      </div>
+      <h3>The lines</h3>
+      <div class="prose">
+        <p>Each of the three lines rolls on its own: a kind, then one of five grades. You keep the old three or save the new three, never a mix.</p>
+      </div>
+      <div class="panel">
+        <div class="scroll" id="inf-lines"><p class="loading">Loading…</p></div>
+        <p class="note">Values are at rank 1. In Combat Power a point of Skill Power counts about 4/3 of its percentage and Skill Damage counts 1; both go into one shared row for all eight slots. A top line is 5.5% of rolls of its kind: a top Skill Power line is one line in 400.</p>
+      </div>
+      <div class="prose">
+        <p>Keeping the better of two sets makes the saved set the best of everything rolled so far. Rank every possible set by what it is worth and let <em>F</em>(x) be the chance one roll is no better than x. After <em>n</em> infusions</p>
+      </div>
+      <div class="eq">
+        <div>chance the saved set is exactly x = F(x)<sup>n</sup> − F(just below x)<sup>n</sup></div>
+        <div class="c">The best of n climbs fast and then flattens: the first dozen rolls take most of what rolling will ever give, and the hundredth roll almost never beats what you have.</div>
+      </div>
+      <h3>The rank</h3>
+      <div class="prose">
+        <p>Ranks run 1 to 11. Each rank adds 15% of a line's rank 1 value to every saved line, so a rank 11 line is ×2.5 its rank 1 self, and adds a little attack % of its own (0.233% a rank on the halidom and sigil, 0.078% on the rest). An infusion gives rank experience, and a small chance to jump straight to the next rank.</p>
+      </div>
+      <div class="panel">
+        <div class="scroll" id="inf-rank"><p class="loading">Loading…</p></div>
+        <p class="note">With jump chance <em>j</em> and <em>s</em> infusions to fill the bar, a rank takes (1 − (1 − j)<sup>s</sup>) ÷ j infusions on average. Rank 1 to 11 is 516 on average.</p>
+      </div>
+      <h3>Scrolls against rolling</h3>
+      <div class="prose">
+        <p>Old accessories were converted into scrolls by quality, and a scroll sets a slot's rank and all three lines at once. They exist for the necklace, earrings and rings only. So an accessory slot has seven starting points, no scroll or one of six grades, and then any number of infusions on top. The table lists the ways no cheaper way beats: each row is the best use of that much gold on the slot.</p>
+      </div>
+      <div class="panel">
+        <div class="ctrl-row" id="inf-tabs" role="group" aria-label="Slot"><span class="lab">Slot</span></div>
+        <div class="scroll" id="inf-ways"><p class="loading">Loading…</p></div>
+        <div class="scroll" id="inf-scrolls" style="margin-top:18px"></div>
+        <p class="note">A scroll also takes 35 Pheons. Controllers, which reroll one line of an unsaved set, are left out: they cannot be traded and come a handful a week. They make every roll worth more, so with controllers saved up, rolling competes with a grade 3 scroll where this table says it does not.</p>
+      </div>
+      <div class="take">
+        <p class="k">What to do</p>
+        <p>Infusion is two ladders at once. The rank ladder is steady from rank 2 to rank 11. The line ladder is nearly free for a dozen rolls and then collapses. So: one infusion on every empty slot today; scrolls on the necklace, earrings and rings at the grade your bracket reaches; a dozen rolls on the halidom, sigil and bracelet, save the first decent set, then infuse for rank and take better lines only as they come. Past rank 11 you are paying for lines alone.</p>
+      </div>
+    </section>
+
+    <!-- ============ gems ============ -->
+    <section id="gems">
+      <div class="sec-head">
+        <p class="kicker">The math · 7</p>
+        <h2>Skill gems</h2>
+        <p>Eleven gems as before, now up to level 12: three of a level make the next up to 11, and two level 11s make a 12.</p>
+      </div>
+      <div class="prose">
+        <p>A gem does two things in the formula. Its level's bp go into one row shared by all eleven gems, and from level 2 it adds a little attack % to the attack sum. Both are sums, so one gem's level is worth slightly less on a character whose other ten are high.</p>
+        <p>The gain per level is close to flat, about half a percent a gem. The price is not: three gems make one, so each level costs three times the last. Gold per 1% therefore triples every level, with nothing else in the way, and the gem ladder crosses every bracket in order.</p>
+      </div>
+      <div class="panel">
+        <div class="scroll" id="gem-table"><p class="loading">Loading…</p></div>
+        <p class="note">One gem, beside your build. One measured swap from level 10 to 11 moved Combat Power by 0.59%; this table gave 0.62% for the same character.</p>
+      </div>
+      <div class="take">
+        <p class="k">What to do</p>
+        <p>Keep all eleven at the same level and move them together when your bracket crosses the next step. Gems are the only purchase on this page that sells back, which makes them the safest place to hold gold near your bracket, with one exception: level 12s are reported close to unsellable in Korea right now.</p>
+      </div>
+    </section>
+
+    <!-- ============ engravings ============ -->
+    <section id="engravings">
+      <div class="sec-head">
+        <p class="kicker">The math · 8</p>
+        <h2>Relic books and engraving slots</h2>
+        <p>Every engraving is Relic grade by default now. Two things raise it further, and they add inside the same row.</p>
+      </div>
+      <div class="eq">
+        <div>engraving row = 1 + ( 1,500 + 75 × book steps + 75 × slot level ) ÷ 10,000</div>
+        <div class="c">Book steps 0 to 4, five relic books a step. Slot level 0 to 7. One row for each of the five engravings.</div>
+      </div>
+      <div class="prose">
+        <p><strong>Books.</strong> A step takes the row from 1.15 to 1.1575: 100 × ln(1.1575 ÷ 1.15) = 0.65 D, whichever engraving it is. So gold per 1% is five books' price ÷ 0.65, nothing more. Later steps are a hair smaller because the row has grown.</p>
+        <p><strong>Slots.</strong> Each of the five slots levels 0 to 7 with Engraving Manuals and silver, never failing, and each level is worth the same 75 bp as a book step. Manuals cannot be traded: a character earns roughly 15 to 25 a week against something over 1,500 for one slot. Nearly every slot level in play came from old ability stones, which were converted into them.</p>
+      </div>
+      <div class="two" style="margin-top:14px;grid-template-columns:minmax(0,3fr) minmax(0,2fr)">
+        <div class="panel">
+          <h4>Books, at your prices</h4>
+          <p class="sub">Five books, one step, beside your build.</p>
+          <div class="scroll" id="book-table"><p class="loading">Loading…</p></div>
+        </div>
+        <div class="panel">
+          <h4>Slot levels, no gold</h4>
+          <p class="sub">All five slots at the level, over all five at 0, on your build.</p>
+          <div class="scroll" id="slot-table"><p class="loading">Loading…</p></div>
+        </div>
+      </div>
+      <div class="take">
+        <p class="k">What to do</p>
+        <p>Every manual goes into slots; it is the best thing on the sheet that gold cannot buy. For books, buy in order of price, cheapest engraving first, and treat the dear ones as a 1M-bracket purchase. On NA, relic books are about a third of Korea's price, so they come two brackets earlier there.</p>
+      </div>
+    </section>
+
+    <!-- ============ ark grid ============ -->
+    <section id="grid">
+      <div class="sec-head">
+        <p class="kicker">The math · 9</p>
+        <h2>Ark Grid</h2>
+        <p>Part 2 left the system alone and changed what it is worth. The six cores are taken as given; gold buys the grade of the three side nodes through astrogem cutting.</p>
+      </div>
+      <div class="prose">
+        <p>Each side node is a row of its own, scaled by its total level out of 120: attack up to 650 bp, additional damage up to 970, boss damage up to 1,300. Three rows multiply, so a band is worth the sum of three small logs.</p>
+      </div>
+      <div class="eq">
+        <div>node row = 1 + ⌊ level × (bp at 120) ÷ 120 ⌋ ÷ 10,000</div>
+      </div>
+      <div class="panel">
+        <div class="scroll" id="grid-table"><p class="loading">Loading…</p></div>
+        <p class="note">Gold is the site's Astrogem Calculator route for a damage dealer, at NA prices, in every price set here: cutting and fusing with the raw astrogem free. Scale it under "Other" in the prices if your market differs.</p>
+      </div>
+      <div class="take">
+        <p class="k">What to do</p>
+        <p>B+ is nearly free and every character should have it. After that each band costs about two to three times the last per 1%, one band per bracket from 1M up. Korean tool authors rate astrogems poor value right now and the system is expected to be replaced in the summer: it is the first thing I would leave a band short.</p>
+      </div>
+    </section>
+
+    <!-- ============ esther ============ -->
+    <section id="esther">
+      <div class="sec-head">
+        <p class="kicker">Outside the model</p>
+        <h2>Esther weapon, and what gold does not buy</h2>
+        <p>The Esther weapon has four tiers now. Tiers 1 to 3 grow with Esther's Energy and Romantic kits; tier 4 refines like other gear, carries refine lines and comes with the weapon slot's honing done.</p>
+      </div>
+      <div class="panel">
+        <div class="scroll" id="esther-table"><p class="loading">Loading…</p></div>
+        <p class="note">An estimate, not part of the bracket tables. The gain for tier 3 to 4 is one player's measured upgrade on a new character, 4,118 to 4,709 Combat Power; from nothing it is estimated at 17%. Kits are not priced and add to the gold. Add the Esther weapon by hand at the 10M to 25M bracket in Korea; at NA's Energy price it is four to five times worse.</p>
+      </div>
+      <div class="prose" style="margin-top:14px">
+        <p><strong>No gold at all:</strong> engraving slot levels, cards, the combat stat points that replaced Karma, companions and avatars all feed Combat Power and take nothing tradable. Legendary avatars were measured at +3.8% over none. The model takes them as given, so they move the Combat Power you read here but not a single gold-per-1% figure.</p>
+        <p><strong>Coming in Korea:</strong> Combat Power alone gates raids from December 30. January 6 brings a balance patch and easier repeat rerolls. January 20 brings the Charnier raid with a new growth system, Consecration, and Tier 5 accessories with their own refine lines; no numbers are published for either. Part 2 reaches Global on January 20, 2027.</p>
+      </div>
+    </section>
+
+    <!-- ============ confidence ============ -->
+    <section id="confidence">
+      <div class="sec-head">
+        <p class="kicker">How far to trust this</p>
+        <h2>What was checked, and where it could be wrong</h2>
+      </div>
+      <div class="two">
+        <div class="panel">
+          <h4>Checked</h4>
+          <div class="prose" style="margin-top:8px">
+            <ul>
+              <li><strong>Honing tables</strong> match a second datamine on every level and both official screenshots exactly (vambrace +8 to +9: 584 stones, 40 fusion, 9,604 gold, amplification 601 to 683).</li>
+              <li><strong>Expected tries</strong>: 3.20 at 30% and 88.59 at 1%, 1.65 and 44.47 boosted, as published.</li>
+              <li><strong>Infusion</strong>: 516 infusions from rank 1 to 11 from the official rank table; line and grade odds from the official probability page.</li>
+              <li><strong>A Korean route calculator</strong> spends 0.72M, 3.6M and 7.3M on honing and infusion where its steps pass 100k, 250k and 500k per 1%; this model spends 0.70M, 3.5M and 8.2M.</li>
+              <li><strong>A second Combat Power model</strong>, fitted on about 10,000 characters: one gem 8 to 9 is +0.62% there and 0.58% here; five engravings at 20 books +128% against +129%; eleven level 10 gems +88% against +89%.</li>
+              <li><strong>The population</strong>: Korea's median dealer on Ancient gear reads 9,600 to 11,700 Combat Power five days in, which is this page's 1M bracket.</li>
+            </ul>
+          </div>
+        </div>
+        <div class="panel">
+          <h4>Not settled</h4>
+          <div class="prose" style="margin-top:8px">
+            <ul>
+              <li><strong>Combat Power is not damage.</strong> Nobody has yet tested whether +1% Combat Power is +1% damage on one character. Known gaps: every damage engraving scores the same, and Skill Power is said to be worth more than its sheet value.</li>
+              <li><strong>Everything is priced at the market.</strong> Bound materials, daily requests and raid drops cover much of the cheap brackets for free. Read the low brackets as a ceiling.</li>
+              <li><strong>Prices are moving,</strong> and grade 1 and 2 scroll prices rest on one to five trades a day.</li>
+              <li><strong>Infusion ignores controllers</strong> and refine lines ignore a flash staying put. Both make rolling look a little worse than it is.</li>
+              <li><strong>Honing reads slightly low</strong> against the fitted model: +80% there for every slot at +25, +76.5% from the formula.</li>
+              <li><strong>The NA projection</strong> guesses cores and scrolls at 1.4 times Korea's price and assumes Korea's conversion ratios.</li>
+              <li><strong>Supports are not modelled.</strong> This is the damage dealer's axis only.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ sources ============ -->
+    <section id="sources">
+      <div class="sec-head">
+        <p class="kicker">Where the numbers come from</p>
+        <h2>Sources</h2>
+      </div>
+      <ul class="src">
+        <li><strong>Game tables and the Combat Power formula:</strong> Kenivia's Honing-Forecast, <code>research/combat-power-gate</code> (client tables and a fitted check against characters), cross-read against vairgrys.fyi's slot honing page.</li>
+        <li><strong>Official:</strong> Lost Ark Korea's December 23 patch notes and conversion notices, the probability pages for refining and infusion, the December 25 director's letter and the roadmap; playlostark.com's Part 2 articles for Global.</li>
+        <li><strong>Prices:</strong> loaup.com's market quotes read December 28, 08:46 KST, and Honing-Forecast's first-day capture. NA from this site's market data.</li>
+        <li><strong>Calculators and statistics:</strong> loaup.com, loasplit.co.kr, loagg.com.</li>
+        <li><strong>Community:</strong> Inven's Lost Ark boards, arca.live's Lost Ark channel, mokoko.co.kr's guides and Maxroll's translated overhaul list, December 23 to 28.</li>
+        <li><strong>On this site:</strong> the <a href="/loa-gpd/">GPD Chart</a> prices the game as it is on NA today, on the same scale; the <a href="/loa-part-2-rework/">Part 2 Rework</a> recap covers what the systems are. The full write-up, with every table for every price set, is in the repository beside this page.</li>
+      </ul>
+    </section>
+
+  </div>
+</main>
+
+<footer class="foot">
+  <p>Game tables are Korea's client of December 23, 2026. Not affiliated with Smilegate RPG or the game's publishers.</p>
+</footer>
+
+<script src="https://www.loseii.com/nav.js" defer></script>
+<script src="https://www.loseii.com/social-bar.js" defer></script>
+</body>
+</html>

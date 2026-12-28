@@ -45,6 +45,8 @@
             blurb: "Market items ranked by how far they sit below a robust 14-day fair price.", live: true },
           { name: "GPD Chart", url: "https://www.loseii.com/loa-gpd/", kind: "calculator", keyword: "GPD",
             blurb: "Every progression system priced per 1% damage on one scale, support and DPS.", live: true },
+          { name: "Part 2 GPD", url: "https://www.loseii.com/loa-part-2-gpd/", kind: "calculator", keyword: "Part 2 GPD",
+            blurb: "The math behind every Part 2 system, gold per 1% at your prices, and what a character costs at each bracket.", live: true },
           { name: "Hell Key Calculator", url: "https://www.loseii.com/loa-hell-key-calc/", kind: "calculator", keyword: "hell key",
             blurb: "Gold value of Paradise Hell keys: the middle jump, the altar, a season of keys.", live: true },
           { name: "LOA ON Bingo", url: "https://loa-on-bingo.shizukaziye.workers.dev/", kind: "community", keyword: "bingo",

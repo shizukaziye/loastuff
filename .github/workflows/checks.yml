@@ -70,6 +70,11 @@ jobs:
         working-directory: loa-gpd
         run: node tools/verify-loseii-score.js
 
+      - name: Part 2 GPD (test.js)
+        if: ${{ !cancelled() }}
+        working-directory: loa-part-2-gpd
+        run: node test.js
+
       - name: Aion 2 damage math (test.js)
         if: ${{ !cancelled() }}
         working-directory: aion2-damage-math

@@ -1,0 +1,174 @@
+{
+  "about": "Lost Ark Part 2 (KR client of 2026-12-23) growth-system facts that model.js prices, for the page and for tools/report.js. Game numbers only; where each comes from is in docs/research.md, Sources. Hand-written for this repo.",
+
+  "combatPower": {
+    "note": "CP = k x (base attack) x product of factor rows. Base attack = (sqrt(mainStat x weaponPower / 6) + flat) x (1 + amplification / ampPerUnit) x (1 + attackPct). Factor rows are in bp (1/100 %); entries inside a row add, rows multiply, and each engraving is its own row.",
+    "k": 0.000246,
+    "levelFactorAt70": 2.6983,
+    "givenCoreBp": [750, 750, 450, 270, 250, 150],
+    "givenCoreNote": "Six Relic cores at 17 points (order sun, moon, star and three chaos cores), taken as given when the tool prints a Combat Power figure. Cores drop; gold does not buy them.",
+    "ampPerUnit": 14000,
+    "statPointBp": 3,
+    "statPoints": 3667,
+    "specialLinePointBp": 2,
+    "cardsBp": 1500,
+    "gemBp": [0, 102, 148, 197, 248, 301, 357, 416, 477, 542, 610, 682, 719],
+    "engravingBp": { "relicStep": [1500, 1575, 1650, 1725, 1800], "perSlotLevel": 75 },
+    "nodeBp": {
+      "note": "ark grid side nodes by total level 0..120, each of the three its own row (DPS)",
+      "attackAt120": 650, "additionalAt120": 970, "bossAt120": 1300
+    },
+    "estherBp": [0, 0, 400, 600, 800]
+  },
+
+  "gear": {
+    "note": "stat = value at 1675 x growth ^ ((item level - 1675) / 5), whatever the grade. A refine is +5 item level.",
+    "growthPerRefine": 1.02834,
+    "gradeItemLevel": { "uncommon": 1675, "rare": 1700, "epic": 1725, "legendary": 1750, "relic": 1775, "ancient": 1800 },
+    "weaponPowerAt1680": { "weapon": 66729, "vambrace": 65433, "halidom": 64137, "sigil": 62842 },
+    "mainStatAt1675": {
+      "gloves": 108150, "necklace": 102900, "bracelet": 96600, "pauldrons": 96600, "helmet": 90300,
+      "earring1": 89250, "earring2": 89250, "belt": 78750, "pants": 78750, "ring1": 73500, "ring2": 73500, "chest": 72450
+    },
+    "mainStatOutsideGear": 66600,
+    "refineFee": {
+      "note": "gold per refine step; weaponTypes = weapon, vambrace, halidom, sigil. Each step also eats an unrefined spare of the same slot, tier and grade, which cannot be bought.",
+      "ancient": { "weaponTypes": 15000, "others": 4500 },
+      "relic": { "weaponTypes": 5000, "others": 1500 },
+      "legendary": { "weaponTypes": 2500, "others": 750 },
+      "epic": { "weaponTypes": 2000, "others": 600 }
+    },
+    "maxRefine": 5,
+    "lines": {
+      "note": "Each refine opens one effect line (five at refine 5), rolled at these odds. A reroll takes one tuning stone of the piece's kind plus gold, replaces the line at once and can come out worse. Values are [low, high, flash]: a normal roll is one of six evenly spaced values from low to high; 5% of rolls flash to the third value. weaponTypes = weapon, vambrace, halidom, sigil; the special line is Maximization or Proficiency (2 bp of Combat Power a point).",
+      "flashPct": 5,
+      "positions": { "A": [1, 2, 4], "B": [3, 5] },
+      "A": {
+        "weaponPowerPct": { "chancePct": 5, "weaponTypes": [0.3, 0.6, 0.9], "others": [0.1, 0.2, 0.3] },
+        "flatAttack": { "chancePct": 8, "weaponTypes": [600, 1200, 1800], "others": [200, 400, 600] },
+        "mainStat": { "chancePct": 12, "weaponTypes": [3900, 7800, 11700], "others": [1300, 2600, 3900] }
+      },
+      "B": {
+        "special": { "chancePct": 5, "weaponTypes": [15, 30, 45], "others": [5, 10, 15] },
+        "weaponPowerPct": { "chancePct": 8, "weaponTypes": [0.4, 0.8, 1.2], "others": [0.13, 0.26, 0.4] },
+        "flatAttack": { "chancePct": 12, "weaponTypes": [600, 1200, 1800], "others": [200, 400, 600] }
+      },
+      "rerollGold": { "weaponTypes": 1000, "others": 300 },
+      "stoneShop": {
+        "note": "The growth material shop sells tuning stones for Stones of Life, a week: 5 weapon and 5 treasure stones at 1,000 Destruction Stones of Life each, 15 armour and 15 accessory stones at 1,000 Guardian Stones of Life each. Stones cannot be traded, so this is the only gold price they have.",
+        "stonesOfLifeEach": 1000,
+        "weeklyCap": { "weapon": 5, "treasure": 5, "armor": 15, "accessory": 15 }
+      }
+    }
+  },
+
+  "slotHoning": {
+    "note": "Index 0 is the try from +0 to +1. Optional juice (embers on weapon and vambrace, needles on armour and belt) doubles the rate when the full amount is paid. Artisan energy fills by rate / 2.15 per failed try (the boosted rate counts), so the try after the failed rates sum to 215% is sure and needs no juice. A failed try adds nothing to the next try's rate.",
+    "artisanFullAtRateSum": 215,
+    "weapon": {
+      "slots": ["weapon"], "stone": "destruction", "juice": "ember",
+      "ratePct": [30,30,30,30,30, 20,20,20,20,20,20, 10,10, 8,8,8, 6,6,6, 3,3, 2,2, 1,1],
+      "stones": [273,288,304,320,337,355,374,394,415,437,461,486,542,574,626,678,710,766,816,822,874,902,958,982,1036],
+      "fusion": [10,11,12,13,14,15,16,17,18,19,20,22,26,27,30,32,33,37,39,40,42,44,46,48,51],
+      "gold": [2888,3040,3201,3370,3548,3735,3932,4139,4357,4587,4829,5084,5649,6006,6552,7099,7466,8049,8632,8653,9252,9595,10178,10462,11029],
+      "juiceQty": [20,20,20,20,20,20,20,20,20,20, 25,25,25,25,25,25, 30,30,30,30,30, 40,40, 50,50],
+      "ampTotal": [70,141,214,288,364,442,521,601,683,767,852,939,1028,1118,1211,1328,1449,1573,1700,1830,1990,2155,2324,2499,2679]
+    },
+    "vambrace": {
+      "slots": ["vambrace"], "stone": "destruction", "juice": "ember",
+      "ratePct": [30,30,30,30,30, 20,20,20,20,20, 10,10,10,10,10, 6,6,6,6,6, 3,3,3,3,3],
+      "stones": [502,516,532,546,562,528,548,566,584,614,534,552,574,596,620,580,602,624,648,672,630,652,676,700,726],
+      "fusion": [33,34,36,37,38,38,39,40,40,40,40,41,42,45,46,46,48,51,53,54,54,57,60,64,67],
+      "gold": [7885,8189,8507,8841,8981,8981,9337,9604,9604,9604,9604,9981,10370,10785,10826,10826,11257,11701,12167,12267,12267,12757,13258,13780,14325],
+      "juiceQty": [30,30,30,30,30, 40,40,40,40,40,40,40,40,40,40, 50,50,50,50,50,50,50,50,50,50],
+      "ampTotal": [70,141,214,288,364,442,521,601,683,767,852,939,1028,1118,1211,1328,1449,1573,1700,1830,1990,2155,2324,2499,2679]
+    },
+    "armor": {
+      "slots": ["helmet", "pauldrons", "chest", "pants", "gloves", "belt"], "stone": "guardian", "juice": "needle",
+      "ratePct": [30,30,30,30,30, 20,20,20,20,20,20, 10,10, 8,8,8, 6,6,6, 3,3, 2,2, 1,1],
+      "stones": [254,268,283,298,314,331,349,368,388,409,431,454,502,520,574,616,636,684,718,746,774,794,842,854,900],
+      "fusion": [2,3,4,5,6,7,8,9,10,11,12,13,15,15,18,19,19,22,23,23,25,26,27,28,30],
+      "gold": [1747,1839,1936,2038,2146,2259,2378,2504,2636,2775,2922,3076,3389,3579,3943,4247,4433,4783,5170,5170,5551,5778,6096,6287,6597],
+      "juiceQty": [20,20,20,20,20,20,20,20,20,20, 25,25,25,25,25,25, 30,30,30,30,30, 40,40, 50,50],
+      "ampTotal": [22,45,69,94,120,146,173,200,227,255,283,312,342,373,405,443,483,524,566,609,662,717,774,832,892]
+    }
+  },
+
+  "infusion": {
+    "note": "Eight right-hand slots. One infusion costs 10 cores of the slot's kind plus gold, rolls three lines that replace the saved three together or are dropped, and moves the rank on. Line grades run 0 (lowest) to 4 (highest).",
+    "slots": { "halidom": "treasure", "sigil": "treasure", "bracelet": "accessory", "necklace": "accessory", "earring1": "accessory", "earring2": "accessory", "ring1": "accessory", "ring2": "accessory" },
+    "coresPerInfusion": 10,
+    "goldPerInfusion": { "treasure": 3000, "accessory": 1000 },
+    "kindPct": { "skillPower": 4.5, "skillDamage": 7, "flatAttack": 10.5, "mainStat": 18, "none": 60 },
+    "gradePct": [32, 28, 24, 10.5, 5.5],
+    "rank1": {
+      "treasure": { "flatAttack": [520, 690, 860, 1730, 3250], "mainStat": [2550, 3400, 4250, 8500, 17000] },
+      "accessory": { "flatAttack": [170, 230, 280, 570, 1080], "mainStat": [850, 1130, 1410, 2830, 5670] }
+    },
+    "rankMultiplier": "0.85 + 0.15 x rank",
+    "lineBp": {
+      "note": "Combat Power weight of a saved skill power / skill damage line, in bp, by line grade (row) and rank 1..11 (column). Skill power counts about 4/3 of its percentage, skill damage 1.",
+      "treasure": {
+        "skillPower": [[44,51,57,64,71,77,84,91,98,104,111],[60,69,78,88,97,106,115,124,133,142,151],[75,86,98,109,120,132,143,154,166,177,189],[149,172,194,217,239,262,284,307,329,352,374],[202,232,263,293,324,354,384,415,445,475,506]],
+        "skillDamage": [[24,27,31,34,38,42,45,49,52,56,60],[32,36,41,46,51,56,60,65,70,75,80],[40,46,52,58,64,70,76,82,88,94,100],[111,127,144,160,177,194,210,227,244,260,277],[150,172,195,217,240,262,285,307,330,352,375]]
+      },
+      "accessory": {
+        "skillPower": [[14,17,19,21,23,25,28,30,32,34,37],[20,23,26,29,32,35,38,41,44,47,50],[24,27,31,35,38,42,46,49,53,57,60],[49,57,64,72,79,87,94,102,109,117,124],[67,77,87,97,108,118,128,138,148,158,168]],
+        "skillDamage": [[8,9,10,11,12,14,15,16,17,18,20],[11,12,14,15,17,19,20,22,24,25,27],[14,16,18,20,22,24,26,28,30,32,35],[37,42,48,53,59,64,70,75,81,86,92],[50,57,65,72,80,87,95,102,110,117,125]]
+      }
+    },
+    "rankAttackPctPerRank": { "treasure": 0.2333, "accessory": 0.0778 },
+    "xpToNextRank": [10000, 11000, 12000, 13000, 14000, 15000, 16000, 17000, 18000, 19000],
+    "xpPerInfusion": [180, 180, 180, 180, 140, 140, 140, 100, 100, 100],
+    "instantRankUpPct": [2.7, 2.7, 2.7, 2.7, 1.8, 1.8, 1.8, 1.0, 1.0, 1.0],
+    "scrolls": {
+      "note": "A scroll sets the slot's rank and lines and clears its xp. Sold for necklace, earring and ring; every scroll of a grade holds the same. Lines are [kind, grade].",
+      "pheonFee": 35,
+      "accessory": {
+        "1": { "rank": 9, "lines": [["skillPower", 4], ["skillDamage", 3], ["skillDamage", 3]] },
+        "2": { "rank": 8, "lines": [["skillPower", 4], ["skillPower", 4]] },
+        "3": { "rank": 7, "lines": [["skillPower", 3], ["skillDamage", 3], ["skillDamage", 3]] },
+        "4": { "rank": 5, "lines": [["skillPower", 4], ["skillPower", 1], ["skillDamage", 0]] },
+        "5": { "rank": 3, "lines": [["skillPower", 3], ["skillPower", 1], ["skillDamage", 0]] },
+        "6": { "rank": 1, "lines": [["skillDamage", 3], ["skillDamage", 2], ["skillDamage", 1]] }
+      }
+    }
+  },
+
+  "gems": {
+    "count": 11,
+    "attackPct": [0, 0, 0.05, 0.1, 0.2, 0.3, 0.45, 0.6, 0.8, 1.0, 1.2, 1.4, 1.6],
+    "damagePct": [0, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 50],
+    "cooldownPct": [0, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 27],
+    "fusion": "three of a level make one of the next up to 11; two level 11 make a level 12"
+  },
+
+  "engravings": {
+    "booksPerStep": 5,
+    "steps": 4,
+    "slotLevels": 7,
+    "manualsPerSlotLevel": [100, 140, 180, 240, 300, 360, 420],
+    "silverPerSlotLevel": [50000, 100000, 200000, 500000, 1000000, 2000000, 5000000],
+    "note": "Slot levels take untradable manuals and silver, no gold. The manual counts are one fan list (1,740 a slot); another gives 1,540 and official screenshots fit neither. Nothing is computed from them."
+  },
+
+  "arkGrid": {
+    "note": "Side-node levels (attack, boss, additional) of each grade band, from loa-gpd/data/arkgrid-bands-dps.json; gold from loa-gpd/data/arkgrid-rows-dps-epic.json, which prices cutting and fusing with the raw astrogem free. Cutting odds and the 900 gold a process are unchanged in Part 2; the node values are new.",
+    "bands": [
+      { "rank": "ungraded", "attack": 0, "boss": 0, "additional": 0, "goldTotal": 0 },
+      { "rank": "B", "attack": 33, "boss": 43, "additional": 39, "goldTotal": 944350 },
+      { "rank": "B+", "attack": 36, "boss": 49, "additional": 43, "goldTotal": 1045763 },
+      { "rank": "A-", "attack": 38, "boss": 55, "additional": 47, "goldTotal": 1720839 },
+      { "rank": "A", "attack": 41, "boss": 61, "additional": 52, "goldTotal": 3068323 },
+      { "rank": "A+", "attack": 44, "boss": 67, "additional": 56, "goldTotal": 6286631 },
+      { "rank": "S-", "attack": 47, "boss": 73, "additional": 60, "goldTotal": 13948963 },
+      { "rank": "S", "attack": 49, "boss": 79, "additional": 64, "goldTotal": 35257707 }
+    ]
+  },
+
+  "esther": {
+    "note": "Esther (Sidereal) weapon tiers. Costs are Esther's Energy and Romantic kits; tier 4 grows by five refines. Not priced by the tool: the figures in the write-up are one measured upgrade and an estimate.",
+    "tierCost": { "1to2": { "energy": 28, "kits": 3310 }, "2to3": { "energy": 60, "kits": 12000 }, "3to4": { "energy": 60, "kits": 16000 } },
+    "tier4Refine": { "energy": 12, "gold": 10000 }
+  }
+}

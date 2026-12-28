@@ -1,0 +1,74 @@
+{
+  "about": "Price sets for model.js, gold per ONE unit. The page lists every set here in its Prices menu and tools/report.js takes one by name: add a set and both pick it up (bump DATA_V in app.js so browsers fetch it). pheon is the gold one Pheon costs: Korea's is loaup.com's 53,000 gold for the 35 a scroll takes.",
+  "sets": {
+    "kr-2026-12-27": {
+      "label": "Korea, traded average of 2026-12-27 (four days after the patch)",
+      "stone": {"destruction": 35.5, "guardian": 4.1},
+      "fusion": 131.3,
+      "juice": {"ember": 524.4, "needle": 325.2},
+      "core": {"accessory": 278.4, "treasure": 789.2},
+      "pheon": 1514,
+      "gem": [0, 114, 347, 1032, 3117, 9493, 28999, 88725, 277608, 801196, 2311714, 6937425, 12720000],
+      "scroll": {
+        "necklace": {"1": 8316666, "2": 5250000, "3": 2524956, "4": 425260, "5": 96708, "6": 21},
+        "earring": {"1": 9500000, "2": 5834444, "3": 3057232, "4": 684247, "5": 176196, "6": 135},
+        "ring": {"1": 7890000, "2": 5400000, "3": 2437040, "4": 403927, "5": 80175, "6": 297}
+      },
+      "book": {"Adrenaline": 135155, "Keen Blunt Weapon": 152736, "Grudge": 137681, "Raid Captain": 114505, "Cursed Doll": 45143},
+      "estherEnergy": 2100000,
+      "source": "loaup.com market quotes read 2026-12-28 08:46 KST: yesterday's average traded price of each item. Ring grade 2 had no trade that day: its last traded price."
+    },
+    "kr-2026-12-28": {
+      "label": "Korea, lowest listings on the morning of 2026-12-28",
+      "source": "loaup.com market quotes read 2026-12-28 08:46 KST: lowest listing of each item. Earring grade 1 had one listing at 15,000,000: its last traded price instead.",
+      "stone": {"destruction": 25, "guardian": 3},
+      "fusion": 110,
+      "juice": {"ember": 508, "needle": 300},
+      "core": {"accessory": 261, "treasure": 735},
+      "pheon": 1514,
+      "gem": [0, 110, 331, 994, 3020, 9000, 27100, 80000, 254900, 750000, 2195000, 6650000, 12700000],
+      "scroll": {
+        "necklace": {"1": 8000000, "2": 5000000, "3": 2080000, "4": 370000, "5": 90000, "6": 24},
+        "earring": {"1": 9500000, "2": 5666666, "3": 3080000, "4": 637000, "5": 165000, "6": 94},
+        "ring": {"1": 9500000, "2": 4500000, "3": 2000000, "4": 365000, "5": 65000, "6": 99}
+      },
+      "book": {"Adrenaline": 136000, "Keen Blunt Weapon": 137000, "Grudge": 133990, "Raid Captain": 99999, "Cursed Doll": 45999},
+      "estherEnergy": 1999995
+    },
+    "kr-2026-12-23": {
+      "label": "Korea, first day (2026-12-23)",
+      "stone": {"destruction": 72, "guardian": 11},
+      "fusion": 220.5,
+      "juice": {"ember": 398, "needle": 600.5},
+      "core": {"accessory": 583.5, "treasure": 1316.5},
+      "pheon": 1514,
+      "gem": [0, 119, 346, 1132, 3465, 11272, 36194, 102616, 314900, 931950, 2685556, 8150000, 17150000],
+      "scroll": {
+        "necklace": {"1": 7640000, "2": 3322221, "3": 1389000, "4": 279333, "5": 30950, "6": 1},
+        "earring": {"1": 8535000, "2": 3778888, "3": 2078884, "4": 493750, "5": 81499, "6": 1},
+        "ring": {"1": 6220000, "2": 2878888, "3": 1316388, "4": 253888, "5": 18750, "6": 1}
+      },
+      "book": {"Adrenaline": 114277, "Keen Blunt Weapon": 124000, "Grudge": 124699, "Raid Captain": 100000, "Cursed Doll": 39995},
+      "estherEnergy": 2380000,
+      "source": "Honing-Forecast research/combat-power-gate prices.json, the first day's capture; Esther's Energy was not in it and is left at a later price."
+    },
+    "na-projection": {
+      "label": "NA East projection: today's NA market (2026-12-27) carried through the official conversion ratios",
+      "basis": "Stones of Life = 5 Destiny Crystallized stones; Lumenter fusion = 1 Superior Abidos; Great Ember = Lava's Breath; Great Needle = Glacier's Breath; relic books and Esther's Energy are NA's own listings; a level 8 gem is the chart's 420,000 with three of a level making the next. Cores and scrolls have no NA price yet: Korea's 2026-12-27 price times naScale.",
+      "naScale": 1.4,
+      "stone": {"destruction": 71.2, "guardian": 25.05},
+      "fusion": 138.11,
+      "juice": {"ember": 713.32, "needle": 387.7},
+      "core": {"accessory": 390, "treasure": 1105},
+      "pheon": 2040,
+      "gem": [0, 192, 576, 1728, 5185, 15556, 46667, 140000, 420000, 1260000, 3780000, 11340000, 22680000],
+      "scroll": {
+        "necklace": {"1": 11643300, "2": 7350000, "3": 3534900, "4": 595400, "5": 135400, "6": 29},
+        "earring": {"1": 13300000, "2": 8168200, "3": 4280100, "4": 957900, "5": 246700, "6": 189},
+        "ring": {"1": 11046000, "2": 7560000, "3": 3411900, "4": 565500, "5": 112200, "6": 416}
+      },
+      "book": {"Adrenaline": 39788, "Keen Blunt Weapon": 42406, "Grudge": 40798, "Raid Captain": 40333, "Cursed Doll": 10821},
+      "estherEnergy": 9943841
+    }
+  }
+}

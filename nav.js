@@ -51,6 +51,7 @@
         { name: "Stronghold Crafting Profit", url: "https://www.loseii.com/loa-crafting-calculator/" },
         { name: "Deal Finder", url: "https://www.loseii.com/loa-deal-finder/" },
         { name: "GPD Chart", url: "https://www.loseii.com/loa-gpd/" },
+        { name: "Part 2 GPD", url: "https://www.loseii.com/loa-part-2-gpd/" },
         { name: "Hell Key Calculator", url: "https://www.loseii.com/loa-hell-key-calc/" },
         { name: "LOA ON Bingo", url: "https://loa-on-bingo.shizukaziye.workers.dev/" },
         { name: "LOA ON 2026 Summer", url: "https://www.loseii.com/loa-on-2026-summer/" },
