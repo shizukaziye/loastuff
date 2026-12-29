@@ -83,7 +83,7 @@
     }
     // Stigma: the five highest
     const stig = (d.skills || []).filter((k) => k.kind === 'stigma' && k.level > 0).sort((a, b) => b.level - a.level).slice(0, K.STIGMA_SLOTS);
-    for (const k of stig) { const cp = K.skillCp('stigma', Math.min(K.STIGMA_CAP, k.level)); put('stigma', k.name, k.name, -k.level, cp, [{ t: `Level ${k.level}`, cp }]); }
+    for (const k of stig) { const cp = K.skillCp('stigma', Math.min(K.STIGMA_CAP, k.level)); put('stigma', k.name, k.name, -k.level, cp, [{ t: `Level ${k.level}` + (k.nc == null ? '' : ` (typed, NC lists ${k.nc})`), cp }]); }
     // Active and Passive levels, split by where they come from. A skill's level as NC lists it already holds the
     // levels its Soul Binding lines, Arcana lines and Daevanion nodes add; the rest is trained. Each level counts
     // at the skill's average (its Combat Power / its level), so the four shares add up to the skill.
@@ -143,6 +143,24 @@
   ];
   const BY_SIZE = { active: 1, passive: 1, sbActive: 1, sbPassive: 1, dvActive: 1, dvPassive: 1, arActive: 1, arPassive: 1 };
 
+  /* Stigma levels typed by the reader. NC's lookup can list a leveled Stigma at level 0 while its Combat Power counts
+     the real level (barkbark on Siel, 2026-12-29: about 33,000 Combat Power landed in `rest`).
+     stigmaList: the Stigma a character could have slotted (leveled or equipped), as the lookup lists them.
+     withStigma(d, typed): a copy of the lookup answer with those levels replaced; typed is { skill id: level }.
+     A replaced skill keeps NC's level in `nc`. */
+  const stigmaList = (d) => ((d && d.skills) || []).filter((k) => k.kind === 'stigma' && (k.level > 0 || k.equip));
+  function withStigma(K, d, typed) {
+    if (!typed || !d || !d.skills) return d;
+    let hit = false;
+    const skills = d.skills.map((k) => {
+      if (k.kind !== 'stigma' || typed[k.id] == null) return k;
+      const lv = Math.max(0, Math.min(K.STIGMA_CAP, Math.round(Number(typed[k.id]))));
+      if (!isFinite(lv) || lv === (k.level || 0)) return k;
+      hit = true; return Object.assign({}, k, { level: lv, nc: k.level || 0 });
+    });
+    return hit ? Object.assign({}, d, { skills }) : d;
+  }
+
   /* a, b: two lookup answers. Returns { cp, gap, cats: [{ key, name, a, b, d, rows }], rows (every row, flat),
      seen: { a, b, d }, rest (the gap nothing above explains), hid (pets and Pantheon were read) } with d = a - b; cats and their rows sorted by |d|.
      A row: { key, cat, name, note, a, b, d, est, parts: [{ label, a, b, d, A: bits, B: bits }] }. */
@@ -171,7 +189,7 @@
     return { cp: (cpA + cpB) / 2, gap, cats, rows, hid, seen: { a: sa, b: sb, d: sa - sb }, rest: gap - (sa - sb) };
   }
 
-  const api = { STAT, CATS, TITLE_AVG, weight, statCp, stoneCp, effect, sources, compare };
+  const api = { STAT, CATS, TITLE_AVG, weight, statCp, stoneCp, effect, sources, compare, stigmaList, withStigma };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.A2CMP = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
