@@ -19,7 +19,10 @@
   }
   const clear = (n) => { while (n.firstChild) n.removeChild(n.firstChild); return n; };
 
-  let st = { a: '', b: '', sa: '1102', sb: '1102' };
+  let st = { a: '', b: '', sa: '1102', sb: '1102', sg: {} }; // sg: typed Stigma levels, { 'server:name': { skill id: level } }
+  const sgKey = (server, name) => `${server}:${String(name).toLowerCase()}`;
+  const sgOf = (x) => st.sg[sgKey(st['s' + x], st[x])] || null;
+  const sgText = (m) => Object.keys(m || {}).map((id) => `${id}.${m[id]}`).join(',');
   const open = new Set();
   let last = null;
 
@@ -27,11 +30,17 @@
     try { Object.assign(st, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { /* a fresh start */ }
     const q = new URLSearchParams(location.search);
     for (const k of ['a', 'b', 'sa', 'sb']) if (q.get(k)) st[k] = q.get(k).trim().slice(0, 24);
+    if (!st.sg || typeof st.sg !== 'object') st.sg = {};
+    if (q.has('a') && q.has('b')) for (const x of ['a', 'b']) { // a shared link carries its own typed levels, or none
+      const m = {}; for (const part of (q.get('t' + x) || '').split(',')) { const p = /^(\d{1,12})\.(\d{1,2})$/.exec(part); if (p) m[p[1]] = Number(p[2]); }
+      if (Object.keys(m).length) st.sg[sgKey(st['s' + x], st[x])] = m; else delete st.sg[sgKey(st['s' + x], st[x])];
+    }
     return q.has('a') && q.has('b');
   }
   function keep() {
     try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* private mode */ }
     const q = new URLSearchParams(); for (const k of ['a', 'sa', 'b', 'sb']) if (st[k]) q.set(k, st[k]);
+    for (const x of ['a', 'b']) { const t = sgText(sgOf(x)); if (t) q.set('t' + x, t); }
     history.replaceState(null, '', location.pathname + '?' + q.toString());
   }
   function fillServers(servers) {
@@ -57,9 +66,37 @@
     keep(); $('go').disabled = true; note('Reading both characters…');
     try {
       const [a, b] = await Promise.all([read(st.sa, st.a), read(st.sb, st.b)]);
-      last = { a, b, r: M.compare(K, a, b) }; note(''); render();
+      last = { a, b }; count(); note(''); render(); renderStigma();
     } catch (e) { note(e.message, true); }
     $('go').disabled = false;
+  }
+
+  // the chart's numbers, with the reader's typed Stigma levels in place of NC's
+  function count() { last.A = M.withStigma(K, last.a, sgOf('a')); last.B = M.withStigma(K, last.b, sgOf('b')); last.r = M.compare(K, last.A, last.B); }
+  /* Stigma levels as NC lists them, one box each; a typed level recounts the chart. Drawn once per lookup (and on
+     Reset), not on every keystroke, so the box being typed in keeps its focus. */
+  function renderStigma() {
+    const box = clear($('stig-cols'));
+    for (const x of ['a', 'b']) {
+      const d = last[x], list = M.stigmaList(d), key = sgKey(st['s' + x], st[x]), typed = st.sg[key] || {};
+      const col = h('div', { class: 'stig-col ' + x }, h('p', { class: 'stig-nm', text: d.character.name }));
+      for (const k of list) {
+        const inp = h('input', { type: 'number', min: '0', max: String(K.STIGMA_CAP), step: '1', inputmode: 'numeric', id: `sg-${x}-${k.id}`, value: String(typed[k.id] != null ? typed[k.id] : k.level), class: typed[k.id] != null && typed[k.id] !== k.level ? 'typed' : null });
+        inp.addEventListener('input', () => {
+          const m = st.sg[key] = st.sg[key] || {}, v = inp.value.trim() === '' ? NaN : Math.max(0, Math.min(K.STIGMA_CAP, Math.round(Number(inp.value))));
+          if (!isFinite(v) || v === k.level) delete m[k.id]; else m[k.id] = v;
+          if (!Object.keys(m).length) delete st.sg[key];
+          inp.className = m[k.id] != null ? 'typed' : '';
+          reset.hidden = !st.sg[key];
+          keep(); count(); render();
+        });
+        col.append(h('label', { for: inp.id, class: k.level > 0 ? null : 'zero' }, h('span', { text: k.name }), h('small', { text: 'NC: ' + k.level }), inp));
+      }
+      if (!list.length) col.append(h('p', { class: 'stig-none', text: 'NC lists no Stigma.' }));
+      const reset = h('button', { type: 'button', class: 'btn sm', hidden: !st.sg[key], onclick: () => { delete st.sg[key]; keep(); count(); render(); renderStigma(); } }, 'Back to NC\'s levels');
+      col.append(reset);
+      box.append(col);
+    }
   }
 
   function side(cls, c) {
@@ -89,7 +126,7 @@
   }
   function render() {
     if (!last) return;
-    const { a, b, r } = last, A = a.character.name, B = b.character.name;
+    const { A: a, B: b, r } = last, A = a.character.name, B = b.character.name;
     const lead = who(r.gap);
     clear($('vs')).append(side('a', a.character),
       h('div', { class: 'gap ' + lead }, h('b', { text: lead === 'z' ? 'Level' : '+' + fmt(Math.abs(r.gap)) }), h('span', { text: lead === 'z' ? '' : (lead === 'a' ? A : B) + ' ahead' })),

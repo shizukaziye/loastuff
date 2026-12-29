@@ -450,6 +450,16 @@ check('every Amplify Stone price is a sane number', amps.every((x) => x > 1000 &
     near('compare: pets and Pantheon come out of the rest', r3.seen.d + r3.rest, r3.gap, 1e-6);
     check('compare: one side without totals counts neither', C.compare(K, p, b).rows.find((x) => x.key === 'pets').d, 0, 0);
   }
+  { // typed Stigma levels: NC lists one at 0, the reader types 20
+    const z = who(190000, [pc({})], { skills: [{ id: 7, name: 'N', kind: 'stigma', level: 0, equip: 1 }, { id: 8, name: 'O', kind: 'stigma', level: 0, equip: 0 }] });
+    check('compare: a slotted Stigma at level 0 is offered', C.stigmaList(z).length, 1, 1);
+    const z2 = C.withStigma(K, z, { 7: 20 }), r4 = C.compare(K, z2, b);
+    near('compare: a typed Stigma level counts', r4.rows.find((x) => x.key === 'stigma').d, K.skillCp('stigma', 20), 1e-6);
+    near('compare: and comes out of the rest', r4.rest, -K.skillCp('stigma', 20), 1e-6);
+    check('compare: NC\'s answer is left alone', z.skills[0].level, 0, 0);
+    check('compare: nothing typed, nothing copied', C.withStigma(K, z, { 7: 0 }) === z ? 1 : 0, 1, 1);
+    check('compare: a typed level stops at the cap', C.withStigma(K, z, { 7: 99 }).skills[0].level, K.STIGMA_CAP, K.STIGMA_CAP);
+  }
   check('compare: categories are sorted by size', r.cats.every((x, i) => !i || Math.abs(r.cats[i - 1].d) >= Math.abs(x.d)) ? 1 : 0, 1, 1);
   K.tune(0);
 }
