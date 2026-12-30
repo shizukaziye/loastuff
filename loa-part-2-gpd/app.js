@@ -7,7 +7,7 @@
 (function () {
   "use strict";
   var P2 = window.Part2Model, PL = window.Part2Planner, fmt = P2.fmt, GROUPS = P2.GROUPS;
-  var DATA_V = "2";
+  var DATA_V = "2", SIM_V = "1";
   var LK_WORKER = "https://astrogem-bible.shizukaziye.workers.dev";
   var BC_WORKER = "https://bracelet-bible.shizukaziye.workers.dev";
   var COLORS = {
@@ -21,12 +21,12 @@
   var INF_KIND = { skillPower: "Skill Power", skillDamage: "Skill Damage", flatAttack: "Flat attack", mainStat: "Main stat", none: "Nothing" };
   var GRADE_NAME = { uncommon: "Uncommon", rare: "Rare", epic: "Epic", legendary: "Legendary", relic: "Relic", ancient: "Ancient" };
 
-  var GAME, SETS, M, pl;
+  var GAME, SETS, SIM, M, pl;
   var S = {
     set: "kr-2026-12-27", prices: null,
     char: null, ledger: null, today: null, source: "fresh", pulledAt: null,
     refine: true, drops: true, cpActual: null,
-    honeKind: "weapon", infSlot: "halidom", openTier: {}, openRow: {}
+    honeKind: "weapon", infSlot: "halidom", ctl: "few", openTier: {}, openRow: {}
   };
   var C = {};          // what the character, prices and settings work out to
 
@@ -1027,6 +1027,62 @@
       "Every scroll of a grade holds the same. Lines are Skill Power (SP) or Skill Damage (SD) at line grade 1 (lowest) to 5."));
   }
 
+  // ---- what a scroll is worth, with controllers ----
+
+  var WORTH_RATES = [500e3, 1e6, 2.5e6, 5e6, 10e6];
+  /**
+   * data/scrolls.json holds an empty accessory slot lived many times from each
+   * start. A plan is a start and a stop; at G gold per 1% it nets G × D less
+   * its infusions, and a scroll is worth what its best plan nets over the best
+   * plan without one.
+   */
+  function renderScrollWorth() {
+    var INF = GAME.infusion, P = S.prices, stops = SIM.stops[S.ctl];
+    var per = INF.coresPerInfusion * P.core.accessory + INF.goldPerInfusion.accessory;
+    Array.prototype.forEach.call($("sw-tabs").querySelectorAll("button"), function (b) { b.setAttribute("aria-pressed", String(b.dataset.k === S.ctl)); });
+    function net(g, G) { var b = -Infinity; stops[g].forEach(function (r) { b = Math.max(b, G * r[2] - r[1] * per); }); return b; }
+    function worth(g, G) { return net(g, G) - net(0, G); }
+    function at(g, key) { return stops[g].filter(function (r) { return r[0] === key; })[0]; }
+    function gold(x) { return x < 1e5 ? full(x) : fmt(x); }
+    var own = at(0, "r11"), grades = Object.keys(INF.scrolls.accessory).sort();
+
+    var rows = grades.map(function (g) {
+      var r = at(g, "r11"), ahead = r[2] - own[2];
+      return { cells: [{ node: nm("Grade " + g) }, INF.scrolls.accessory[g].rank, full(Math.max(0, own[1] - r[1])),
+        Math.abs(ahead) < 0.05 ? "level" : (ahead > 0 ? "+" : "−") + dec(Math.abs(ahead), 2)].concat(WORTH_RATES.map(function (G) {
+          var w = worth(g, G);
+          return w < 5000 ? { t: "nothing", cls: "dim" } : gold(w);
+        })) };
+    });
+    put("sw-worth", table(["Scroll", "Sets rank", "Infusions it saves", "D ahead at rank 11"].concat(WORTH_RATES.map(function (G) { return "At " + P2.gName(G); })), rows,
+      "On an empty accessory slot, against rolling it yourself. Rolling reaches rank 11 in " + full(own[1]) + " infusions" + (own[3] >= 0.5 ? " and " + full(own[3]) + " controllers" : "") +
+      "; one infusion is " + full(per) + " gold at these prices. The last columns are the most the scroll is worth paying, by what 1% of damage is worth to you."));
+
+    var GRID = []; for (var i = 0; i <= 50; i++) GRID.push(1e5 * Math.pow(10, i / 20));
+    function pays(g, price) {
+      var ok = GRID.map(function (G) { return worth(g, G) >= price; }), a = ok.indexOf(true), b = ok.lastIndexOf(true);
+      if (a < 0) return { t: "not at this price", cls: "dim" };
+      // past about 10M a 1% the best plan either way rolls on long after rank 11: the top of a band up there is not a limit worth printing
+      var open = GRID[b] >= 9.9e6;
+      if (a === 0) return open ? "at any budget" : "up to " + fmt(GRID[b]);
+      if (!open && GRID[b] < 2.5 * GRID[a]) return "barely, near " + fmt(Math.sqrt(GRID[a] * GRID[b]));
+      return open ? "from " + fmt(GRID[a]) : fmt(GRID[a]) + " to " + fmt(GRID[b]);
+    }
+    var MARKETS = [["necklace", "Necklace"], ["earring", "Earring"], ["ring", "Ring"]];
+    var buy = grades.map(function (g) {
+      var cells = [{ node: nm("Grade " + g) }];
+      MARKETS.forEach(function (m) {
+        var price = P.scroll[m[0]][g] + INF.scrolls.pheonFee * P.pheon;
+        var v = pays(g, price);
+        cells.push(gold(price), typeof v === "string" ? { node: el("span", { class: "nw", text: v }) } : v);
+      });
+      return { cells: cells };
+    });
+    var head = ["Scroll"]; MARKETS.forEach(function (m) { head.push(m[1], "Pays off"); });
+    put("sw-buy", table(head, buy,
+      "Against the prices set on this page, each with its " + INF.scrolls.pheonFee + " Pheons. \u201cFrom 1M\u201d means the scroll pays off once 1% of damage is worth 1M gold to you."));
+  }
+
   // ---- gems ----
 
   function renderGems() {
@@ -1161,6 +1217,7 @@
     renderRefining();
     renderLines();
     renderInfusion();
+    renderScrollWorth();
     renderGems();
     renderEngravings();
     renderGrid();
@@ -1187,6 +1244,11 @@
       var b = el("button", { class: "chipbtn", type: "button", "data-k": t[0], text: t[1] });
       b.addEventListener("click", function () { S.infSlot = t[0]; renderInfusion(); });
       $("inf-tabs").appendChild(b);
+    });
+    SIM.cases.forEach(function (cs) {
+      var b = el("button", { class: "chipbtn", type: "button", "data-k": cs.id, text: cs.name });
+      b.addEventListener("click", function () { S.ctl = cs.id; renderScrollWorth(); });
+      $("sw-tabs").appendChild(b);
     });
     $("find").addEventListener("submit", function (ev) { ev.preventDefault(); lookup($("lk-region").value, $("lk-name").value); });
     $("lk-fresh").addEventListener("click", startFresh);
@@ -1217,8 +1279,8 @@
   }
   function getJSON(url) { return fetch(url).then(function (r) { if (!r.ok) throw new Error(url + " " + r.status); return r.json(); }); }
 
-  Promise.all([getJSON("data/game.json?v=" + DATA_V), getJSON("data/prices.json?v=" + DATA_V)]).then(function (d) {
-    GAME = d[0]; SETS = d[1].sets;
+  Promise.all([getJSON("data/game.json?v=" + DATA_V), getJSON("data/prices.json?v=" + DATA_V), getJSON("data/scrolls.json?v=" + SIM_V)]).then(function (d) {
+    GAME = d[0]; SETS = d[1].sets; SIM = d[2];
     init();
   }).catch(fail);
 })();

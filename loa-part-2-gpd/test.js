@@ -151,5 +151,36 @@ var is = pl.systemsOf(full, KR).filter(function (s) { return s.id === "inf:neckl
 is.options.forEach(function (o, i) { if (o.bought && o.scroll === 1 && o.infusions === 0) other = i; });
 yes("a scroll over a scroll is paid whole; more infusions on the same one cost the difference; nothing goes back", is.move(own, other) === is.options[other].cost && is.move(own, own + 1) === (is.options[own + 1].infusions - is.options[own].infusions) * is.per && isNaN(is.move(other, own)));
 
+// ── the scroll simulation (tools/scroll-sim.js → data/scrolls.json) ──
+var SIM = JSON.parse(fs.readFileSync(path.join(__dirname, "data/scrolls.json"), "utf8"));
+function simStop(cs, grade, key) { return SIM.stops[cs][grade].filter(function (r) { return r[0] === key; })[0]; }
+function slotD(rank, bp, flat, ms) {
+  return 100 * (Math.log(1 + (SIM.otherLinesBp + bp) / 1e4) - Math.log(1 + SIM.otherLinesBp / 1e4) +
+    Math.log(1 + (SIM.otherAttackPct + GAME.infusion.rankAttackPctPerRank.accessory * (rank - 1)) / 100) - Math.log(1 + SIM.otherAttackPct / 100) +
+    flat / M.ref.rawAttack + 0.5 * ms / M.ref.ms);
+}
+yes("scroll simulation: three cases, seven starts each, every start has its stops",
+  SIM.cases.length === 3 && SIM.cases.every(function (c) { return [0, 1, 2, 3, 4, 5, 6].every(function (g) { return simStop(c.id, g, "n0") && simStop(c.id, g, "r11") && simStop(c.id, g, "a600"); }); }));
+near("scroll simulation: rank 1 to 11 without controllers, infusions", simStop("none", 0, "r11")[1], M.meanInfusionsToMax(), 4);
+[1, 2, 3, 4, 5, 6].forEach(function (g) {
+  var def = GAME.infusion.scrolls.accessory[g], bp = 0;
+  def.lines.forEach(function (l) { bp += GAME.infusion.lineBp.accessory[l[0]][l[1]][def.rank - 1]; });
+  near("scroll simulation: a grade " + g + " scroll as it lands, D", simStop("none", g, "n0")[2], slotD(def.rank, bp, 0, 0), 0.001);
+});
+// the model works the no-controller slot out exactly: the mean set after 60 rolls, at about rank 2.8
+var c60 = M.infusionCurve("accessory", 0).filter(function (p) { return p.infusions === 60; })[0];
+near("scroll simulation: 60 infusions on an empty slot against the model's exact curve, D",
+  simStop("none", 0, "n60")[2], 100 * (c60.contrib.bp / 1e4 / (1 + SIM.otherLinesBp / 1e4) + c60.contrib.atkPct / (100 + SIM.otherAttackPct) + c60.contrib.flat / M.ref.rawAttack + 0.5 * c60.contrib.ms / M.ref.ms), 0.05);
+yes("scroll simulation: without controllers a scroll never ends behind rolling, and a better grade never behind a worse one",
+  [1, 2, 3, 4, 5, 6].every(function (g) { return simStop("none", g, "r11")[2] >= simStop("none", g === 6 ? 0 : g + 1, "r11")[2] - 0.005; }));
+yes("scroll simulation: controllers lift the slot, more of them lift it more, and a scroll's lead shrinks",
+  simStop("few", 0, "r11")[2] > simStop("none", 0, "r11")[2] + 0.2 && simStop("many", 0, "r11")[2] > simStop("few", 0, "r11")[2] + 0.1 &&
+  [1, 2, 3].every(function (g) {
+    function lead(cs) { return simStop(cs, g, "r11")[2] - simStop(cs, 0, "r11")[2]; }
+    return lead("none") > lead("few") && lead("few") > lead("many") && lead("many") > 0;
+  }));
+yes("scroll simulation: an empty slot spends about what its case says by rank 11",
+  Math.abs(simStop("few", 0, "r11")[3] - 6) < 1 && Math.abs(simStop("many", 0, "r11")[3] - 20) < 1.5 && simStop("none", 0, "r11")[3] === 0);
+
 if (bad.length) { console.error(bad.length + " check(s) failed"); process.exit(1); }
 console.log("all checks pass");
