@@ -26,8 +26,10 @@ query looks that character up on load.
 | `app.js` | The lookup, the character editor, the plan and its details, the reference tables |
 | `data/game.json` | Game tables: the Combat Power formula's constants, honing, refining, lines, infusion, gems, engravings, Ark Grid bands, the raids' entry figures and loot odds, the official transfer tables |
 | `data/prices.json` | Price sets, gold per one unit: three Korean dates and an NA projection |
+| `data/scrolls.json` | One accessory infusion slot simulated from no scroll and from each scroll grade, with and without controllers; written by `tools/scroll-sim.js` |
 | `test.js` | The model against published figures and against itself |
 | `tools/report.js` | The same tables as markdown, for `docs/research.md` |
+| `tools/scroll-sim.js` | The scroll simulation: 20,000 seeded lives of a slot from each start, recorded at every stop a plan could end on |
 | `docs/research.md` | The research write-up: what each system is, every source, every table for every price set, what was checked and what is not settled |
 
 ## The model in one paragraph
@@ -77,6 +79,11 @@ and where a character's own Ark Grid nodes sit between the priced bands.
   Korea's 2026-12-27 prices to 1%; if a change is meant to move those, update
   the pins there and the tier figures in `index.html`'s Recommendations.
 - **The write-up's tables.** `node tools/report.js --all --write-doc`.
+- **The scroll simulation.** After a change to `data/game.json`'s infusion
+  tables, or to the rule in `tools/scroll-sim.js`, run
+  `node tools/scroll-sim.js --write` (about two minutes; the same arguments
+  write the same file), then `node test.js`, and bump `SIM_V` in `app.js`
+  and the `?v=` on `app.js`.
 
 The zone caches `.js` and `.css` for hours: every local file is loaded with a
 `?v=` pin, and a change is not live until its pin moves.
@@ -95,8 +102,9 @@ Runs in CI (`.github/workflows/checks.yml`) and in the root `npm run check`.
   against +1% damage on one character.
 - Ark Grid costs are the site's NA figures in every price set (scalable on
   the page).
-- Infusion ignores controllers; refine lines ignore a flash staying put and
-  price every tuning stone at the shop.
+- The planner's infusion ignores controllers; only the scroll table on the
+  page spends them, by one simple rule. Refine lines ignore a flash staying
+  put and price every tuning stone at the shop.
 - The Esther weapon is an estimate outside the model.
 - Supports are not modelled.
 

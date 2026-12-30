@@ -19,7 +19,7 @@
 <link rel="stylesheet" href="style.css?v=2">
 <script src="model.js?v=2" defer></script>
 <script src="planner.js?v=1" defer></script>
-<script src="app.js?v=2" defer></script>
+<script src="app.js?v=3" defer></script>
 </head>
 <body>
 
@@ -352,7 +352,19 @@
         <div class="ctrl-row" id="inf-tabs" role="group" aria-label="Slot"><span class="lab">Slot</span></div>
         <div class="scroll" id="inf-ways"><p class="loading">Loading…</p></div>
         <div class="scroll" id="inf-scrolls" style="margin-top:18px"></div>
-        <p class="note">A scroll also takes 35 Pheons. Controllers, which reroll one line of an unsaved set, are left out: they cannot be traded and come a handful a week. They make every roll worth more, so with controllers saved up, rolling competes with a grade 3 scroll where this table says it does not.</p>
+        <p class="note">A scroll also takes 35 Pheons. Controllers, which reroll one line of an unsaved set, are left out: they cannot be traded and come a handful a week. They make every roll worth more, so with controllers saved up, rolling competes with a grade 3 scroll where this table says it does not. The next table puts them in.</p>
+      </div>
+      <h3>What a scroll is worth, with controllers</h3>
+      <div class="prose">
+        <p>A controller rerolls the kind or the grade of one line of an unsaved roll, up to three times a roll, and each one is a quarter of an infusion's rank progress. They have no gold price, so the tables above leave them out. Here an empty accessory slot is lived 20,000 times from each start instead: roll, reroll, save the better set, gain rank.</p>
+        <p>How they are spent matters more than how many. One on every roll that beats the saved set is wasted on sets a later roll replaces anyway. So each case below is a bar: a controller goes only on a roll that a reroll can lift past it, and the bar is set where an empty slot spends about 6, or about 20, by rank 11. Twenty already take nearly everything controllers can give; a slot that starts on a scroll keeps to the same bar and spends fewer.</p>
+        <p>A scroll buys two things: the infusions it saves on the way to rank 11, and lines you would not have rolled yourself. Controllers shrink the second. Grades 4 to 6 end about level with rolling and are worth the infusions they save; grades 1 to 3 stay ahead, by half as much with 20 controllers as with none.</p>
+      </div>
+      <div class="panel">
+        <div class="ctrl-row" id="sw-tabs" role="group" aria-label="Controllers"><span class="lab">Controllers</span></div>
+        <div class="scroll" id="sw-worth"><p class="loading">Loading…</p></div>
+        <div class="scroll" id="sw-buy" style="margin-top:18px"></div>
+        <p class="note">Worth = infusions saved × the gold of one infusion + D ahead × what 1% is worth to you, taken over the best plan each way, so a budget that stops short of rank 11 is priced at where it stops, and at the highest budgets, where rolling goes on long past rank 11 either way, the infusions a scroll saves stop counting. The slot is weighed beside a character with a middling infusion row; on a bare alt the lines are worth about a tenth more. A Korean calculator that spends controllers puts a grade 3 scroll at twice the gold of rolling its like with 28 of them, which is where the 20-controller case lands.</p>
       </div>
       <div class="take">
         <p class="k">What to do</p>

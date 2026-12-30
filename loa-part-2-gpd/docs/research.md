@@ -234,6 +234,37 @@ level with 131 rolls and 13 controllers, and a grade 3 at twice the gold of
 283 rolls and 28 controllers. With controllers saved up, roll for grade 3
 quality instead of buying it.
 
+`tools/scroll-sim.js` puts controllers in for one question: what a scroll is
+worth on an empty accessory slot. It lives the slot 20,000 times from no
+scroll and from each grade: roll, reroll, save the better set, gain rank (a
+reroll is a quarter of an infusion's rank progress). A controller is spent
+only on a roll that a reroll can lift past a bar, and the bar is set where an
+empty slot spends about 6, or about 20, by rank 11. The bar matters: 14
+controllers spent on any roll that beats the saved set leave the slot at
+D 3.01 by rank 11, 12 held for rolls that can pass a bar between a grade 4
+and a grade 3 scroll's set leave it at 3.12, and 20 take nearly everything
+(3.19 against 3.22 for every reroll that helps, about 54).
+
+| Scroll | Infusions saved to rank 11 | D ahead at rank 11, no controllers | About 6 a slot | About 20 a slot |
+|---|---|---|---|---|
+| Grade 1 | 347 | +1.11 | +0.76 | +0.51 |
+| Grade 2 | 265 | +0.97 | +0.63 | +0.38 |
+| Grade 3 | 217 | +0.74 | +0.42 | +0.17 |
+| Grade 4 | 123 | +0.20 | +0.07 | -0.06 |
+| Grade 5 | 60 | 0.00 | -0.03 | -0.03 |
+| Grade 6 | 0 | 0.00 | 0.00 | 0.00 |
+
+Rolling the slot yourself reaches rank 11 at D 2.58 with no controllers, 2.93
+with 6 and 3.19 with 20. So a scroll is worth the infusions it saves times
+the gold of one infusion, plus the D it ends ahead times what 1% is worth to
+you: grades 4 to 6 are worth their infusions, and the lead of grades 1 to 3
+halves once controllers are spent well, which is the same place loaup's
+calculator lands for grade 3. The page prices this at any prices, over the
+best plan each way. D is beside a character whose other slots hold 1,500 bp
+of infusion lines, as everywhere in the model; a slot that starts on a scroll
+keeps to the same bar and spends fewer controllers, which then go to another
+slot and are not counted.
+
 Community read matches: fill the empty slots, save the first decent set, then
 press only for rank; buying scrolls beats rolling; "a gold sink past a point".
 
