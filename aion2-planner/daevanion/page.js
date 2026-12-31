@@ -39,13 +39,13 @@
   const short = (d) => { const k = effName(d).toLowerCase(); return SHORT[k] || effName(d).slice(0, 4); };
   const initials = (s) => String(s).split(/[\s-]+/).filter(Boolean).map((w) => w[0].toUpperCase()).join('').slice(0, 4);
 
-  let st = { name: '', server: '1102', pool: 'marchutan', keep: false, order: false, crystals: {}, pins: {}, vals: {}, skw: {}, sw: {}, caps: {}, view: 'plan', one: '', custom: false, maxpts: true, smooth: false }; // sw: weight of a stat node in percent, like skw // vals: Combat Power typed over a stat node; skw: weight of a skill in percent
+  let st = { name: '', server: '1102', pool: 'marchutan', keep: false, order: false, crystals: {}, pins: {}, locks: {}, vals: {}, skw: {}, sw: {}, caps: {}, view: 'plan', one: '', custom: false, maxpts: true, smooth: false }; // sw: weight of a stat node in percent, like skw // vals: Combat Power typed over a stat node; skw: weight of a skill in percent
   let data = null;      // the lookup's answer
   let view = null;      // { pool, M, labels, S, res, ord, timer }
 
   function load() {
     try { Object.assign(st, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { /* a fresh start */ }
-    for (const k of ['crystals', 'pins', 'vals', 'skw', 'sw', 'caps']) if (!st[k] || typeof st[k] !== 'object') st[k] = {};
+    for (const k of ['crystals', 'pins', 'locks', 'vals', 'skw', 'sw', 'caps']) if (!st[k] || typeof st[k] !== 'object') st[k] = {};
     for (const k in st.vals) if (st.vals[k] === 0) { st.sw[k] = 0; delete st.vals[k]; } // "Useless" used to be a typed 0
     const q = new URLSearchParams(location.search);
     if (q.get('name')) st.name = q.get('name').trim().slice(0, 24);
@@ -91,6 +91,13 @@
     const k = pinKey(pool), p = st.pins[k] = st.pins[k] || {};
     if (v) p[nodeKey(n)] = v; else delete p[nodeKey(n)];
     if (!Object.keys(p).length) delete st.pins[k];
+  }
+  /* a skill locked to a number of this pool's nodes (`st.locks`, per character and pool: { skill: count }) */
+  function locks(pool) { return st.locks[pinKey(pool)] || {}; }
+  function setLock(pool, skill, n) {
+    const k = pinKey(pool), p = st.locks[k] = st.locks[k] || {};
+    if (n == null) delete p[skill]; else p[skill] = n;
+    if (!Object.keys(p).length) delete st.locks[k];
   }
   function poolOf(key) { return POOLS.find((p) => p.key === key); }
   function has(key) { return K.boardIds(data.boards, key).some((id) => (data.boards.find((b) => b.id === id) || {}).nodes); }
@@ -224,7 +231,9 @@
     if (!has(key)) { view = null; clear($('maps')); clear($('facts')); $('run').textContent = `${poolOf(key).name} is not on this character yet.`; return; }
     const { M, labels, skills, caps } = build(key), B = budget(key, M), pin = pins(key), must = [], ban = [];
     for (const n of M.nodes) { const p = pin[nodeKey(n)]; if (p === 'must') must.push(n.i); else if (p === 'ban') ban.push(n.i); }
-    const S = O.search(KX, M, B, { keep: st.keep, must, ban, seed: O.SEED });
+    const count = {}, lk = locks(key);
+    for (const k in lk) if (skills.has(k) && lk[k] >= 0) count[k] = Math.min(lk[k], skills.get(k).count);
+    const S = O.search(KX, M, B, { keep: st.keep, must, ban, count, seed: O.SEED });
     view = { pool: key, M, labels, skills, caps, S, B, res: S.result(), ord: null, timer: null, pin, done: false, stale: false, next: null };
     $('crystals').value = B; $('reset').checked = !st.keep; $('order').checked = !!st.order;
     $('unpin').hidden = !Object.keys(pin).length;
@@ -271,8 +280,8 @@
     const cpv = n.skill ? K.skillStep(v.M.kindOf[n.skill], v.M.lv00[n.skill] + (now.cnt[n.skill] || 0) + 1) : n.fix, pw = n.skill ? w * 100 : pct(st.sw, n.label); let capNote = '';
     if (n.grp != null) { const g = v.M.groups[n.grp]; let c = 0; for (const i of g.idx) if (now.open[i]) c++; const step = g.steps[n.was ? c : c + 1] || 0; capNote = step < 0.05 ? ` · ${g.cap.name} is past your cap` : ` · ${g.cap.name} capped`; }
     const what = n.was && open ? 'open, keep' : n.was ? 'close it' : open ? 'open it' : 'leave closed';
-    const pin = v.pin[nodeKey(n)];
-    return `${n.label} · ${n.cost} crystal${n.cost > 1 ? 's' : ''} · ${n.skill && n.was ? 'skill level' : '+' + fmt(cpv) + ' Combat Power'}${n.guess ? ' (a guess)' : ''}${capNote}${pw !== 100 ? ` · ${prioName(pw)} priority` : ''} · ${what}${pin === 'must' ? ' · pinned: always open' : pin === 'ban' ? ' · pinned: never open' : ''}`;
+    const pin = v.pin[nodeKey(n)], lk = n.skill ? locks(v.pool)[n.skill] : null;
+    return `${n.label} · ${n.cost} crystal${n.cost > 1 ? 's' : ''} · ${n.skill && n.was ? 'skill level' : '+' + fmt(cpv) + ' Combat Power'}${n.guess ? ' (a guess)' : ''}${capNote}${pw !== 100 ? ` · ${prioName(pw)} priority` : ''} · ${what}${pin === 'must' ? ' · pinned: always open' : pin === 'ban' ? ' · pinned: never open' : ''}${lk != null ? ` · ${n.skill} locked at ${lk} node${lk === 1 ? '' : 's'}` : ''}`;
   }
   const HINT = 'Point at a node to read it. Click one to pin it: always open, then never open, then back.';
   const GRADE = { Common: 'g1', Rare: 'g2', Legend: 'g3', Unique: 'g4' };
@@ -372,7 +381,10 @@
       td.textContent = v.stale ? '…' : b > a ? '+' + (b - a) : b < a ? '−' + (a - b) : '·'; td.className = 'r num' + (v.stale ? ' dim' : b > a ? ' up' : b < a ? ' down' : ' dim');
       if (b > a) up += b - a; else down += a - b;
     }
-    $('trackNote').textContent = !v.skills.size ? '' : v.stale ? 'Press Calculate to see the levels the new plan gives.' : `This plan adds ${up} skill level${up === 1 ? '' : 's'}${down ? ` and gives up ${down}` : ''}.`;
+    // a lock the plan could not keep: open nodes that no reset holds, or nodes the crystals do not reach
+    const off = v.stale ? [] : (v.res.locks || []).filter((L) => L.got !== L.want).map((L) => `${L.skill} is locked at ${L.want} but the plan holds ${L.got}: ${L.got > L.want ? 'Allow reset is off, so its open nodes stay' : 'the crystals do not reach more'}.`);
+    $('trackNote').textContent = !v.skills.size ? '' : v.stale ? 'Press Calculate to see the levels the new plan gives.' : `This plan adds ${up} skill level${up === 1 ? '' : 's'}${down ? ` and gives up ${down}` : ''}.${off.length ? ' ' + off.join(' ') : ''}`;
+    $('trackNote').classList.toggle('warn', off.length > 0);
   }
   function drawWeights() {
     const v = view; if (!v) return;
@@ -388,14 +400,21 @@
     // skills
     const sk = [...W.skills.values()].sort((a, b) => (a.kind === b.kind ? a.name.localeCompare(b.name) : a.kind === 'active' ? -1 : 1));
     $('skBox').hidden = !sk.length;
-    clear($('skills').tHead).append(h('tr', null, h('th', { text: 'Skill' }), h('th', { text: 'Kind' }), h('th', { class: 'r', text: 'Level' }), h('th', { class: 'r', text: 'From boards' }), h('th', { class: 'r', text: 'Plan adds' }), h('th', { class: 'r', text: 'Next level' }), h('th', { text: custom ? 'Priority and weight %' : 'Priority' })));
+    clear($('skills').tHead).append(h('tr', null, h('th', { text: 'Skill' }), h('th', { text: 'Kind' }), h('th', { class: 'r', text: 'Level' }), h('th', { class: 'r', text: 'From boards' }), h('th', { class: 'r', text: 'Plan adds' }), h('th', { class: 'r', text: 'Next level' }), h('th', { text: custom ? 'Priority and weight %' : 'Priority' }),
+      h('th', { title: 'Hold a skill at an exact number of this board\'s nodes. Any leaves it to the search.', text: 'Lock nodes' })));
+    /* Any, 0, 1, ... up to the skill's nodes in this pool: the plan then opens exactly that many of them */
+    const lk = locks(v.pool), lockBtns = (S) => {
+      const cur = lk[S.name] != null ? Math.min(lk[S.name], S.count) : null, set = (n) => { setLock(v.pool, S.name, n); changed(); };
+      return h('span', { class: 'prio lk' }, h('button', { type: 'button', class: 'pb', 'aria-pressed': cur == null ? 'true' : 'false', title: 'Let the search decide how many nodes to open', 'aria-label': `No lock on ${S.name}`, onclick: () => set(null) }, 'Any'),
+        Array.from({ length: S.count + 1 }, (_, n) => h('button', { type: 'button', class: 'pb n', 'aria-pressed': cur === n ? 'true' : 'false', title: `Open exactly ${n} of the ${S.count} ${S.name} node${S.count === 1 ? '' : 's'} here`, 'aria-label': `Lock ${S.name} at ${n} node${n === 1 ? '' : 's'}`, onclick: () => set(n) }, n)));
+    };
     const sb = clear($('skills').tBodies[0]), now = W.M.now();
     for (const S of sk) {
       const w = weight(S.name), lv = W.M.lv00[S.name] + (now.cnt[S.name] || 0), next = S.open < S.count ? K.skillStep(S.kind, lv + 1) : 0, short = st.maxpts ? W.M.short[S.name] : 0;
       sb.append(h('tr', { class: w === 0 ? 'nil' : null }, h('td', null, h('span', { class: 'skn' }, h('span', { class: 'skic' }, h('span', { text: initials(S.name) }), icon(S.name)), S.name)),
         h('td', { text: S.kind === 'passive' ? 'Passive' : 'Active' }), h('td', { class: 'r num', 'data-lv': S.name }, lv, short ? h('span', { class: 'dim', title: `Priced as if ${short} more skill point level${short > 1 ? 's' : ''} were spent`, text: ` +${short} pts` }) : null),
         h('td', { class: 'r num', 'data-bd': S.name, text: `${S.open} / ${S.count}` }), h('td', { class: 'r num', 'data-add': S.name, text: '' }),
-        h('td', { class: 'r num', text: next ? '+' + fmt(next) : 'all open' }), h('td', null, prio(st.skw, S.name, S.name))));
+        h('td', { class: 'r num', text: next ? '+' + fmt(next) : 'all open' }), h('td', null, prio(st.skw, S.name, S.name)), h('td', null, lockBtns(S))));
     }
     track();
     // caps
@@ -425,10 +444,10 @@
       vb.append(h('tr', { class: w === 0 ? 'nil' : null }, h('td', null, L.label, L.guess && !own ? h('span', { class: 'guess', text: ' guess' }) : null), h('td', { class: 'r', text: L.cost }), h('td', { class: 'r', text: `${L.open} / ${L.count}` }), h('td', { class: 'r' }, inp), h('td', { class: 'r num', text: (L.cp / L.cost).toFixed(1) }),
         h('td', null, L.cp > 0 || own ? prio(st.sw, L.label, L.label) : null)));
     }
-    const mine = Object.keys(st.skw).length + Object.keys(st.sw).length + Object.keys(st.vals).length + Object.keys(st.caps).length;
+    const mine = Object.keys(st.skw).length + Object.keys(st.sw).length + Object.keys(st.vals).length + Object.keys(st.caps).length + Object.keys(lk).length;
     $('unweigh').hidden = !mine;
     $('valsNote').textContent = 'Priorities weigh what the planner says a node is worth: Zero 0%, Low 50%, Mid 100%, High 150%. Custom weights adds a percent box, and lets you type over a stat node’s Combat Power. '
-      + (sk.length ? 'A skill node is worth the level it adds: 100 to 300 a level, more at levels 12, 16 and 20 of an Active. Maxed skill points prices a skill as if its skill points were spent to level 10 (the lookup shows gear and Arcana levels, the rest is taken as points). Smooth level jumps shares the extra at 12, 16 and 20 across the four levels before each. ' : '')
+      + (sk.length ? 'Lock nodes holds a skill at an exact number of this board’s nodes (0 to all of them), whatever they are worth; it is kept for this character and board. A skill node is worth the level it adds: 100 to 300 a level, more at levels 12, 16 and 20 of an Active. Maxed skill points prices a skill as if its skill points were spent to level 10 (the lookup shows gear and Arcana levels, the rest is taken as points). Smooth level jumps shares the extra at 12, 16 and 20 across the four levels before each. ' : '')
       + (cs.length ? 'A cap: type the stat as your character sheet shows it (the lookup does not give it). Its nodes then count only up to the cap. The caps start from a boss with 1,250 Critical Hit Resist: 1,750 Critical Hit is a 50% crit rate, the most there is. ' : '')
       + 'Combat Power on this page is always the real number, with everything at Mid; the adjusted score is what your priorities and caps make of it. Settings are kept in this browser for every character.';
   }
@@ -445,7 +464,7 @@
     $('reset').addEventListener('change', (e) => { st.keep = !e.target.checked; changed(); });
     $('order').addEventListener('change', (e) => { st.order = e.target.checked; keepState(); if (view) { view.ord = null; draw(); } });
     $('unpin').addEventListener('click', () => { if (!data) return; delete st.pins[pinKey(st.pool)]; changed(); });
-    $('unweigh').addEventListener('click', () => { st.vals = {}; st.skw = {}; st.sw = {}; st.caps = {}; changed(); });
+    $('unweigh').addEventListener('click', () => { st.vals = {}; st.skw = {}; st.sw = {}; st.caps = {}; if (data) delete st.locks[pinKey(st.pool)]; changed(); });
     $('maxpts').addEventListener('change', (e) => { st.maxpts = e.target.checked; changed(); });
     $('smooth').addEventListener('change', (e) => { st.smooth = e.target.checked; changed(); });
     $('custom').addEventListener('change', (e) => { st.custom = e.target.checked; keepState(); drawWeights(); });
