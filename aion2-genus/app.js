@@ -67,16 +67,10 @@
     if (key === 'mine') { const m = mathSheet(); if (m) return m; }
     return (Z.PRESETS[key] || Z.PRESETS[DEFAULT]).values;
   }
-  /* The future-proof option (Shizu, 2026-12-24: "Korean endgame sheet"). The character is Damage Math's Korean
-     endgame reference (Attack 10,413, Weapon Damage Boost 77%, Perfect 56%, Damage Boost 130%, Critical Hit past the
-     cap); the boss, your Penetration and the Global model's own settings stay as your sheet has them. */
-  const KEEP = ['target', 'tol', 'dblRes', 'cdTol', 'wTol', 'def', 'critRes', 'critCap', 'ccPer100', 'skillCoef', 'skillFlat', 'mhBase', 'mhBonus', 'mhModel', 'mhElig', 'mhPos',
-    'pfHidden', 'csEff', 'deityPer', 'dblModel', 'gCrit', 'partyDb', 'partyDbl', 'partyCd', 'pen'];
-  function futureSheet(mine) {
-    const f = Object.assign({}, Z.PRESETS.kr.values, { critMode: 'rating' });
-    for (const k of KEEP) if (k in mine) f[k] = mine[k];
-    return f;
-  }
+  /* "Price lines for": the ladder of stronger characters in genus.js (FUTURE). The boss, your Penetration and the
+     Global model's own settings stay as your sheet has them. */
+  const futureSheet = (mine, key) => D.futureSheet(mine, key, Z.PRESETS.kr.values);
+  const futureRow = () => D.FUTURE.find((f) => f[0] === st.fight.future);
   function fightDefaults(key) {
     const v = sheetValues(key);
     return { critBuff: key in SKILL_CRIT ? SKILL_CRIT[key] : num(v.critBuff), critRes: num(v.critRes), bossGenus: 'cogni',
@@ -103,7 +97,8 @@
       if (k === 'bossGenus') { if (['cogni', 'fera', 'natura', 'varian', 'none'].indexOf(d.fight[k]) >= 0) b.fight[k] = d.fight[k]; }
       else if (k === 'stance') { if (d.fight[k] === 'front' || d.fight[k] === 'back') b.fight[k] = d.fight[k]; }
       else if (oldAcc && (k === 'acc' || k === 'block')) continue;
-      else if (k === 'bossAtk' || k === 'future') b.fight[k] = d.fight[k] ? 1 : 0;
+      else if (k === 'future') b.fight[k] = D.futureKey(d.fight[k]);
+      else if (k === 'bossAtk') b.fight[k] = d.fight[k] ? 1 : 0;
       else if (isFinite(Number(d.fight[k])) && Number(d.fight[k]) >= 0) b.fight[k] = Number(d.fight[k]);
     }
     if (isFinite(Number(d.budget)) && Number(d.budget) >= 0) b.budget = Number(d.budget);
@@ -137,7 +132,7 @@
     if (isCp()) { KP.tune(st.cp); return { inputs: GC.inputsFor(KP.CPL), opts: {} }; }
     const f = st.fight;
     return {
-      inputs: Object.assign({}, f.future ? futureSheet(sheetValues(st.sheet)) : sheetValues(st.sheet), { critBuff: f.critBuff, critRes: f.critRes }),
+      inputs: Object.assign({}, f.future ? futureSheet(sheetValues(st.sheet), f.future) : sheetValues(st.sheet), { critBuff: f.critBuff, critRes: f.critRes }),
       opts: { stance: f.stance, frontRate: f.frontRate, backRate: f.backRate, bossGenus: f.bossGenus, acc: f.acc, block: f.block, capWeight: f.capWeight, bossAtk: !!f.bossAtk }
     };
   }
@@ -201,7 +196,7 @@
     $('heroK').textContent = 'With ' + fmtN(st.budget) + (started() ? ' more' : '') + ' Soul Crystals';
     clear($('heroV')).append(h('b', null, fmtG(p.total)), ' ' + noun() + ', ', h('b', null, Math.round(share * 100) + '%'), ' of a perfect set of boards');
     const today = p.val.w < 1 && !(!isCp() && st.fight.future) ? fmtG(p.real) + ' in today\u2019s fight, with Critical Hit and Accuracy at full. ' : '';
-    const fut = !isCp() && st.fight.future ? 'Priced on the Korean endgame sheet, not today\u2019s. ' : '';
+    const fut = !isCp() && st.fight.future ? 'Priced on \u201c' + futureRow()[1] + '\u201d, not today\u2019s sheet. ' : '';
     const spare = C.over ? 'The plan spends about ' + fmtC(p.cost) + ' of them. By then every slot holds out for the top 1% of rolls on its best line, so the rest has nothing to buy. ' : '';
     $('heroS').textContent = fut + today + spare + (p.cost < 1 ? 'Nothing left worth a press at this budget.'
       : 'About ' + fmtWeeks(weeksFor(p.cost)) + ' at ' + fmtN(st.weekly) + ' crystals a week, and ' + fmtK(p.kina) + ' Kinah.');
@@ -406,12 +401,13 @@
     $('sheet').value = st.sheet;
     $('f-budget').value = st.budget; $('f-weekly').value = st.weekly; $('f-cp').value = st.cp;
     for (const k of FIELDS) $('f-' + k).value = st.fight[k];
-    $('f-bossGenus').value = st.fight.bossGenus; $('f-stance').value = st.fight.stance; $('f-bossAtk').value = st.fight.bossAtk ? '1' : '0'; $('f-future').value = st.fight.future ? '1' : '0';
+    $('f-bossGenus').value = st.fight.bossGenus; $('f-stance').value = st.fight.stance; $('f-bossAtk').value = st.fight.bossAtk ? '1' : '0'; $('f-future').value = st.fight.future || '0';
     const pz = Z.PRESETS[st.sheet];
     $('sheetNote').textContent = st.sheet === 'mine' ? 'The sheet you saved in Damage Math, as it stands now.' : pz && pz.note ? 'A built-in sheet from Damage Math. Edit it there, then pick "My Damage Math sheet" here.' : '';
   }
   function buildRail() {
     const sel = $('sheet');
+    for (const f of D.FUTURE) $('f-future').append(h('option', { value: f[0] }, f[1]));
     if (mathSheet()) sel.append(h('option', { value: 'mine' }, 'My Damage Math sheet'));
     for (const k in Z.PRESETS) if (k !== 'kr' && k !== 'global') sel.append(h('option', { value: k }, Z.PRESETS[k].label));
     sel.addEventListener('change', () => { st.sheet = sel.value; st.fight = fightDefaults(st.sheet); syncRail(); schedule(); });
@@ -422,7 +418,7 @@
     $('f-bossGenus').addEventListener('change', (e) => { st.fight.bossGenus = e.target.value; schedule(); });
     $('f-stance').addEventListener('change', (e) => { st.fight.stance = e.target.value; schedule(); });
     $('f-bossAtk').addEventListener('change', (e) => { st.fight.bossAtk = e.target.value === '1' ? 1 : 0; schedule(); });
-    $('f-future').addEventListener('change', (e) => { st.fight.future = e.target.value === '1' ? 1 : 0; schedule(); });
+    $('f-future').addEventListener('change', (e) => { st.fight.future = D.futureKey(e.target.value); schedule(); });
     for (const btn of document.querySelectorAll('[data-weekly]')) btn.addEventListener('click', () => { st.weekly = num(btn.getAttribute('data-weekly')); $('f-weekly').value = st.weekly; schedule(); });
     syncRail();
   }
