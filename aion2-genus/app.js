@@ -70,11 +70,14 @@
   /* "Price lines for": the ladder of stronger characters in genus.js (FUTURE). The boss, your Penetration and the
      Global model's own settings stay as your sheet has them. */
   const futureSheet = (mine, key) => D.futureSheet(mine, key, Z.PRESETS.kr.values);
+  /* Damage Tolerance lines are rated by their Combat Power against the matching Damage Boost line (genus.js, TOL_PAIR),
+     for a character of the Combat Power typed in the Combat Power view */
+  function tolRate() { if (!st.fight.tol || !KP) return null; KP.tune(st.cp); return D.tolRate(KP.CPL); }
   const futureRow = () => D.FUTURE.find((f) => f[0] === st.fight.future);
   function fightDefaults(key) {
     const v = sheetValues(key);
     return { critBuff: key in SKILL_CRIT ? SKILL_CRIT[key] : num(v.critBuff), critRes: num(v.critRes), bossGenus: 'cogni',
-      stance: D.OPTS.stance, frontRate: D.OPTS.frontRate, backRate: D.OPTS.backRate, acc: D.OPTS.acc, block: D.OPTS.block, capWeight: D.OPTS.capWeight, bossAtk: 0, future: 0 };
+      stance: D.OPTS.stance, frontRate: D.OPTS.frontRate, backRate: D.OPTS.backRate, acc: D.OPTS.acc, block: D.OPTS.block, capWeight: D.OPTS.capWeight, bossAtk: 0, future: 0, tol: 1 };
   }
 
   /* ---------- state ---------- */
@@ -98,7 +101,7 @@
       else if (k === 'stance') { if (d.fight[k] === 'front' || d.fight[k] === 'back') b.fight[k] = d.fight[k]; }
       else if (oldAcc && (k === 'acc' || k === 'block')) continue;
       else if (k === 'future') b.fight[k] = D.futureKey(d.fight[k]);
-      else if (k === 'bossAtk') b.fight[k] = d.fight[k] ? 1 : 0;
+      else if (k === 'bossAtk' || k === 'tol') { if (k in d.fight) b.fight[k] = d.fight[k] ? 1 : 0; }
       else if (isFinite(Number(d.fight[k])) && Number(d.fight[k]) >= 0) b.fight[k] = Number(d.fight[k]);
     }
     if (isFinite(Number(d.budget)) && Number(d.budget) >= 0) b.budget = Number(d.budget);
@@ -133,7 +136,7 @@
     const f = st.fight;
     return {
       inputs: Object.assign({}, f.future ? futureSheet(sheetValues(st.sheet), f.future) : sheetValues(st.sheet), { critBuff: f.critBuff, critRes: f.critRes }),
-      opts: { stance: f.stance, frontRate: f.frontRate, backRate: f.backRate, bossGenus: f.bossGenus, acc: f.acc, block: f.block, capWeight: f.capWeight, bossAtk: !!f.bossAtk }
+      opts: { stance: f.stance, frontRate: f.frontRate, backRate: f.backRate, bossGenus: f.bossGenus, acc: f.acc, block: f.block, capWeight: f.capWeight, bossAtk: !!f.bossAtk, tolRate: tolRate() }
     };
   }
   function schedule() { save(); document.body.classList.add('busy'); clearTimeout(runT); runT = setTimeout(run, 160); }
@@ -401,7 +404,7 @@
     $('sheet').value = st.sheet;
     $('f-budget').value = st.budget; $('f-weekly').value = st.weekly; $('f-cp').value = st.cp;
     for (const k of FIELDS) $('f-' + k).value = st.fight[k];
-    $('f-bossGenus').value = st.fight.bossGenus; $('f-stance').value = st.fight.stance; $('f-bossAtk').value = st.fight.bossAtk ? '1' : '0'; $('f-future').value = st.fight.future || '0';
+    $('f-bossGenus').value = st.fight.bossGenus; $('f-stance').value = st.fight.stance; $('f-bossAtk').value = st.fight.bossAtk ? '1' : '0'; $('f-future').value = st.fight.future || '0'; $('f-tol').value = st.fight.tol ? '1' : '0';
     const pz = Z.PRESETS[st.sheet];
     $('sheetNote').textContent = st.sheet === 'mine' ? 'The sheet you saved in Damage Math, as it stands now.' : pz && pz.note ? 'A built-in sheet from Damage Math. Edit it there, then pick "My Damage Math sheet" here.' : '';
   }
@@ -418,6 +421,7 @@
     $('f-bossGenus').addEventListener('change', (e) => { st.fight.bossGenus = e.target.value; schedule(); });
     $('f-stance').addEventListener('change', (e) => { st.fight.stance = e.target.value; schedule(); });
     $('f-bossAtk').addEventListener('change', (e) => { st.fight.bossAtk = e.target.value === '1' ? 1 : 0; schedule(); });
+    $('f-tol').addEventListener('change', (e) => { st.fight.tol = e.target.value === '1' ? 1 : 0; schedule(); });
     $('f-future').addEventListener('change', (e) => { st.fight.future = D.futureKey(e.target.value); schedule(); });
     for (const btn of document.querySelectorAll('[data-weekly]')) btn.addEventListener('click', () => { st.weekly = num(btn.getAttribute('data-weekly')); $('f-weekly').value = st.weekly; schedule(); });
     syncRail();

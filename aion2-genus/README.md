@@ -119,6 +119,10 @@ Shizu, 2026-12-22: "i just wanted a toggle on the genus page to calculate with c
 - **Estimates** (`est: true`, shown with a `*`): the Global ranges of the defence lines (slots 2, 7, 8), HP, MP, Block and Evasion are not published. Flat ones take NCSOFT's Korean ranges for the same line; percent ones take the range of the slot 4 line they mirror. Ask Shizu for tooltips.
 - `cp/index.html` redirects to `../?mode=cp`. `cp/test.js` runs from `test.js`.
 
+## Damage Tolerance lines
+
+Shizu, 2026-12-31: "under damage on the genus page - can we add some sort of rating for the damage tolerance lines? they are incredible lines i think give them similar value to their cp gain compared to the respective damage boost line". Slot 7 now lists PvE Damage Tolerance (the four monster boards), Damage Tolerance and Critical Damage Tolerance (Cogni, Special) and Weapon Damage Tolerance (Fera). They add no damage; each is rated at its Damage Boost line's damage times Combat Power of 1% tolerance over Combat Power of 1% of that boost (`TOL_PAIR`, `tolRate` in `genus.js`; weights from `A2K.tune` at the Combat Power typed in the Combat Power view, 300,000 by default, where the ratio is about 0.6). The two pool lines take a first point of the Damage Boost sum. "Damage Tolerance lines" in The fight (`st.fight.tol`, on by default) turns it off. The rating is inside every damage total. Ranges are `cp/cp.js`'s estimates. Genus, Front and Back Attack tolerance have no Combat Power weight and stay out.
+
 ## The future-proof option
 
 Shizu, 2026-12-22: "i want an option that is future proof which sounds like max attack prio"; asked how far ahead to plan, chose "Korean endgame sheet" (2026-12-24). "Price lines for" in The fight (`st.fight.future`, off by default) swaps the character for Damage Math's `kr` reference sheet (`futureSheet` in `app.js`) and keeps the boss, Penetration and the Global model settings of the sheet picked. On the default sheet a Max Attack 20 roll is then worth about twice Attack Bonus 16 or Penetration 200, and Critical Hit lines are worth nothing (the sheet is past the cap). The damage shown is damage on that sheet, not today's.
