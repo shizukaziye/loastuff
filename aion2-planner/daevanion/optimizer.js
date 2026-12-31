@@ -16,7 +16,8 @@
       180 lands within 0.5% of it (+2,637 to +2,647 against +2,654.8).
    It is seeded, so the same board and budget always give the same answer. It is still a search, not a proof.
 
-   Options: `keep` (nodes that are open stay open: no reset), `must` (node indexes to hold), `ban` (never open). */
+   Options: `keep` (nodes that are open stay open: no reset), `must` (node indexes to hold), `ban` (never open),
+   `count` ({ skill name: how many of this pool's nodes of that skill to open, no more and no fewer }). */
 (function (root) {
   'use strict';
 
@@ -58,8 +59,44 @@
     P.now = joined(P, mk(P, open));
     if (o.keep) for (let i = 0; i < N; i++) if (P.now.open[i]) P.lock[i] = 1;
     for (let i = 0; i < N; i++) if (P.start[i]) P.lock[i] = 1;
+    /* Locked skills (`o.count`): which of a skill's nodes fill the count is part of the search. At any moment the
+       chosen ones are `must` and the skill's other nodes are `ban`, so a board can never hold more than the count;
+       `ban0` and `must0` keep the pins as they were handed in. */
+    P.ban0 = Uint8Array.from(P.ban); P.must0 = Uint8Array.from(P.must); P.locks = [];
+    for (const k of Object.keys(o.count || {}).sort()) {
+      const s = sidx[k], want = Math.round(Number(o.count[k]));
+      if (s == null || !(want >= 0)) continue;
+      const idx = []; let held = 0;
+      for (let i = 0; i < N; i++) if (P.sk[i] === s && !P.start[i] && !P.ban0[i]) { idx.push(i); if (P.lock[i]) held++; }
+      P.locks.push({ skill: k, s, want, held, idx }); // held: open and not to be closed (no reset), so the count cannot go under it
+    }
+    assign(P, P.now);
     return P;
   }
+  /* choose the nodes that fill each locked skill's count, from board s: the ones that cannot be closed first, then
+     the pinned ones, then the ones open in s, then the rest in board order. The others are banned. */
+  function assign(P, s) {
+    P.ban.set(P.ban0); P.must.set(P.must0);
+    for (const L of P.locks) {
+      const rank = (i) => (P.lock[i] ? 0 : P.must0[i] ? 1 : s.open[i] ? 2 : 3), T = Math.max(L.want, L.held);
+      L.idx.slice().sort((a, b) => rank(a) - rank(b) || a - b).forEach((i, j) => { P.must[i] = j < T ? 1 : 0; P.ban[i] = j < T ? 0 : 1; });
+    }
+  }
+  /* move one locked skill's count from a chosen node to one of its banned ones. Returns [dropped, taken], or null
+     when no lock has a node to give and a node to take. */
+  function reassign(P, rand) {
+    const can = [];
+    for (const L of P.locks) {
+      const a = L.idx.filter((i) => P.must[i] && !P.lock[i] && !P.must0[i]), b = L.idx.filter((i) => P.ban[i]);
+      if (a.length && b.length) can.push([a, b]);
+    }
+    if (!can.length) return null;
+    const [a, b] = can[Math.floor(rand() * can.length)], x = a[Math.floor(rand() * a.length)], y = b[Math.floor(rand() * b.length)];
+    P.must[x] = 0; P.ban[x] = 1; P.must[y] = 1; P.ban[y] = 0;
+    return [x, y];
+  }
+  /* close what the bans do not allow (a locked skill's nodes over its count), and what then hangs loose */
+  function fit(P, s) { for (let i = 0; i < P.N; i++) if (s.open[i] && P.ban[i]) del(P, s, i); return joined(P, s); }
   function mk(P, open) {
     const s = { open, cnt: new Int16Array(P.names.length), spent: 0 };
     for (let i = 0; i < P.N; i++) if (open[i] && !P.start[i]) { s.spent += P.cost[i]; if (P.sk[i] >= 0) s.cnt[P.sk[i]]++; }
@@ -255,7 +292,8 @@
     const P = prep(K, M, o), rand = rng(o.seed || 7);
     const B = o.keep ? Math.max(Math.round(budget) || 0, P.now.spent) : Math.max(0, Math.round(budget) || 0);
     const starts = [];
-    if (P.now.spent <= B) starts.push(grow(P, copy(P.now), B));
+    const now = fit(P, copy(P.now)); // the board today, less a locked skill's nodes over its count
+    if (now.spent <= B) starts.push(grow(P, now, B));
     if (!o.keep) {
       const none = new Uint8Array(P.N); for (let i = 0; i < P.N; i++) none[i] = P.start[i];
       starts.push(grow(P, mk(P, none), B));
@@ -273,13 +311,28 @@
     const base = cp(P, P.now), CYCLE = 400, T0 = Math.max(5, (cp(P, best) - base) * 0.02), maxCut = Math.max(8, Math.round(B / 3));
     let pol = 0, polSince = 0, polDone = false; // the polish pass: where it is, how long since it found anything
     let tree = null; // a spanning tree that holds `cur`, or null when `cur` came from somewhere else
+    // which nodes fill the locked skills' counts, for `cur` and for `best` (P.must and P.ban hold `cur`'s between rounds)
+    const snap = () => ({ must: Uint8Array.from(P.must), ban: Uint8Array.from(P.ban) }), setA = (a) => { P.must.set(a.must); P.ban.set(a.ban); };
+    let curA = snap(), bestA = curA;
+    /* A locked skill, every other cycle: count another of its nodes and walk on from there whatever it scores, so a
+       different choice of nodes gets a cycle of its own to prove itself. The best board is kept as ever. */
+    function shift() {
+      const mv = reassign(P, rand); if (!mv) return;
+      const t = copy(cur); del(P, t, mv[0]); joined(P, t);
+      cur = treeBest(P, t, B, treeOf(P, t, rand).T); if (cur.spent < B) grow(P, cur, B);
+      curV = score(P, cur); curA = snap();
+      if (curV > bestV + 1e-9) { best = copy(cur); bestV = curV; bestA = curA; polDone = false; polSince = 0; }
+    }
     function step(n) {
       let better = false;
       for (let k = 0; k < n; k++, it++) {
-        const ph = it % CYCLE; if (ph === 0) { if (it && polish().better) better = true; cur = copy(best); curV = bestV; tree = null; }
+        const ph = it % CYCLE; if (ph === 0) { if (it && polish().better) better = true; cur = copy(best); curV = bestV; tree = null; if (P.locks.length) { setA(bestA); curA = bestA; if ((it / CYCLE) % 2 === 1) shift(); } }
         const mv = it % 8, temp = T0 * (1 - ph / CYCLE);
-        let t, undo = null, viaTree = false;
-        if (mv === 3 || mv === 5) { // tear a piece out, grow it back with noise
+        let t, undo = null, viaTree = false, moved = null;
+        if (mv === 1 && P.locks.length && (moved = reassign(P, rand))) { // a locked skill: count another of its nodes
+          t = copy(cur); del(P, t, moved[0]); joined(P, t);
+          t = treeBest(P, t, B, treeOf(P, t, rand).T);
+        } else if (mv === 3 || mv === 5) { // tear a piece out, grow it back with noise
           t = copy(cur); if (!tear(P, t, rand, maxCut)) { if (stuck++ > 40) break; continue; }
           grow(P, t, B, rand, 0.25 + 0.75 * rand());
         } else if (mv === 7) { // a fresh tree through the board with pieces torn out (now and then, through nothing)
@@ -294,8 +347,8 @@
         }
         if (t.spent < B) { const before = t.spent; grow(P, t, B); if (t.spent !== before) viaTree = false; }
         const v = score(P, t);
-        if (v >= curV - temp * rand()) { cur = t; curV = v; if (!viaTree) tree = null; } else if (undo) undo();
-        if (v > bestV + 1e-9) { best = copy(t); bestV = v; better = true; polDone = false; polSince = 0; }
+        if (v > bestV + 1e-9) { best = copy(t); bestV = v; better = true; polDone = false; polSince = 0; if (moved) bestA = snap(); else bestA = curA; }
+        if (v >= curV - temp * rand()) { cur = t; curV = v; if (!viaTree) tree = null; if (moved) curA = snap(); } else { if (undo) undo(); if (moved) setA(curA); }
       }
       return better;
     }
@@ -305,8 +358,9 @@
        Hit Resist beside a skill that is joined another way). `ms` is how long to work; true once it has finished. */
     function polish(ms) {
       const t0 = Date.now(); let better = false;
+      if (P.locks.length) setA(bestA);
       while (!polDone) {
-        if (ms != null && Date.now() - t0 >= ms) return { done: false, better };
+        if (ms != null && Date.now() - t0 >= ms) { if (P.locks.length) setA(curA); return { done: false, better }; }
         const i = pol; pol = (pol + 1) % P.N;
         if (best.open[i] && !P.lock[i] && !P.must[i]) {
           const t = copy(best); del(P, t, i); joined(P, t);
@@ -315,6 +369,7 @@
         }
         if (++polSince > P.N) polDone = true;
       }
+      if (P.locks.length) setA(curA);
       return { done: true, better };
     }
     function result() {
@@ -322,10 +377,12 @@
       for (const n of M.nodes) {
         if (!n.was && best.open[n.i]) take.push(n);
         if (n.was && !best.open[n.i]) drop.push(n);
-        if (P.must[n.i] && !best.open[n.i]) missed.push(n);
+        if (P.must0[n.i] && !best.open[n.i]) missed.push(n);
       }
       const value = cp(P, best), was = M.now();
-      return { open: Array.from(best.open, Boolean), cp: value, base: M.value(was), gain: value - M.value(was), spent: best.spent, was: was.spent, budget: B, take, drop, missed, rounds: it };
+      // locks: what each locked skill was asked for and what the plan holds (`held`: open nodes that no reset keeps)
+      const locks = P.locks.map((L) => ({ skill: L.skill, want: L.want, got: best.cnt[L.s], held: L.held, nodes: L.idx.length }));
+      return { open: Array.from(best.open, Boolean), cp: value, base: M.value(was), gain: value - M.value(was), spent: best.spent, was: was.spent, budget: B, take, drop, missed, locks, rounds: it };
     }
     return { step, polish, result, P };
   }
