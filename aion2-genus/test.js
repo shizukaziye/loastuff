@@ -89,6 +89,20 @@ check('Critical Damage Boost 3% at the 50% cap', G.units(val, 0, 0, 0, val.critH
   check('this sheet: Max Attack 20 against Attack Bonus 16, ratio', (uv.u.maxAtk * 20) / (uv.u.atkBonus * 16), 0.9, 1.1, 2);
 }
 
+// "Price lines for": up the ladder Max Attack gains on Attack Bonus at every rung, and the top rung is the Korean sheet
+{
+  const mine = Object.assign({}, PRESETS.paroxysmal.values, { critBuff: 300 });
+  const ratio = (key) => { const l = G.valuer(A2, G.futureSheet(mine, key, PRESETS.kr.values), opts).lin; return (l.maxAtk * 20) / (l.atkBonus * 16); };
+  let last = ratio(0);
+  for (const f of G.FUTURE) { const r = ratio(f[0]); check('ladder, ' + f[0] + ': Max Attack gains on Attack Bonus', r - last, 0.01, 2, 2); last = r; }
+  check('ladder, Maxed Global: Max Attack 20 over Attack Bonus 16', ratio('gmax'), 1.2, 1.8, 2);
+  check('ladder, an old save (1) is the Korean rung', G.futureKey(1) === 'kr' && G.futureKey('x') === 0 ? 1 : 0, 1, 1);
+  const top = G.futureSheet(mine, 'kr', PRESETS.kr.values), g = G.futureSheet(mine, 'gmax', PRESETS.kr.values);
+  check('ladder, Korea: Perfect 56 and Weapon Damage Boost 77', top.perfect + top.wdb, 133, 133);
+  check('ladder, Maxed Global: Perfect 50 and Weapon Damage Boost 40', g.perfect + g.wdb, 90, 90);
+  check('ladder keeps your Penetration and the boss', (top.pen === mine.pen && g.pen === mine.pen && g.tol === mine.tol) ? 1 : 0, 1, 1);
+}
+
 // ---------- 4. the solver's books balance: price x gain - cost = the value it reports ----------
 const LAM = 20000;
 function board(b, lam, uvx) {
