@@ -103,6 +103,20 @@ check('Critical Damage Boost 3% at the 50% cap', G.units(val, 0, 0, 0, val.critH
   check('ladder keeps your Penetration and the boss', (top.pen === mine.pen && g.pen === mine.pen && g.tol === mine.tol) ? 1 : 0, 1, 1);
 }
 
+// Damage Tolerance lines (slot 7) are rated by Combat Power against their Damage Boost line; off, the plan is the old one
+{
+  const K = require('../aion2-planner/kpd.js'); K.tune(300000);
+  const rate = G.tolRate(K.CPL), mine = Object.assign({}, PRESETS.paroxysmal.values, { critBuff: 300 });
+  const on = G.valuer(A2, mine, Object.assign({ tolRate: rate }, opts)), off = G.valuer(A2, mine, opts);
+  check('tolerance over Damage Boost in Combat Power at 300k', rate.tol, 0.55, 0.65, 2);
+  check('PvE Damage Tolerance 4% is that share of PvE Damage Boost 4%', on.lin.pveTol * 4 / on.poolAt(4), rate.pveTol, rate.pveTol * 1.05, 3);
+  check('Weapon Damage Tolerance 3% against Weapon Damage Boost 3%', on.lin.wTol / on.lin.wdb, rate.wTol - 1e-9, rate.wTol + 1e-9, 3);
+  check('left out, the lines are worth nothing', off.lin.pveTol + off.lin.tol + off.lin.critTol + off.lin.wTol, 0, 0);
+  const a = G.plan(A2, mine, Object.assign({ tolRate: rate }, opts), 20000, {}), b = G.plan(A2, mine, opts, 20000, {});
+  check('rated, the plan is worth more', a.total - b.total, 0.5, 15, 2);
+  check('slot 7 offers PvE Damage Tolerance on Varian, not on Special', (G.BOARDS.varian.s7.lines.indexOf('pveTol') >= 0 && G.BOARDS.special.s7.lines.indexOf('pveTol') < 0) ? 1 : 0, 1, 1);
+}
+
 // ---------- 4. the solver's books balance: price x gain - cost = the value it reports ----------
 const LAM = 20000;
 function board(b, lam, uvx) {
