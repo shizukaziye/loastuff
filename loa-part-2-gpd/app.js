@@ -23,7 +23,7 @@
 
   var GAME, SETS, SIM, M, pl;
   var S = {
-    set: "kr-2026-12-27", prices: null,
+    set: "kr-2026-12-31", prices: null,
     char: null, ledger: null, today: null, source: "fresh", pulledAt: null,
     refine: true, drops: true, cpActual: null,
     honeKind: "weapon", infSlot: "halidom", ctl: "few", openTier: {}, openRow: {}
