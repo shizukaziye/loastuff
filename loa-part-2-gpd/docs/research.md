@@ -24,6 +24,7 @@ gold per 1% damage and nothing dearer.
 | Gold from nothing, whole character | 100k | 250k | 500k | 1M | 2.5M | 5M | 10M | 25M | at the caps |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | Korea, traded average of 2026-12-27 (four days after the patch) | 2.63M | 6.05M | 13.8M | 41.5M | 86.3M | 135.5M | 206.6M | 335.3M | 313.8M |
+| Korea, traded average of 2026-12-31 (eight days after the patch) | 2.98M | 7.43M | 15.9M | 44.1M | 89.3M | 147.5M | 168.1M | 253.8M | 250.3M |
 | Korea, lowest listings on the morning of 2026-12-28 | 3.16M | 6.46M | 16.8M | 38.2M | 88.6M | 131.1M | 191.4M | 317.3M | 306.7M |
 | Korea, first day (2026-12-23) | 2.42M | 6.28M | 13.0M | 37.7M | 91.4M | 152.3M | 267.0M | 407.8M | 404.3M |
 | NA East projection: today's NA market (2026-12-27) carried through the official conversion ratios | 2.49M | 5.99M | 16.7M | 32.2M | 93.2M | 164.5M | 228.7M | 374.3M | 486.2M |
@@ -1069,7 +1070,7 @@ reported figure of about 10,500; `test.js` holds it within 900.
 - **Everything is priced at the market.** Bound materials, daily requests,
   the conversion refunds and raid drops cover a large share of the cheap
   brackets for free. Read the low brackets as a ceiling.
-- **Prices are moving.** The summary carries three Korean dates for that
+- **Prices are moving.** The summary carries four Korean dates for that
   reason. Scroll prices for grades 1 and 2 rest on one to five trades a day.
 - **Refine lines** are priced at shop stones and capped at twelve weeks of
   stock; a flash line staying put is ignored. Both push their cost up.
@@ -1090,7 +1091,7 @@ vairgrys.fyi's slot honing page. Official: Lost Ark Korea's 2026-12-23 patch
 notes and conversion notices (News/Notice 13608, 13623, 13624), the
 probability pages for refining and infusion, the 2026-12-25 director's
 letter, the roadmap; playlostark.com's Part 2 articles for Global. Prices:
-loaup.com's market quotes (read 2026-12-28 08:46 KST) and Honing-Forecast's
+loaup.com's market quotes (read 2026-12-28 08:46 KST and 2027-01-01 13:59 KST) and Honing-Forecast's
 first-day capture; NA from `market/prices.json`. Calculators and statistics:
 loaup.com, loasplit.co.kr, loagg.com. Community: Inven's Lost Ark
 free and tips boards, arca.live's Lost Ark channel, mokoko.co.kr's guides,

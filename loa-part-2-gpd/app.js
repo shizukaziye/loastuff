@@ -7,7 +7,7 @@
 (function () {
   "use strict";
   var P2 = window.Part2Model, PL = window.Part2Planner, fmt = P2.fmt, GROUPS = P2.GROUPS;
-  var DATA_V = "2", SIM_V = "1";
+  var DATA_V = "3", SIM_V = "1";
   var LK_WORKER = "https://astrogem-bible.shizukaziye.workers.dev";
   var BC_WORKER = "https://bracelet-bible.shizukaziye.workers.dev";
   var COLORS = {

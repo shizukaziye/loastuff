@@ -25,7 +25,7 @@ query looks that character up on load.
 | `planner.js` | One character: the Part 1 to Part 2 transfer, the character's own systems, the walk up the Combat Power ladder and its tiers (`Part2Planner.create(Part2Model, model)`) |
 | `app.js` | The lookup, the character editor, the plan and its details, the reference tables |
 | `data/game.json` | Game tables: the Combat Power formula's constants, honing, refining, lines, infusion, gems, engravings, Ark Grid bands, the raids' entry figures and loot odds, the official transfer tables |
-| `data/prices.json` | Price sets, gold per one unit: three Korean dates and an NA projection |
+| `data/prices.json` | Price sets, gold per one unit: four Korean dates and an NA projection |
 | `data/scrolls.json` | One accessory infusion slot simulated from no scroll and from each scroll grade, with and without controllers; written by `tools/scroll-sim.js` |
 | `test.js` | The model against published figures and against itself |
 | `tools/report.js` | The same tables as markdown, for `docs/research.md` |
