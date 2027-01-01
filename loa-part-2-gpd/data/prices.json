@@ -18,6 +18,23 @@
       "estherEnergy": 2100000,
       "source": "loaup.com market quotes read 2026-12-28 08:46 KST: yesterday's average traded price of each item. Ring grade 2 had no trade that day: its last traded price."
     },
+    "kr-2026-12-31": {
+      "label": "Korea, traded average of 2026-12-31 (eight days after the patch)",
+      "stone": {"destruction": 31, "guardian": 3},
+      "fusion": 118,
+      "juice": {"ember": 570, "needle": 281},
+      "core": {"accessory": 238, "treasure": 692},
+      "pheon": 1514,
+      "gem": [0, 77, 236, 686, 2083, 6306, 19149, 58404, 183958, 526000, 1516889, 4270638, 8047973],
+      "scroll": {
+        "necklace": {"1": 8000000, "2": 2888889, "3": 1019141, "4": 262276, "5": 63107, "6": 102},
+        "earring": {"1": 9400000, "2": 3677777, "3": 1559515, "4": 400933, "5": 103824, "6": 35},
+        "ring": {"1": 7200000, "2": 2580444, "3": 915186, "4": 259449, "5": 54837, "6": 23}
+      },
+      "book": {"Adrenaline": 95648, "Keen Blunt Weapon": 101071, "Grudge": 97749, "Raid Captain": 84433, "Cursed Doll": 37601},
+      "estherEnergy": 1844822,
+      "source": "loaup.com market quotes read 2027-01-01 13:59 KST: yesterday's average traded price of each item. No grade 1 scroll traded that day: their lowest listings."
+    },
     "kr-2026-12-28": {
       "label": "Korea, lowest listings on the morning of 2026-12-28",
       "source": "loaup.com market quotes read 2026-12-28 08:46 KST: lowest listing of each item. Earring grade 1 had one listing at 15,000,000: its last traded price instead.",
