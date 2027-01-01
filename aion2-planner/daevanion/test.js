@@ -128,5 +128,52 @@ const spent = (M, open) => M.nodes.reduce((a, x) => a + (open[x.i] && !x.start ?
   let turns = 0; while (!R.tick(2).done && turns++ < 1e5);
   ok(R.result().open.join() === whole.open.join(), 'the runner in slices lands on the same board as one go');
 }
+// 10. a locked skill (`count`): exactly that many of its nodes are open, and the rest of the plan is the best around them
+{
+  /* S start, a Attack Bonus, k a Snipe level (Legend, 3 crystals), K one that is open, . nothing */
+  const sboard = (rows, level) => {
+    const nodes = []; let id = 0;
+    rows.forEach((row, r) => [...row].forEach((ch, c) => {
+      if (ch === '.') return;
+      if (ch === 'S') nodes.push({ id: ++id, r, c, g: 'None', t: 'Start', o: 0, e: [] });
+      else if (ch === 'k' || ch === 'K') nodes.push({ id: ++id, r, c, g: 'Legend', t: 'SkillLevel', o: ch === 'K' ? 1 : 0, e: ['Snipe +1'] });
+      else nodes.push({ id: ++id, r, c, g: 'Common', t: 'Stat', o: ch === 'A' ? 1 : 0, e: ['Attack Bonus +3'] });
+    }));
+    return K.boardModel([{ id: 31, name: 'Nezekan', nodes }], [{ name: 'Snipe', kind: 'active', level }], [31]);
+  };
+  const rows = ['kaa.aak', 'a.a.a.a', 'aaaSaaa', 'a.a.a.a', 'kaa.aak'];
+  const pick = (arr, k) => (k === 0 ? [[]] : arr.length < k ? [] : pick(arr.slice(1), k - 1).map((x) => [arr[0]].concat(x)).concat(pick(arr.slice(1), k)));
+  for (const B of [8, 14, 20]) for (let T = 0; T <= 4; T++) {
+    const M = sboard(rows, 15), sk = M.nodes.filter((x) => x.skill).map((x) => x.i);
+    const r = O.best(K, M, B, { count: { Snipe: T }, rounds: 600 }), got = sk.filter((i) => r.open[i]).length;
+    // the same question asked the long way: every choice of T nodes pinned open, the others pinned closed
+    let top = -1, reach = 0;
+    for (const c of pick(sk, T)) { const x = O.best(K, sboard(rows, 15), B, { must: c, ban: sk.filter((i) => c.indexOf(i) < 0), rounds: 300 }); if (!x.missed.length) { top = Math.max(top, x.gain); reach = T; } }
+    if (top < 0) { ok(got < T && r.locks[0].got === got, `B=${B} lock ${T}: out of reach is reported`); continue; }
+    ok(got === T && r.locks[0].got === T && r.locks[0].want === T, `B=${B} lock ${T}: exactly ${T} open, got ${got}`);
+    ok(joined(M, r.open) && r.spent <= B, `B=${B} lock ${T}: joined and inside the budget`);
+    ok(Math.abs(r.gain - top) < 1e-6, `B=${B} lock ${T}: as good as the best choice of nodes, ${r.gain} against ${top}`);
+    ok(r.open.join() === O.best(K, sboard(rows, 15), B, { count: { Snipe: T }, rounds: 600 }).open.join(), `B=${B} lock ${T}: the same answer twice`);
+  }
+  // three levels open: with a reset the lock closes two, without one they stay and the plan says so
+  const open3 = ['Kaa.aaK', 'A.a.a.A', 'AAASAAA', 'A.a.a.a', 'Kaa.aak'];
+  const M1 = sboard(open3, 15), free = O.best(K, M1, 20, { count: { Snipe: 1 }, rounds: 400 });
+  ok(M1.nodes.filter((x) => x.skill && free.open[x.i]).length === 1 && free.drop.some((x) => x.skill), 'reset: an open skill node over the count is closed');
+  const M2 = sboard(open3, 15), kept = O.best(K, M2, 20, { keep: true, count: { Snipe: 1 }, rounds: 400 });
+  ok(M2.nodes.filter((x) => x.skill && kept.open[x.i]).length === 3 && kept.locks[0].held === 3 && kept.drop.length === 0, 'no reset: the three open levels stay, and no fourth is opened');
+  const M3 = sboard(open3, 15), up = O.best(K, M3, 30, { keep: true, count: { Snipe: 4 }, rounds: 400 });
+  ok(M3.nodes.filter((x) => x.skill && up.open[x.i]).length === 4, 'no reset, lock 4: the fourth is opened');
+  // a pin and a lock: the pinned node is one of the counted ones; a skill that is not here is ignored
+  const M4 = sboard(rows, 15), far = M4.nodes.find((x) => x.skill && x.r === 4 && x.c === 6).i;
+  const pin = O.best(K, M4, 14, { must: [far], count: { Snipe: 1, Dash: 2 }, rounds: 400 });
+  ok(pin.open[far] && M4.nodes.filter((x) => x.skill && pin.open[x.i]).length === 1 && pin.locks.length === 1, 'the pinned node fills the count');
+  // no lock: the plan is what it was before locks existed
+  const plain = O.best(K, sboard(rows, 15), 14, { rounds: 300 });
+  ok(plain.locks.length === 0 && plain.open.join() === O.best(K, sboard(rows, 15), 14, { count: {}, rounds: 300 }).open.join(), 'no lock changes nothing');
+  // the runner in slices, with a lock
+  const whole = O.best(K, sboard(rows, 15), 14, { seed: O.SEED, count: { Snipe: 2 }, rounds: O.ROUNDS.marchutan }), R = O.runner(K, sboard(rows, 15), 14, 'marchutan', { count: { Snipe: 2 } });
+  let turns = 0; while (!R.tick(2).done && turns++ < 1e5);
+  ok(R.result().open.join() === whole.open.join(), 'the runner in slices lands on the same locked board as one go');
+}
 console.log(fails ? `${fails} of ${n} checks failed` : `aion2-planner/daevanion: ${n} checks passed`);
 process.exit(fails ? 1 : 0);

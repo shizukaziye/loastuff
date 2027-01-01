@@ -53,8 +53,18 @@
     backCrit: L('Back Attack Critical Hit', '', [20, 40], [15, 30], 'crit', true),
     acc:      L('Accuracy Bonus', '', [20, 40], [15, 30], 'acc', true),
     pveAcc:   L('PvE Accuracy', '', [25, 50], [20, 40], 'acc', true),
-    psdb:     L('Power Shard Damage Bonus', '', [8, 16], [6, 12], '', true)
+    psdb:     L('Power Shard Damage Bonus', '', [8, 16], [6, 12], '', true),
+    /* Slot 7's Damage Tolerance lines add no damage. They are RATED, not measured (Shizu, 2026-12-31: "give them
+       similar value to their cp gain compared to the respective damage boost line"): 1% is worth 1% of the Damage
+       Boost line in TOL_PAIR times (Combat Power of 1% tolerance / Combat Power of 1% of that boost). The caller
+       passes those ratios as opts.tolRate; without them the lines are worth nothing and the plan is the old one.
+       Ranges are cp/cp.js's estimates (the slot 4 line each mirrors); Shizu's boards of 2026-12-31 fit them. */
+    pveTol:   L('PvE Damage Tolerance', '%', [2, 4], [1.5, 3]),
+    tol:      L('Damage Tolerance', '%', [1.5, 3], [1, 2]),
+    critTol:  L('Critical Damage Tolerance', '%', [1.5, 3], [1, 2]),
+    wTol:     L('Weapon Damage Tolerance', '%', [1.5, 3], [1, 2])
   };
+  const TOL_PAIR = { pveTol: 'pveDb', tol: 'db', critTol: 'critDb', wTol: 'wdb' };
 
   /* Pools: size is every line the slot can roll at Unique or Heroic; lines are the ones that can add damage. */
   const FLAT4 = ['critHit', 'acc', 'atkBonus'];
@@ -70,12 +80,13 @@
   const S15 = alt ? alt.S15 : { size: 10, lines: ['maxAtk', 'atkBonus', 'pen', 'pveAtk', 'bossAtk'] };
   const S369 = alt ? alt.S369 : { size: 10, lines: ['critHit', 'frontCrit', 'backCrit', 'acc', 'pveAcc', 'psdb'] };
   const S28 = alt ? alt.S28 : { size: 12, lines: [] };
-  const S7M = { size: 14, lines: ['critHit', 'acc'] }, S7S = { size: 12, lines: ['critHit', 'acc'] };
+  const s7m = (two) => ({ size: 14, lines: ['critHit', 'acc', 'pveTol'].concat(two) });
+  const S7S = { size: 12, lines: ['critHit', 'acc', 'tol', 'critTol'] };
   const BOARDS = alt ? alt.BOARDS : {
-    cogni:   { name: 'Cogni', s4: { size: 14, lines: ['pveDb', 'genusDb', 'db', 'critDb'].concat(FLAT4) }, s7: S7M },
-    fera:    { name: 'Fera', s4: { size: 14, lines: ['pveDb', 'genusDb', 'db', 'wdb'].concat(FLAT4) }, s7: S7M },
-    natura:  { name: 'Natura', s4: { size: 14, lines: ['pveDb', 'genusDb', 'multiHit', 'perfect'].concat(FLAT4) }, s7: S7M },
-    varian:  { name: 'Varian', s4: { size: 14, lines: ['pveDb', 'genusDb', 'frontDb', 'backDb'].concat(FLAT4) }, s7: S7M },
+    cogni:   { name: 'Cogni', s4: { size: 14, lines: ['pveDb', 'genusDb', 'db', 'critDb'].concat(FLAT4) }, s7: s7m(['tol', 'critTol']) },
+    fera:    { name: 'Fera', s4: { size: 14, lines: ['pveDb', 'genusDb', 'db', 'wdb'].concat(FLAT4) }, s7: s7m(['tol', 'wTol']) },
+    natura:  { name: 'Natura', s4: { size: 14, lines: ['pveDb', 'genusDb', 'multiHit', 'perfect'].concat(FLAT4) }, s7: s7m([]) },
+    varian:  { name: 'Varian', s4: { size: 14, lines: ['pveDb', 'genusDb', 'frontDb', 'backDb'].concat(FLAT4) }, s7: s7m([]) },
     special: { name: 'Special', s4: { size: 12, lines: ['dbl', 'db', 'critDb', 'frontDb', 'backDb'].concat(FLAT4) }, s7: S7S }
   };
   const BOARD_KEYS = ['cogni', 'fera', 'natura', 'varian', 'special'];
@@ -137,6 +148,9 @@
       pen: per(s, 'pen', 100),
       psdb: s.sh > 0 ? (lg(Object.assign({}, s, { sh: s.sh + 0.0016 })) - l0) / 16 : 0
     };
+    // Damage Tolerance lines: rated against their Damage Boost line (a first point of the Damage Boost sum for the two pool lines)
+    const tr = o.tolRate || {}, dbOne = poolAt(1);
+    for (const id in TOL_PAIR) { const r = Number(tr[id]); lin[id] = r > 0 ? r * (TOL_PAIR[id] === 'pveDb' || TOL_PAIR[id] === 'db' ? dbOne : lin[TOL_PAIR[id]]) : 0; }
     for (const k in lin) if (!(lin[k] > 1e-9)) lin[k] = 0;
     // Critical Damage Boost and Critical Attack pay out on crits only, so they are worth what the crit rate at the END
     // of the plan makes them worth, not today's rate.
@@ -565,12 +579,53 @@
   }
 
   const api = { ODDS, LOCK_EXTRA, KINA_PER_CRYSTAL, pressCost, LINES, BOARDS, BOARD_KEYS, SLOT_CLASS, CLASSES, CLASS_N, CLASS_SLOTS, STRIDE, NS,
-    poolOf, lineName, OPTS, LEFT_OUT, BOSS_ATK, PRESS_BASE, valuer, units, units0, unitOn, critPts, classAtoms, coarsen, solveBoard, forward, threshold, lk, lockCount, openSlots, validState,
+    poolOf, lineName, OPTS, LEFT_OUT, BOSS_ATK, TOL_PAIR, PRESS_BASE, valuer, units, units0, unitOn, critPts, classAtoms, coarsen, solveBoard, forward, threshold, lk, lockCount, openSlots, validState,
     blankBoard, boardState, plan, sweep, LADDER, LADDER_HIGH, priceFor, perfect, rng, simulate };
   return api;
   }
   const api = build(null);
   api.build = build;
+
+  /* ---------- "Price lines for": a ladder of stronger characters ----------
+     Shizu, 2026-12-31: "have a maxed global preset and maxed kr preset and also similar ones in between and below
+     maxed". Each rung swaps the character and keeps the boss, your Penetration and the model settings of the sheet
+     picked (KEEP).
+     - GLOBAL_MAX: the best character read on Global (Purusa, Zikel, 331,694 Combat Power, NC lookup 2026-12-22: pure
+       Attack 3,320, Attack Bonus 181, Attack increase 33.6%, Damage Boost 45.3, Double 16.9, Multi-hit 23.8) with Perfect and Weapon Damage Boost raised to every source at once. Those two are
+       an ESTIMATE: gear tops out near Perfect 32 and Weapon Damage Boost 31 today; 50 and 40 add skill and party buffs
+       (Marking Shot 10%, a Chanter) and genus lines. PvE Damage Boost, Combat Speed and Critical Damage Boost are
+       Paroxysmal's with its skills up. Critical Hit stays yours (the lookup does not show the stat window's), and
+       no number is taken below the sheet picked: a maxed character is not weaker than you anywhere.
+     - kr: Damage Math's Korean endgame reference, passed in.
+     - the rungs between are straight blends of the numbers. */
+  const KEEP = ['target', 'tol', 'dblRes', 'cdTol', 'wTol', 'def', 'critRes', 'critCap', 'ccPer100', 'skillCoef', 'skillFlat', 'mhBase', 'mhBonus', 'mhModel', 'mhElig', 'mhPos',
+    'pfHidden', 'csEff', 'deityPer', 'dblModel', 'gCrit', 'partyDb', 'partyDbl', 'partyCd', 'pen'];
+  const GLOBAL_MAX = { sheetAtk: 4677, atkInc: 33.6, atkBonus: 181, baseAtk: 0, wdb: 40, rangeW: 120, perfect: 50, shard: 5, psdb: 70,
+    flatPve: 209, flatPos: 0, flatCrit: 0, db: 45.3, pveDb: 39.5, bossDb: 4, dbl: 16.9, posDb: 0.3, uptime: 50, combatSpeed: 48.9, cdr: 10.7, multiHit: 23.8,
+    critMode: 'rating', critDmg: 40.1 };
+  /* [key, label, from, to, share of the way]; 'mine' is the sheet picked */
+  const FUTURE = [
+    ['g50', 'Halfway to maxed Global', 'mine', 'gmax', 0.5],
+    ['gmax', 'Maxed Global', 'gmax', 'gmax', 1],
+    ['gk33', 'Maxed Global, a third of the way to Korea', 'gmax', 'kr', 1 / 3],
+    ['gk67', 'Maxed Global, two thirds of the way to Korea', 'gmax', 'kr', 2 / 3],
+    ['kr', 'Maxed Korea: Korean endgame sheet', 'kr', 'kr', 1]
+  ];
+  const futureKey = (x) => (x === 1 || x === true || x === '1' ? 'kr' : FUTURE.some((f) => f[0] === x) ? x : 0);   // 1 was the lone Korean option
+  function futureSheet(mine, key, kr) {
+    const row = FUTURE.find((f) => f[0] === futureKey(key));
+    if (!row) return mine;
+    const gmax = Object.assign({}, kr, { critRating: mine.critRating, critInc: mine.critInc }, GLOBAL_MAX);
+    for (const k in GLOBAL_MAX) if (k !== 'baseAtk' && k !== 'rangeW' && typeof mine[k] === 'number' && mine[k] > gmax[k]) gmax[k] = mine[k];
+    const src = { mine, gmax, kr: Object.assign({}, kr, { critMode: 'rating' }) };
+    const a = src[row[2]], b = src[row[3]], t = row[4], f = Object.assign({}, b);
+    for (const k in b) if (typeof b[k] === 'number' && typeof a[k] === 'number') f[k] = a[k] + (b[k] - a[k]) * t;
+    for (const k of KEEP) if (k in mine) f[k] = mine[k];
+    return f;
+  }
+  /* opts.tolRate from a Combat Power weight table (A2K's CPL after tune(cp)): tolerance over its Damage Boost line */
+  api.tolRate = (CPL) => { const d = (a, b) => (CPL && CPL[a] > 0 && CPL[b] > 0 ? CPL[a] / CPL[b] : 0); return { pveTol: d('tol', 'pveDb'), tol: d('tol', 'db'), critTol: d('critTol', 'critDmg'), wTol: d('wTol', 'wdb') }; };
+  api.FUTURE = FUTURE; api.GLOBAL_MAX = GLOBAL_MAX; api.futureKey = futureKey; api.futureSheet = futureSheet;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.A2G = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

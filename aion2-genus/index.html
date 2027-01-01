@@ -89,9 +89,8 @@
           <label for="f-future">Price lines for</label>
           <select id="f-future">
             <option value="0">Today's sheet</option>
-            <option value="1">Future-proof: Korean endgame sheet</option>
           </select>
-          <p class="hint">Future-proof prices every line on a far stronger character: Attack 10,413, Weapon Damage Boost 77%, Perfect 56%, Damage Boost 130%, Critical Hit past the cap. Max Attack then leads slots 1 and 5 and Critical Hit lines drop out. The boss and your Penetration stay as they are.</p>
+          <p class="hint">Each step up prices every line on a stronger character. Maxed Global is the best character on Global today with every source of Perfect (50%) and Weapon Damage Boost (40%) counted, buffs included; those two are estimates. Maxed Korea is Attack 10,413, Weapon Damage Boost 77%, Perfect 56%, Damage Boost 130%, Critical Hit past the cap. The higher the step, the more Max Attack leads slots 1 and 5 and the less Critical Hit lines are worth. The boss and your Penetration stay as they are.</p>
         </div>
         <div class="fld">
           <label for="f-critBuff">Critical Hit from skills and food</label>
@@ -152,6 +151,14 @@
             <option value="1">Count them</option>
           </select>
           <p class="hint">Slots 1 and 5. Counted, a 20 roll comes out level with Attack Bonus 16, and the plan changes little.</p>
+        </div>
+        <div class="fld">
+          <label for="f-tol">Damage Tolerance lines</label>
+          <select id="f-tol">
+            <option value="1">Rate them by Combat Power</option>
+            <option value="0">Leave them out</option>
+          </select>
+          <p class="hint">Slot 7. They add no damage, so each is rated: 1% counts as 1% of its Damage Boost line times what the game pays for it in Combat Power next to that line (about 0.6 at 300,000 Combat Power). PvE Damage Tolerance goes with PvE Damage Boost, Damage Tolerance with Damage Boost, Critical with Critical, Weapon with Weapon. The rating is part of every damage total on this page.</p>
         </div>
         <p class="derived" id="derived"></p>
       </div>
@@ -306,10 +313,10 @@
 
 <script src="/aion2-damage-math/model.js?v=2" defer></script>
 <script src="/aion2-damage-math/presets.js?v=2" defer></script>
-<script src="genus.js?v=8" defer></script>
+<script src="genus.js?v=10" defer></script>
 <script src="/aion2-planner/kpd.js?v=31" defer></script>
 <script src="cp/cp.js?v=2" defer></script>
-<script src="app.js?v=7" defer></script>
+<script src="app.js?v=9" defer></script>
 <script src="https://www.loseii.com/nav.js" defer></script>
 <script src="https://www.loseii.com/social-bar.js" defer></script>
 </body>
