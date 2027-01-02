@@ -35,7 +35,7 @@ Verdicts: 110% of the baseline or more is worth it, 90 to 110% is the same, less
 
 ## Assumed, not read
 
-- Loot rolls twice for 80 energy (`lootRolls`). Season 1 notes said the second claim doubled only the Kina.
+- Loot rolls twice for 80 energy (`lootRolls`), confirmed by a player in Season 2. Season 1 notes said the second claim doubled only the Kina.
 - Ludra takes 80 energy for its two claims.
 - Stage 2 pays 660K, the midpoint of Stages 1 and 3.
 - Scraps: Kashapa train 150 is Shizu's estimate. The chests list 16 each for its five bosses, so the other trains' listed 64 is scaled by the same 150/80 to 120. Trains: Gartua and Lagta; Kashapa, Dartan, Setram, Ansas and Kasia; Demiros, K'nash, Aullamu and Lawa (by which bosses die together on kisk).
