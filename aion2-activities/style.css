@@ -34,6 +34,7 @@
 .act-body tfoot td { font-weight: 600; border-top-color: var(--line-strong); }
 .act-time { display: inline-flex; align-items: center; gap: 8px; font-size: .86rem; color: var(--ink-2); }
 
+.act-tickets { max-width: 420px; }
 .act-all { margin-top: 10px; }
 
 @media (max-width: 940px) { .rail { order: 2; } }

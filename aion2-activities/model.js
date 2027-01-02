@@ -26,8 +26,13 @@
     scrap: 4000,        // one Artwork Scrap
     stoneLow: 30000,    // a Lesser Manastone or Soulstone
     enh: 15,            // an Enhance Stone
-    centuryroot: 1000, coin: 700, silentium: 0,
-    boundMat: 50,       // bound Wrathful materials, % of the market price
+    centuryroot: 1000, coin: 700,
+    silentium: 5000,    // what a shop pays, in bound Kina
+    cubeWing: 1, cubeEmote: 0.1, cubeSkin: 1,   // Hidden Cube odds with a key, %: NCSOFT's disclosure for Korea
+    wingLove: 800000, wingMotif: 9200000, emote: 1500000, skin: 1350000,
+    crystal: 0,         // a Soul Crystal: no market price
+    countBound: true,   // count bound Wrathful Ego, Mind and Will at all
+    boundMat: 1250000,  // what one is worth to you: they cannot be sold, so this is not the market price
     lootRolls: 2,       // how many times an 80-energy claim rolls the loot
     kinaRate: 100,      // the server's Conquest and Transcendence Kina rate this week, %
     damageForce: false, // in the force that did the most damage to a field boss
@@ -112,7 +117,7 @@
     return price([
       row('Kina', 2, 1000000, 'kina'),
       row('Wrathful Ego, Mind and Will, 10% each', n * 0.1, emw),
-      row('The same, bound, 23.3% each', n * 0.233, emw * s.boundMat / 100, 'bound'),
+      row('Bound Ego, Mind and Will, 23.3% each' + (s.countBound ? '' : ' (not counted)'), n * 0.233 * 3, s.countBound ? s.boundMat : 0, 'bound'),
       row('Gold gear as Sync Stones, ' + (hard ? 2.13 : 1.15) + ' a clear', n * (hard ? 2.13 : 1.15), s.sync, 'bound'),
       row('Balaur\'s Essence', n, p.essence),
       row('Expert\'s Refining Stone, 42.9%', n * 0.429, p.expert),
@@ -166,7 +171,13 @@
   const nightmare = (p, s) => price([row('400 Phantasmal Fragments, as Amplify Stone Fragments', 400 / 500, fragment(p, s), 'bound')], s);
   const cube = (p, s, perEnergy) => price([
     row('10 Odyle Energy, 50%', 5, perEnergy, 'bound'),
-    row('Silentium', 11, s.silentium, 'bound'),
+    // the bundle's own table: 20-30 Odyle 40%, 5-8 Fine 30%, 1-3 Pure 25%, 1 Radiant 5%, all bound
+    row('Mysterious Odyle Bundle', 1, 0.4 * 25 * p.odyle + 0.3 * 6.5 * p.odyleFine + 0.25 * 2 * p.odylePure + 0.05 * p.odyleRadiant, 'bound'),
+    row('Silentium, sold to a shop', 11, s.silentium, 'bound'),
+    row('Radiant Love or Golden Motif Wings, ' + s.cubeWing + '%', s.cubeWing / 100, (s.wingLove + s.wingMotif) / 2),
+    row('Kurukuru or Techno Dance emote, ' + s.cubeEmote + '%', s.cubeEmote / 100, s.emote),
+    row('Helm, earring or necklace skin, ' + s.cubeSkin + '%', s.cubeSkin / 100, s.skin),
+    row('1,000 Soul Crystals', 1000, s.crystal, 'bound'),
   ], s);
 
   /* Field boss trains. big: bosses that always drop gold and hold a 25% chance of bound gold in the chest. */
@@ -196,7 +207,7 @@
     ludra: 'the Abyssal Bracelet, which drops nowhere else, plus Ludra\'s Heart and Ludra weapons.',
     ascension: 'Growth Pet Chests.',
     nightmare: 'first clears pay several times more. Spend fragments on the 2 bound Rampaging Fearsome Minds first (4,000 each).',
-    cube: 'Soul Crystals, Soul Codex, Power Shards, an Odyle bundle, and a small chance at wings and skins.',
+    cube: '1,000 Soul Crystals, which have no market price, plus rolls for Soul Codex, Power Shards and Lucky Auras.',
     shugo: 'Abyss Points.', shugokey: 'Abyss Points and Soul Codex.',
     gartua: 'progress on the Eternal Gartua artwork and the weekly field boss achievement.',
     kashapa: 'the weekly field boss achievement.', demiros: 'the weekly field boss achievement.',
@@ -266,7 +277,16 @@
     // Energy is limited: a run that pays clearly less for it than an unlimited Conquest run only makes sense with energy to spare.
     for (const a of list) if (a.verdict === 'do' && a.energy && a.per80 < 0.9 * perEnergy * 80) a.verdict = 'spare';
     list.sort((a, b) => b.open - a.open || b.perMin - a.perMin || a.gate - b.gate);
-    return { base, perEnergy, derived: open.length > 0, list };
+    // A ticket is worth what it opens, less your minutes at the gathering rate. A Shugo key adds loot, not minutes.
+    const by = Object.fromEntries(list.map((a) => [a.id, a]));
+    const tickets = [
+      { id: 'ascension', name: 'Ascension Trial ticket', worth: by.ascension.open ? Math.max(0, by.ascension.surplus) : null },
+      { id: 'e80', name: '80 Odyle Energy', worth: perEnergy * 80 },
+      { id: 'e10', name: '10 Odyle Energy', worth: perEnergy * 10 },
+      { id: 'cube', name: 'Hidden Cube key', worth: Math.max(0, by.cube.surplus), atLeast: true },
+      { id: 'shugo', name: 'Shugo Festival key', worth: by.shugokey.value - by.shugo.value },
+    ];
+    return { base, perEnergy, derived: open.length > 0, list, tickets };
   }
 
   const api = { PRICES, SETTINGS, MINUTES, TIMES, TRAINS, clearTime, fragment, evaluate };

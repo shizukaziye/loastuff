@@ -45,9 +45,17 @@ ok('the highest damage force adds 1/20 of the artwork and gold', near(f.by.gartu
 
 ok('dungeons name what Kina misses', ['cradle', 'dramata', 'trans', 'trans6', 'trans10', 'ludra'].every((id) => r.by[id].also));
 
+const tk = Object.fromEntries(r.tickets.map((t) => [t.id, t.worth]));
+ok('tickets are worth what they open less the time', near(tk.ascension, r.by.ascension.value - 1.5 * r.base) && near(tk.cube, r.by.cube.value - r.base) && near(tk.e10 * 8, tk.e80) && near(tk.e80, r.perEnergy * 80));
+
+ok('the cube counts energy, bundle, Silentium, wings and emotes', near(r.by.cube.value, 5 * r.perEnergy + 10 * P.odyle + 1.95 * P.odyleFine + 0.5 * P.odylePure + 0.05 * P.odyleRadiant + 55000 + (0.01 * 5e6 + 0.001 * 1.5e6 + 0.01 * 1.35e6) * 0.88));
+
 // Settings
 ok('one loot roll halves the loot, not the Kina', near(at(180000, {}, { lootRolls: 1 }).by.cradle.value - 1140000, (c.value - 1140000) / 2));
 ok('the Kina rate cuts Conquest, not Ludra', near(c.value - at(180000, {}, { kinaRate: 60 }).by.cradle.value, 0.4 * 1140000) && near(at(180000, {}, { kinaRate: 60 }).by.ludra.value, r.by.ludra.value));
+const nb = at(180000, {}, { countBound: false });
+ok('unticking bound materials takes only them out', near(r.by.ludra.value - nb.by.ludra.value, 2 * 0.233 * 3 * M.SETTINGS.boundMat) && near(nb.by.cradle.value, c.value));
+ok('their value does not follow the market', near(at(180000, { ego: 1, mind: 1, will: 1 }).by.ludra.rows[2].value, r.by.ludra.rows[2].value));
 ok('your own minutes count', near(at(180000, {}, {}, { cradle: 20 }).by.cradle.perMin, c.value / 20));
 ok('open activities come first, best first', at(150000).list.every((a, i, l) => !i || (l[i - 1].open ? !a.open || l[i - 1].perMin >= a.perMin : !a.open)));
 
