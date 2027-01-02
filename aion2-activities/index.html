@@ -72,7 +72,7 @@
         <thead><tr><th>Ticket</th><th class="r">Worth</th></tr></thead>
         <tbody id="tickets"></tbody>
       </table></div>
-      <p class="note">A Hidden Cube key leaves out Soul Crystals and the smaller rolls, so its value is a minimum. Give Soul Crystals a price under Hidden Cube to count them.</p>
+      <p class="note">Over a third of a Hidden Cube key is its 1,000 Soul Crystals at 240 Kina each. Set them to 0 under Materials if you have no use for them.</p>
     </section>
 
     <section aria-labelledby="h-energy">
@@ -93,8 +93,12 @@
         <li><b>Loot on the second claim.</b> The page rolls the loot twice for 80 energy. If the second claim only doubles the Kina, set "Loot rolls per 80 energy" to 1.</li>
         <li><b>Bound Ego, Mind and Will.</b> They cannot be sold, so they are not worth the market price. They count as 1.25M each until you change it under Materials, or untick them under Prices.</li>
         <li><b>Artwork Scraps.</b> The Kashapa train's 150 is a player's count. The Gartua and Demiros trains' 120 is scaled from it by the loot chest data.</li>
-        <li><b>Kina cap refining stones.</b> The drop rates are known, the number of kills is not. It assumes 600 kills in the 30 minutes.</li>
-        <li><b>Hidden Cube.</b> The Odyle Energy, bundle and Silentium odds come from the client. The 1% wings, 1% skin and 0.1% emote are NCSOFT's published odds for Korea, and Global is assumed to match. An even split between the two wings is assumed too.</li>
+        <li><b>Shop currencies.</b> Centuryroot, Oath Coins, Abyss Points, Soul Codex and Soul Crystals have no market. Each counts as what its shop trades it for: a Soul Crystal is 240 because 3,000 cost the same coins as a Radiant Odyle. If you would not buy those things, lower them under Materials.</li>
+        <li><b>Shugo Festival.</b> The first 10 clears a week share the weekly goal, 3 Radiant Odyle for Centuryroot and, until Jan 6, the Festival Coin shop: 4 Odyle Energy, 2 Ascension Trial tickets and 1,000 Soul Crystals. Shop limits are per account.</li>
+        <li><b>First boss train of the week.</b> It assumes all five Kashapa train bosses count for the weekly goal of 7 Sync Stones.</li>
+        <li><b>Kina cap.</b> Golds drop 1 kill in 2,026 on level 48 to 51 mobs, so your 1.5 golds set how many stones and Epics came with them. Epics count as 50K each, from a thin market.</li>
+        <li><b>Hidden Cube.</b> The 1% wings, 1% skin, 0.1% emote and certain Soul Crystals are NCSOFT's published odds for Korea, and Global is assumed to match. So is an even split between the two wings.</li>
+        <li><b>Silentium and Soul Codex in dungeons.</b> Global's amounts are not published. They are two thirds of Korea's, as Global's Enhance Stones are.</li>
         <li><b>Transcendence Stage 2.</b> Its 660K Kina is the midpoint between Stages 1 and 3.</li>
         <li><b>Gathering.</b> Great successes are assumed to be spread evenly over all log grades. Radiant logs are about a third of the total, so a short session swings a lot.</li>
       </ul>
@@ -113,8 +117,8 @@
   <p>A fan page. Not affiliated with NCSOFT.</p>
 </footer>
 
-<script src="model.js?v=1" defer></script>
-<script src="app.js?v=1" defer></script>
+<script src="model.js?v=2" defer></script>
+<script src="app.js?v=2" defer></script>
 <script src="https://www.loseii.com/nav.js" defer></script>
 <script src="https://www.loseii.com/social-bar.js" defer></script>
 </body>

@@ -11,13 +11,13 @@
       ['artGartua', 'Artwork: Eternal Gartua'], ['artTop', 'Artwork: Kashapa, Dartan, Lagta'], ['artLow', 'Artwork: other bosses'], ['wings', 'Dungeon wings'], ['art', 'Dungeon artwork']]],
     ['Materials', [['curse', 'Maddened Wrathful Curse', 1], ['ego', 'Wrathful Ego', 1], ['mind', 'Wrathful Mind', 1], ['will', 'Wrathful Will', 1], ['boundMat', 'Bound Ego, Mind or Will, to you'], ['amp', 'Amplify Stone (Unique)', 1],
       ['essence', 'Balaur\'s Essence', 1], ['refining', 'Refining Stone', 1], ['expert', 'Expert\'s Refining Stone', 1], ['artisan', 'Artisan\'s Refining Stone', 1],
-      ['ultimate', 'Artisan\'s Ultimate', 1], ['stoneLow', 'Lesser Manastone or Soulstone'], ['enh', 'Enhance Stone'], ['centuryroot', 'Centuryroot'], ['coin', 'Festival Coin']]],
-    ['Hidden Cube', [['cubeWing', 'Wing chance, %'], ['wingLove', 'Radiant Love Wings'], ['wingMotif', 'Ornate Golden Motif Wings'], ['cubeEmote', 'Emote chance, %'], ['emote', 'Emote'], ['cubeSkin', 'Skin chance, %'], ['skin', 'Skin'],
-      ['silentium', 'Silentium'], ['crystal', 'Soul Crystal']]],
+      ['ultimate', 'Artisan\'s Ultimate', 1], ['stoneLow', 'Lesser Manastone or Soulstone'], ['enh', 'Enhance Stone'], ['stigma', 'Stigma Shard'], ['codex', 'Soul Codex'], ['crystal', 'Soul Crystal'], ['silentium', 'Silentium'], ['spirit', 'Spiritstone'],
+      ['ap', 'Abyss Point'], ['oath', 'Oath Coin: Season 2'], ['epic', 'Tradable Epic gear'], ['arcana', 'Unique Arcana card']]],
+    ['Hidden Cube', [['cubeWing', 'Wing chance, %'], ['wingLove', 'Radiant Love Wings'], ['wingMotif', 'Ornate Golden Motif Wings'], ['cubeEmote', 'Emote chance, %'], ['emote', 'Emote'], ['cubeSkin', 'Skin chance, %'], ['skin', 'Skin']]],
     ['Logs and Odyle', [['log', 'Yggdrasil Log', 1], ['logFine', 'Fine Yggdrasil Log', 1], ['logPure', 'Pure Yggdrasil Log', 1], ['logRadiant', 'Radiant Yggdrasil Log', 1],
       ['odyle', 'Odyle', 1], ['odyleFine', 'Fine Odyle', 1], ['odylePure', 'Pure Odyle', 1], ['odyleRadiant', 'Radiant Odyle', 1]]],
     ['How you play', [['lootRolls', 'Loot rolls per 80 energy'], ['kinaRate', 'Weekly dungeon Kina rate, %'], ['setup', 'Minutes between dungeon runs'], ['gathers', 'Gathers to the cap'],
-      ['kills', 'Kills to the Kina cap'], ['forceSize', 'Players rolling on boss loot'], ['fee', 'Market fee, %'], ['energyBuy', 'Cost of 1 Odyle Energy']]],
+      ['golds', 'Golds in a Kina cap run'], ['forceSize', 'Players rolling on boss loot'], ['fee', 'Market fee, %'], ['energyBuy', 'Cost of 1 Odyle Energy']]],
   ];
 
   let st = { cp: 180000, server: '1102', own: {}, min: {}, df: false, bm: true }, market = null;
@@ -82,7 +82,7 @@
   }
 
   function render() {
-    const all = Object.assign({}, live(), st.own), prices = {}, settings = { damageForce: st.df, countBound: st.bm };
+    const all = Object.assign({}, live(), st.own), prices = {}, settings = { damageForce: st.df, countBound: st.bm, eventOn: Date.now() < Date.UTC(2027, 0, 7) };
     for (const k in all) (k in M.PRICES ? prices : settings)[k] = all[k];
     settings.forceSize = Math.max(1, settings.forceSize || M.SETTINGS.forceSize);
     const r = M.evaluate(st.cp, prices, settings, st.min);
@@ -102,7 +102,7 @@
     $('list').innerHTML = r.list.map((a) => rowHtml(a, max, r.base)).join('');
     document.querySelectorAll('details.act').forEach((d) => { if (openIds.has(d.dataset.id)) d.open = true; });
 
-    $('tickets').innerHTML = r.tickets.map((t) => `<tr><td>${esc(t.name)}</td><td class="r strong">${t.worth === null ? 'Opens at 50K' : (t.atLeast ? 'at least ' : '') + kina(t.worth)}</td></tr>`).join('');
+    $('tickets').innerHTML = r.tickets.map((t) => `<tr><td>${esc(t.name)}</td><td class="r strong">${t.worth === null ? 'Opens at 50K' : kina(t.worth)}</td></tr>`).join('');
     $('energy').innerHTML = e80.length ? e80.map((a) => `<tr${a === top ? ' class="best"' : ''}><td>${esc(a.name)}<span class="act-sub">${esc(a.version + ' · ' + a.often)}</span></td><td class="r">${kina(a.value)}</td><td class="r dim">${kina(a.min * r.base)}</td><td class="r strong">${kina(a.per80)}</td></tr>`).join('')
       : '<tr><td colspan="4">Nothing here spends energy below 180K Combat Power.</td></tr>';
     const cost = 80 * (settings.energyBuy || M.SETTINGS.energyBuy);
