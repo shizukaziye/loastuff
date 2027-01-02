@@ -45,6 +45,7 @@ Tools (each folder is served at `/<folder>/`):
 - `aion2-damage-math/` — Aion 2 Damage Math (the damage formula, every stat priced for one character, upgrades in Kinah per 1% damage); see its [README](aion2-damage-math/README.md)
 - `aion2-genus/` — Aion 2 Genus Boards (the most Genus Insight damage for the fewest Soul Crystals: what to lock, when, and when to stop); loads Damage Math's model and stylesheet; see its [README](aion2-genus/README.md)
 - `aion2-planner/` — Aion 2 CP Planner, once called the KPD Chart (Kinah per 1% damage for every Enhance level, Amplify level and Sync, and where each piece should stop); loads Damage Math's model and stylesheet; its gear lookup is the Pages Function in `functions/` and its Amplify Stone prices are a baked file; see its [README](aion2-planner/README.md)
+- `aion2-activities/` — Aion 2 Activity Values (Kina a minute for every Season 2 activity by Combat Power, against capped gathering, and what 80 Odyle Energy is worth); loads Damage Math's stylesheet and the CP Planner's `prices.json`; see its [README](aion2-activities/README.md)
 - `aion2-season2-growth/` — Season 2 Growth Support recap: every reward and the runs to max all 3 tracks (one static page, no script; item icons in `icons/`)
 - `loa-tierlist/` — retired; redirect stub
 
@@ -75,6 +76,7 @@ Each step can fail on its own without blocking the others. A bake that sees a de
 - `aion2-damage-math`: `test.js` (the model against published Korean figures and against itself)
 - `aion2-genus`: `test.js` (the solver against Raid Relay's cost table, its own books, and boards played roll by roll)
 - `aion2-planner`: `test.js` (tries, costs and stats per level against MetaBot's and NC's figures, and the plan against its own books)
+- `aion2-activities`: `test.js` (the baseline by hand, Kina per run, gates, weekly rewards and the energy value against its own books)
 - `aion2-roster`: `test.js` (the Kina maths block inside `index.html`: weekly energy, the Kina tiers, runs into Kina)
 
 Not run in CI: the astrogem `npm run eval-gate` (its OCR corpus lives only on the desktop PC) and anything that needs a deployed Worker.
@@ -125,6 +127,7 @@ To switch it on: Cloudflare dashboard → Workers & Pages → `loastuff` → Set
 - [Damage Math](https://www.loseii.com/aion2-damage-math/) — what each damage stat is worth on your sheet, and any upgrade in Kinah per 1% damage
 - [Genus Boards](https://www.loseii.com/aion2-genus/) — the most Genus Insight damage for the fewest Soul Crystals: what to lock, when, and when to stop
 - [CP Planner](https://www.loseii.com/aion2-planner/) — Kinah per 1% damage for every Enhance level, Amplify level and Sync, and where each piece should stop
+- [Activity Values](https://www.loseii.com/aion2-activities/) — which Season 2 activities are worth your time at your Combat Power, in Kina a minute
 - [Season 2 Growth Support](https://www.loseii.com/aion2-season2-growth/) — every reward for maxing all 3 tracks with Premium on, and the runs it takes (a page, not a tool)
 
 **League of Legends**

@@ -1,0 +1,275 @@
+/* Aion 2 Activity Values (www.loseii.com/aion2-activities/): what each activity pays, in Kina a minute.
+   Pure functions and tables, no DOM. Runs in the page (window.A2ACT) and under node (test.js).
+
+   The rule: an hour of capped gathering sets the price of a minute. Everything else is measured against it, and what
+   a dungeon run pays beyond its minutes is what its Odyle Energy is worth. README.md says where each number is from. */
+(function (root) {
+  'use strict';
+
+  /* ---------- prices, Nezekan NA East, 2027-01-02. The page lays the chosen server's prices.json over these. ---------- */
+  const PRICES = {
+    log: 2497, logFine: 9999, logPure: 149999, logRadiant: 788875,
+    odyle: 1997, odyleFine: 4198, odylePure: 59948, odyleRadiant: 719946,
+    refining: 700, expert: 78888, artisan: 599999, ultimate: 233300,
+    curse: 18888870, ego: 2700000, mind: 2000000, will: 2800000, fmind: 38000000,
+    essence: 82221, amp: 175000, stoneMid: 74000, soulMid: 9000,
+  };
+  /* Settings a player can disagree with. Every one is an input on the page. */
+  const SETTINGS = {
+    fee: 12,            // market fee, %
+    gold: 1500000,      // a tradable gold (Unique) piece
+    goldAcc: 3000000,   // a tradable gold accessory off a field boss
+    sync: 300000,       // a bound gold piece or a Sync Stone
+    heroic: 1000000,    // Heroic gear: what a 1% drop chance stands for
+    wings: 1000000, art: 2000000,            // dungeon wings and artwork
+    artGartua: 80000000, artTop: 10000000, artLow: 6000000,   // field boss artworks
+    scrap: 4000,        // one Artwork Scrap
+    stoneLow: 30000,    // a Lesser Manastone or Soulstone
+    enh: 15,            // an Enhance Stone
+    centuryroot: 1000, coin: 700, silentium: 0,
+    boundMat: 50,       // bound Wrathful materials, % of the market price
+    lootRolls: 2,       // how many times an 80-energy claim rolls the loot
+    kinaRate: 100,      // the server's Conquest and Transcendence Kina rate this week, %
+    damageForce: false, // in the force that did the most damage to a field boss
+    forceSize: 20,
+    setup: 1,           // minutes between dungeon runs
+    energyBuy: 2500,    // Kina for 1 Odyle Energy, bought or crafted
+    gathers: 1000, kills: 600,
+  };
+  /* Minutes as played. Dungeons take theirs from TIMES by Combat Power. */
+  const MINUTES = { gather: 240, kinacap: 30, ludra: 30, cube: 1, shugo: 10, shugokey: 10, ascension: 1.5, nightmare: 0.5,
+    gartua: 10, kashapa: 10, demiros: 10 };
+
+  /* Usual clear in minutes by the group's lowest Combat Power (kisk.app, read 2027-01-02): [from, minutes]. */
+  const m = (t) => { const p = t.split(':'); return +p[0] + p[1] / 60; };
+  const T = (from, ...list) => list.map((t, i) => [(from + i * 10) * 1000, m(t)]);
+  const TIMES = {
+    cradle: T(180, '9:20', '8:41', '8:28', '7:58', '7:33', '6:47'),
+    cradleHard: T(220, '9:47', '9:35', '8:53', '8:09', '7:24', '6:44', '6:07', '5:28'),
+    dramata: T(180, '9:07', '8:42', '8:05', '7:50', '7:28', '6:55', '6:22'),
+    dramataHard: T(220, '9:53', '9:43', '9:11', '8:29', '7:44', '6:59', '6:28', '5:51'),
+    trans1: T(180, '10:27', '10:07', '9:35', '9:20', '8:46', '7:51', '6:38'),
+    trans2: T(210, '12:12', '11:20', '11:00', '10:26', '9:30', '8:37'),
+    trans3: T(240, '12:00', '11:10', '10:16', '9:24', '8:31', '7:47', '6:55'),
+  };
+  function clearTime(key, cp) {
+    let t = null;
+    for (const [from, min] of TIMES[key]) if (cp >= from) t = min;
+    return t;
+  }
+
+  const row = (name, qty, each, how) => ({ name, qty, each, how: how || 'sold', value: 0 });
+  /** A list of reward rows priced: 'sold' pays the market fee, 'bound' and 'kina' do not. */
+  function price(rows, s) {
+    const keep = 1 - s.fee / 100;
+    for (const r of rows) r.value = r.qty * r.each * (r.how === 'sold' ? keep : 1);
+    return rows;
+  }
+  const sum = (rows) => rows.reduce((a, r) => a + r.value, 0);
+
+  /** 4 bound fragments and 2,500 Enhance Stones make one Amplify Stone (Unique). */
+  const fragment = (p, s) => Math.max(0, (p.amp - 2500 * s.enh) / 4);
+
+  /* ---------- reward pools ---------- */
+  function conquest(p, s, hard) {
+    const n = s.lootRolls;
+    return price([
+      row('Kina', 2, (hard ? 720000 : 570000) * s.kinaRate / 100, 'kina'),
+      row('Maddened Wrathful Curse, 3.96%', n * 0.0396, p.curse),
+      row('Wrathful Ego, Mind and Will, 1.49% each', n * 0.0149, p.ego + p.mind + p.will),
+      row('Rampaging Fearsome Mind, 0.01%', n * 0.0001, p.fmind),
+      row('Radiant Odyle, 1.49%', n * 0.0149, p.odyleRadiant),
+      row('Pure Odyle, 6.39%', n * 0.0639, p.odylePure),
+      row('Artisan\'s Refining Stone, 2.66%', n * 0.0266, p.artisan),
+      row('Artisan\'s Ultimate Refining Stone, 2.22%', n * 0.0222, p.ultimate),
+      row('Expert\'s Refining Stone, 25%', n * 0.25, p.expert),
+      row('Balaur\'s Essence, 43%', n * 0.43, p.essence),
+      row('Wings or artwork, 2.5%', n * 0.025, (s.wings + s.art) / 2),
+      row('Heroic gear, ' + (hard ? '2%' : '1%'), n * (hard ? 0.02 : 0.01), s.heroic, 'bound'),
+      row('Gold gear as Sync Stones, 15%', n * 0.15, s.sync, 'bound'),
+      row('Amplify Stone Fragment, 49%', n * 0.49, fragment(p, s), 'bound'),
+      row('Enhance Stones', n * 2500, s.enh, 'bound'),
+    ], s);
+  }
+  const TRANS_KINA = { trans1: 600000, trans2: 660000, trans3: 720000 };
+  /** syncs and energy: this run's share of the weekly rewards at 3, 6 and 10 runs */
+  function trans(p, s, stage, syncs, energy, perEnergy) {
+    const n = s.lootRolls;
+    const rows = [
+      row('Kina', 2, TRANS_KINA[stage] * s.kinaRate / 100, 'kina'),
+      row('Manastone or Soulstone', n, s.stoneLow, 'bound'),
+      row('Amplify Stone Fragment, 49%', n * 0.49, fragment(p, s), 'bound'),
+      row('Radiant Odyle, 1.5%', n * 0.015, p.odyleRadiant),
+      row('Pure Odyle, 6.5%', n * 0.065, p.odylePure),
+      row('Odyle and Fine Odyle', n, p.odyle + 0.4 * p.odyleFine),
+    ];
+    if (syncs) rows.push(row('Sync Stones, this run\'s share', syncs, s.sync, 'bound'));
+    if (energy) rows.push(row('10 Odyle Energy, this run\'s share', energy, perEnergy, 'bound'));
+    return price(rows, s);
+  }
+  function ludra(p, s, hard) {
+    const n = s.lootRolls, emw = p.ego + p.mind + p.will;
+    return price([
+      row('Kina', 2, 1000000, 'kina'),
+      row('Wrathful Ego, Mind and Will, 10% each', n * 0.1, emw),
+      row('The same, bound, 23.3% each', n * 0.233, emw * s.boundMat / 100, 'bound'),
+      row('Gold gear as Sync Stones, ' + (hard ? 2.13 : 1.15) + ' a clear', n * (hard ? 2.13 : 1.15), s.sync, 'bound'),
+      row('Balaur\'s Essence', n, p.essence),
+      row('Expert\'s Refining Stone, 42.9%', n * 0.429, p.expert),
+      row('Artisan\'s Refining Stone, 4.29%', n * 0.0429, p.artisan),
+      row('Artisan\'s Ultimate Refining Stone, 3.58%', n * 0.0358, p.ultimate),
+      row('Sealed Abyssal Waves Wings, 2.5%', n * 0.025, s.wings),
+      row('Artwork: Abyssal Ludra, 2.5%', n * 0.025, s.art),
+      row('Lesser Manastone', n, s.stoneLow, 'bound'),
+    ], s);
+  }
+  function gather(p, s) {
+    // rates are shares of all gathers, fails included; great successes lift 0.948 finds to 1.225 items a gather
+    const k = s.gathers * 1.225 / 0.948;
+    return price([
+      row('Yggdrasil Log, 75%', k * 0.75, p.log),
+      row('Fine Yggdrasil Log, 17%', k * 0.17, p.logFine),
+      row('Pure Yggdrasil Log, 2.2%', k * 0.022, p.logPure),
+      row('Radiant Yggdrasil Log, 0.57%', k * 0.0057, p.logRadiant),
+    ], s);
+  }
+  function kinacap(p, s) {
+    return price([
+      row('Bound Kina', 1, 1000000, 'kina'),
+      row('Gold pieces', 1.5, s.gold),
+      row('Refining Stone, 0.65% a kill', s.kills * 0.0065, p.refining),
+      row('Expert\'s Refining Stone, 0.16% a kill', s.kills * 0.0016, p.expert),
+      row('Artisan\'s Refining Stone, 0.04% a kill', s.kills * 0.0004, p.artisan),
+    ], s);
+  }
+  function shugo(p, s, key) {
+    const rows = [
+      row('Enhance Stones', 1050 + (key ? 1800 : 0), s.enh, 'bound'),
+      row('Centuryroot', 75 + (key ? 60 : 0), s.centuryroot, 'bound'),
+      row('Festival Coins', 15 + (key ? 18 : 0), s.coin, 'bound'),
+      row('Odyle', 2.53, p.odyle), row('Fine Odyle', 0.84, p.odyleFine),
+      row('Pure Odyle', 0.28, p.odylePure), row('Radiant Odyle', 0.09, p.odyleRadiant),
+      row('Refining Stone', 2.68, p.refining), row('Expert\'s Refining Stone', 0.27, p.expert),
+      row('Artisan\'s Refining Stone', 0.03, p.artisan), row('Artisan\'s Ultimate Refining Stone', 0.022, p.ultimate),
+    ];
+    if (key) rows.push(row('Gold gear as Sync Stones', 0.23, s.sync, 'bound'));
+    return price(rows, s);
+  }
+  function ascension(p, s) {
+    return price([
+      row('Amplify Stone Fragments', 21, fragment(p, s), 'bound'),
+      row('Lesser Manastones and Soulstones, 15 chests', 13.5, s.stoneLow, 'bound'),
+      row('Intermediate Manastones and Soulstones', 0.75, p.stoneMid + p.soulMid, 'bound'),
+      row('Enhance Stones', 10500, s.enh, 'bound'),
+    ], s);
+  }
+  const nightmare = (p, s) => price([row('400 Phantasmal Fragments, as Amplify Stone Fragments', 400 / 500, fragment(p, s), 'bound')], s);
+  const cube = (p, s, perEnergy) => price([
+    row('10 Odyle Energy, 50%', 5, perEnergy, 'bound'),
+    row('Silentium', 11, s.silentium, 'bound'),
+  ], s);
+
+  /* Field boss trains. big: bosses that always drop gold and hold a 25% chance of bound gold in the chest. */
+  const TRAINS = {
+    gartua: { scraps: 120, big: 2, arts: ['artGartua', 'artTop'] },
+    kashapa: { scraps: 150, big: 2, arts: ['artTop', 'artTop', 'artLow', 'artLow', 'artLow'] },
+    demiros: { scraps: 120, big: 0, arts: ['artLow', 'artLow', 'artLow', 'artLow'] },
+  };
+  function train(s, key) {
+    const t = TRAINS[key];
+    const rows = [row('Artwork Scraps', t.scraps, s.scrap, 'bound')];
+    if (t.big) rows.push(row('Bound gold from the chests, 25% each', t.big * 0.25, s.sync, 'bound'));
+    if (s.damageForce) {
+      const art = t.arts.reduce((a, k) => a + s[k], 0);
+      rows.push(row('Artworks, 25% each, 1 in ' + s.forceSize, 0.25 / s.forceSize, art));
+      // ring and earrings are 25.8% of the gold a boss drops
+      if (t.big) rows.push(row('Tradable gold, 1 in ' + s.forceSize, t.big / s.forceSize, 0.742 * s.gold + 0.258 * s.goldAcc));
+    }
+    return price(rows, s);
+  }
+
+  /* What an activity gives that the Kina number leaves out or cannot price. Shown on its row. */
+  const ALSO = {
+    cradle: 'Heroic gear: Ancient Spirit weapons, Breastplate and Pauldrons. The number counts a piece as only 1M.',
+    dramata: 'Heroic gear: Ancient Spirit Guard, Greaves and Helm. The number counts a piece as only 1M.',
+    trans: 'Arcana cards, which are bound and have no market price. Also Soul Codex.',
+    ludra: 'the Abyssal Bracelet, which drops nowhere else, plus Ludra\'s Heart and Ludra weapons.',
+    ascension: 'Growth Pet Chests.',
+    nightmare: 'first clears pay several times more. Spend fragments on the 2 bound Rampaging Fearsome Minds first (4,000 each).',
+    cube: 'Soul Crystals, Soul Codex, Power Shards, an Odyle bundle, and a small chance at wings and skins.',
+    shugo: 'Abyss Points.', shugokey: 'Abyss Points and Soul Codex.',
+    gartua: 'progress on the Eternal Gartua artwork and the weekly field boss achievement.',
+    kashapa: 'the weekly field boss achievement.', demiros: 'the weekly field boss achievement.',
+  };
+  ALSO.trans6 = ALSO.trans10 = ALSO.trans;
+
+  /* ---------- every activity at one Combat Power ---------- */
+  function evaluate(cp, prices, settings, minutes) {
+    const p = Object.assign({}, PRICES, prices), s = Object.assign({}, SETTINGS, settings), own = minutes || {};
+    const list = [];
+    const baseRows = gather(p, s);
+    const time = (id, auto) => (own[id] > 0 ? own[id] : auto);
+    const base = sum(baseRows) / time('gather', MINUTES.gather);
+    const add = (a) => {
+      a.also = ALSO[a.id] || '';
+      a.value = a.rows ? sum(a.rows) : 0;
+      a.perMin = a.open ? a.value / a.min : 0;
+      a.surplus = a.open ? a.value - a.min * base : 0;
+      a.per80 = a.open && a.energy ? a.surplus / a.energy * 80 : null;
+      list.push(a);
+      return a;
+    };
+    /** the version of a dungeon that pays the most for its energy at this Combat Power */
+    const best = (id, name, group, versions, build) => {
+      let top = null;
+      for (const v of versions) {
+        if (cp < v.cp) continue;
+        const min = time(id, v.min != null ? v.min : clearTime(v.time, cp) + s.setup), rows = build(v);
+        const net = sum(rows) - min * base;
+        if (!top || net > top.net) top = { v, min, rows, net };
+      }
+      const a = { id, name, group, energy: 80, gate: versions[0].cp, open: !!top };
+      if (top) Object.assign(a, { version: top.v.name, min: top.min, rows: top.rows });
+      return a;
+    };
+    const conq = (id, name, t) => add(Object.assign(best(id, name, 'Conquest', [
+      { name: 'Conquest', cp: 180000, time: t }, { name: 'Hard', cp: 220000, time: t + 'Hard', hard: true },
+    ], (v) => conquest(p, s, v.hard)), { often: 'As energy allows' }));
+    const stages = [{ name: 'Stage 1', cp: 180000, time: 'trans1' }, { name: 'Stage 2', cp: 210000, time: 'trans2' }, { name: 'Stage 3', cp: 240000, time: 'trans3' }];
+
+    const c = conq('cradle', 'Cradle of Nihility', 'cradle'), d = conq('dramata', 'Dying Dramata\'s Nest', 'dramata');
+    const tx = add(Object.assign(best('trans', 'Submerged Life Temple, run 11 on', 'Transcendence', stages, (v) => trans(p, s, v.time, 0, 0, 0)), { often: 'As energy allows' }));
+    // Runs with no weekly limit set what energy is worth. Below 180K there is none, so energy is worth what it costs.
+    const open = [c, d, tx].filter((a) => a.open);
+    const perEnergy = open.length ? Math.max(0, ...open.map((a) => a.per80 / 80)) : s.energyBuy;
+    for (const [id, name, syncs, en, often] of [['trans6', 'Submerged Life Temple, runs 1 to 6', 8 / 6, 10 / 6, '6 a week'], ['trans10', 'Submerged Life Temple, runs 7 to 10', 1, 0, '4 a week']]) {
+      add(Object.assign(best(id, name, 'Transcendence', stages, (v) => trans(p, s, v.time, syncs, en, perEnergy)), { often }));
+    }
+    add(Object.assign(best('ludra', 'Abyssal Forge: Ludra', 'Sanctuary', [
+      { name: 'Conquest', cp: 180000, min: MINUTES.ludra }, { name: 'Hard', cp: 200000, min: MINUTES.ludra, hard: true },
+    ], (v) => ludra(p, s, v.hard)), { often: '1 a week' }));
+
+    const free = (id, name, group, often, rows, gate) => add({ id, name, group, often, rows, energy: 0, gate: gate || 0, open: cp >= (gate || 0), min: time(id, MINUTES[id]) });
+    free('ascension', 'Ascension Trial', 'Solo', '3 a week', ascension(p, s), 50000);
+    free('nightmare', 'Nightmare', 'Solo', '2 a day', nightmare(p, s));
+    free('cube', 'Hidden Cube', 'Field', '1 key each', cube(p, s, perEnergy));
+    free('shugokey', 'Shugo Festival, with a key', 'Event', '1 key each', shugo(p, s, true));
+    free('shugo', 'Shugo Festival, no key', 'Event', 'Every festival', shugo(p, s, false));
+    free('gartua', 'Gartua Train', 'Field bosses', 'Every respawn', train(s, 'gartua'));
+    free('kashapa', 'Kashapa and Dartan Train', 'Field bosses', 'Every respawn', train(s, 'kashapa'));
+    free('demiros', 'Demiros Train', 'Field bosses', 'Every respawn', train(s, 'demiros'));
+    free('kinacap', 'Kina cap', 'Hunting', 'To the cap', kinacap(p, s));
+    const g = free('gather', 'Gather cap', 'Gathering', 'To the cap', baseRows);
+    g.baseline = true;
+
+    for (const a of list) a.verdict = !a.open ? 'locked' : a.baseline ? 'base' : a.perMin >= base * 1.1 ? 'do' : a.perMin >= base * 0.9 ? 'even' : 'skip';
+    // Energy is limited: a run that pays clearly less for it than an unlimited Conquest run only makes sense with energy to spare.
+    for (const a of list) if (a.verdict === 'do' && a.energy && a.per80 < 0.9 * perEnergy * 80) a.verdict = 'spare';
+    list.sort((a, b) => b.open - a.open || b.perMin - a.perMin || a.gate - b.gate);
+    return { base, perEnergy, derived: open.length > 0, list };
+  }
+
+  const api = { PRICES, SETTINGS, MINUTES, TIMES, TRAINS, clearTime, fragment, evaluate };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.A2ACT = api;
+})(this);
