@@ -1,8 +1,21 @@
 {
  "item": "Amplify Stone (Unique)",
- "read": "2027-01-02T13:23:39Z",
+ "read": "2027-01-02T13:41:35Z",
  "servers": {
   "1101": {
+   "act": {
+    "artisan": 530000,
+    "essence": 62000,
+    "expert": 84000,
+    "log": 9448,
+    "logPure": 179990,
+    "logRadiant": 777777,
+    "odyle": 1400,
+    "odyleFine": 3988,
+    "odylePure": 56000,
+    "odyleRadiant": 744444,
+    "refining": 1008
+   },
    "amp": 148887,
    "ampH": 400000,
    "at": "2027-01-02T12:41:31.132000Z",
@@ -49,6 +62,19 @@
    }
   },
   "1102": {
+   "act": {
+    "artisan": 599999,
+    "essence": 82221,
+    "expert": 78888,
+    "log": 2497,
+    "logFine": 9999,
+    "logRadiant": 788875,
+    "odyle": 1997,
+    "odyleFine": 4198,
+    "odylePure": 59948,
+    "odyleRadiant": 719946,
+    "refining": 700
+   },
    "amp": 175000,
    "ampH": 411111,
    "at": "2027-01-02T12:41:32.984000Z",
@@ -96,6 +122,17 @@
    }
   },
   "1103": {
+   "act": {
+    "artisan": 570000,
+    "essence": 66665,
+    "expert": 84500,
+    "log": 1999,
+    "odyle": 2000,
+    "odyleFine": 6666,
+    "odylePure": 58996,
+    "odyleRadiant": 744444,
+    "refining": 8498
+   },
    "amp": 215000,
    "ampH": 441999,
    "at": "2027-01-02T12:41:34.917000Z",
@@ -130,6 +167,16 @@
    }
   },
   "1104": {
+   "act": {
+    "artisan": 614999,
+    "essence": 67999,
+    "expert": 78888,
+    "odyle": 4300,
+    "odyleFine": 6219,
+    "odylePure": 67000,
+    "odyleRadiant": 850000,
+    "refining": 2500
+   },
    "amp": 169999,
    "ampH": 390000,
    "at": "2027-01-02T12:41:36.721000Z",
@@ -168,6 +215,17 @@
    }
   },
   "1105": {
+   "act": {
+    "artisan": 580000,
+    "essence": 60000,
+    "expert": 95000,
+    "log": 1999,
+    "logRadiant": 768988,
+    "odyle": 4000,
+    "odyleFine": 4899,
+    "odylePure": 57500,
+    "odyleRadiant": 775000
+   },
    "amp": 199999,
    "ampH": 397978,
    "at": "2027-01-02T12:41:38.246000Z",
@@ -206,6 +264,17 @@
    }
   },
   "1106": {
+   "act": {
+    "artisan": 639991,
+    "essence": 70000,
+    "expert": 90000,
+    "log": 1999,
+    "odyle": 1999,
+    "odyleFine": 4900,
+    "odylePure": 69990,
+    "odyleRadiant": 729996,
+    "refining": 900
+   },
    "amp": 209998,
    "ampH": 400000,
    "at": "2027-01-02T12:41:39.959000Z",
@@ -243,6 +312,16 @@
    }
   },
   "1108": {
+   "act": {
+    "artisan": 599998,
+    "essence": 100000,
+    "expert": 89898,
+    "odyle": 2000,
+    "odyleFine": 4499,
+    "odylePure": 58888,
+    "odyleRadiant": 699996,
+    "refining": 991
+   },
    "amp": 211111,
    "ampH": 450000,
    "at": "2027-01-02T12:41:43.380000Z",
@@ -274,6 +353,16 @@
    }
   },
   "1109": {
+   "act": {
+    "artisan": 650000,
+    "essence": 74885,
+    "expert": 90000,
+    "odyle": 4400,
+    "odyleFine": 6995,
+    "odylePure": 64995,
+    "odyleRadiant": 899990,
+    "refining": 1221
+   },
    "amp": 188888,
    "at": "2027-01-02T12:41:45.112000Z",
    "faction": "Elyos",
@@ -303,6 +392,18 @@
    }
   },
   "1201": {
+   "act": {
+    "artisan": 355554,
+    "essence": 47864,
+    "expert": 40965,
+    "logPure": 119990,
+    "logRadiant": 736767,
+    "odyle": 3146,
+    "odyleFine": 6250,
+    "odylePure": 86765,
+    "odyleRadiant": 690000,
+    "refining": 762
+   },
    "amp": 144329,
    "ampH": 311000,
    "at": "2027-01-02T12:41:46.790000Z",
@@ -347,6 +448,13 @@
    }
   },
   "1202": {
+   "act": {
+    "expert": 44330,
+    "odyle": 3880,
+    "odyleFine": 8888,
+    "odylePure": 89000,
+    "odyleRadiant": 999993
+   },
    "amp": 138888,
    "at": "2027-01-02T12:41:48.776000Z",
    "faction": "Elyos",
@@ -374,6 +482,17 @@
    }
   },
   "1203": {
+   "act": {
+    "artisan": 349997,
+    "essence": 47777,
+    "expert": 44332,
+    "logRadiant": 749999,
+    "odyle": 3800,
+    "odyleFine": 6900,
+    "odylePure": 89999,
+    "odyleRadiant": 700000,
+    "refining": 721
+   },
    "amp": 155000,
    "ampH": 340000,
    "at": "2027-01-02T12:41:50.447000Z",
@@ -408,6 +527,16 @@
    }
   },
   "1204": {
+   "act": {
+    "essence": 69000,
+    "expert": 40000,
+    "logRadiant": 750000,
+    "odyle": 3660,
+    "odyleFine": 7777,
+    "odylePure": 76767,
+    "odyleRadiant": 715900,
+    "refining": 750
+   },
    "amp": 179997,
    "ampH": 290000,
    "at": "2027-01-02T12:41:52.137000Z",
@@ -439,6 +568,14 @@
    }
   },
   "1205": {
+   "act": {
+    "essence": 50000,
+    "expert": 43000,
+    "odyle": 4000,
+    "odyleFine": 8900,
+    "odyleRadiant": 770000,
+    "refining": 887
+   },
    "amp": 155554,
    "ampH": 350000,
    "at": "2027-01-02T12:41:53.968000Z",
@@ -465,6 +602,19 @@
    }
   },
   "1301": {
+   "act": {
+    "artisan": 929997,
+    "essence": 60000,
+    "expert": 109000,
+    "log": 6000,
+    "logFine": 14000,
+    "logPure": 166666,
+    "odyle": 4099,
+    "odyleFine": 8399,
+    "odylePure": 93000,
+    "odyleRadiant": 849970,
+    "refining": 1096
+   },
    "amp": 210000,
    "ampH": 599980,
    "at": "2027-01-02T12:41:55.889000Z",
@@ -512,6 +662,20 @@
    }
   },
   "1302": {
+   "act": {
+    "artisan": 958887,
+    "essence": 66999,
+    "expert": 100000,
+    "log": 7983,
+    "logFine": 18886,
+    "logPure": 199999,
+    "logRadiant": 949993,
+    "odyle": 4500,
+    "odyleFine": 10496,
+    "odylePure": 99996,
+    "odyleRadiant": 1000000,
+    "refining": 1295
+   },
    "amp": 219519,
    "ampH": 475552,
    "at": "2027-01-02T12:41:57.835000Z",
@@ -553,6 +717,19 @@
    }
   },
   "1303": {
+   "act": {
+    "artisan": 1039986,
+    "essence": 59999,
+    "expert": 98887,
+    "logFine": 29998,
+    "logPure": 199999,
+    "logRadiant": 1000000,
+    "odyle": 3994,
+    "odyleFine": 8526,
+    "odylePure": 94992,
+    "odyleRadiant": 1099222,
+    "refining": 999
+   },
    "amp": 217775,
    "ampH": 493333,
    "at": "2027-01-02T12:41:59.753000Z",
@@ -598,6 +775,20 @@
    }
   },
   "1304": {
+   "act": {
+    "artisan": 911111,
+    "essence": 68868,
+    "expert": 100000,
+    "log": 6497,
+    "logFine": 9893,
+    "logPure": 124000,
+    "logRadiant": 998888,
+    "odyle": 2900,
+    "odyleFine": 7998,
+    "odylePure": 89990,
+    "odyleRadiant": 1000000,
+    "refining": 797
+   },
    "amp": 248902,
    "ampH": 550000,
    "at": "2027-01-02T12:41:28.143000Z",
@@ -645,6 +836,17 @@
    }
   },
   "1305": {
+   "act": {
+    "artisan": 899999,
+    "essence": 89886,
+    "expert": 150000,
+    "logRadiant": 960000,
+    "odyle": 4214,
+    "odyleFine": 7996,
+    "odylePure": 79996,
+    "odyleRadiant": 1000000,
+    "refining": 1200
+   },
    "amp": 388888,
    "ampH": 475000,
    "at": "2027-01-02T12:42:01.380000Z",
@@ -683,6 +885,17 @@
    }
   },
   "1307": {
+   "act": {
+    "artisan": 900000,
+    "essence": 63990,
+    "expert": 99999,
+    "logRadiant": 924994,
+    "odyle": 4999,
+    "odyleFine": 8500,
+    "odylePure": 89487,
+    "odyleRadiant": 999999,
+    "refining": 1587
+   },
    "amp": 229999,
    "ampH": 495898,
    "at": "2027-01-02T12:42:04.798000Z",
@@ -716,6 +929,14 @@
    }
   },
   "1308": {
+   "act": {
+    "artisan": 1199998,
+    "expert": 111111,
+    "log": 6000,
+    "odyle": 7500,
+    "odyleRadiant": 899999,
+    "refining": 1200
+   },
    "amp": 208888,
    "at": "2027-01-02T12:42:06.735000Z",
    "faction": "Elyos",
@@ -746,6 +967,14 @@
    }
   },
   "1309": {
+   "act": {
+    "artisan": 900000,
+    "expert": 99999,
+    "log": 7999,
+    "odyle": 4800,
+    "odylePure": 122000,
+    "odyleRadiant": 985490
+   },
    "amp": 250000,
    "ampH": 410000,
    "at": "2027-01-02T12:42:08.584000Z",
@@ -782,6 +1011,20 @@
    }
   },
   "1310": {
+   "act": {
+    "artisan": 999999,
+    "essence": 69998,
+    "expert": 109998,
+    "log": 6837,
+    "logFine": 12999,
+    "logPure": 171999,
+    "logRadiant": 1149998,
+    "odyle": 4200,
+    "odyleFine": 6999,
+    "odylePure": 94999,
+    "odyleRadiant": 988888,
+    "refining": 1895
+   },
    "amp": 228995,
    "ampH": 480000,
    "at": "2027-01-02T12:42:10.390000Z",
@@ -823,6 +1066,18 @@
    }
   },
   "1311": {
+   "act": {
+    "artisan": 1199999,
+    "expert": 120000,
+    "log": 25000,
+    "logPure": 189995,
+    "logRadiant": 909990,
+    "odyle": 4095,
+    "odyleFine": 7000,
+    "odylePure": 92000,
+    "odyleRadiant": 899999,
+    "refining": 1000
+   },
    "amp": 260000,
    "ampH": 655554,
    "at": "2027-01-02T12:42:12.081000Z",
@@ -858,6 +1113,16 @@
    }
   },
   "1312": {
+   "act": {
+    "artisan": 960000,
+    "essence": 79500,
+    "logRadiant": 728990,
+    "odyle": 4251,
+    "odyleFine": 10495,
+    "odylePure": 107000,
+    "odyleRadiant": 879999,
+    "refining": 1200
+   },
    "amp": 342998,
    "ampH": 515000,
    "at": "2027-01-02T12:42:13.698000Z",
@@ -888,6 +1153,20 @@
    }
   },
   "1313": {
+   "act": {
+    "artisan": 998997,
+    "essence": 69940,
+    "expert": 99999,
+    "log": 7999,
+    "logFine": 13959,
+    "logPure": 145000,
+    "logRadiant": 999997,
+    "odyle": 3687,
+    "odyleFine": 7500,
+    "odylePure": 90000,
+    "odyleRadiant": 1099996,
+    "refining": 998
+   },
    "amp": 280000,
    "ampH": 449000,
    "at": "2027-01-02T12:42:15.656000Z",
@@ -934,6 +1213,18 @@
    }
   },
   "1315": {
+   "act": {
+    "artisan": 979990,
+    "essence": 85000,
+    "expert": 103000,
+    "log": 29999,
+    "logPure": 113999,
+    "odyle": 3997,
+    "odyleFine": 7500,
+    "odylePure": 119999,
+    "odyleRadiant": 999995,
+    "refining": 5500
+   },
    "amp": 215900,
    "at": "2027-01-02T12:42:19.596000Z",
    "faction": "Elyos",
@@ -963,6 +1254,19 @@
    }
   },
   "1316": {
+   "act": {
+    "artisan": 943992,
+    "essence": 53485,
+    "expert": 84999,
+    "log": 5900,
+    "logPure": 135000,
+    "logRadiant": 980999,
+    "odyle": 4000,
+    "odyleFine": 8045,
+    "odylePure": 100000,
+    "odyleRadiant": 899998,
+    "refining": 333
+   },
    "amp": 142000,
    "ampH": 408900,
    "at": "2027-01-02T12:42:21.145000Z",
@@ -1011,6 +1315,14 @@
    }
   },
   "1317": {
+   "act": {
+    "artisan": 1089999,
+    "odyle": 5490,
+    "odyleFine": 9500,
+    "odylePure": 145000,
+    "odyleRadiant": 1599999,
+    "refining": 1400
+   },
    "amp": 230000,
    "ampH": 400000,
    "at": "2027-01-02T12:42:22.786000Z",
@@ -1034,6 +1346,20 @@
    }
   },
   "1320": {
+   "act": {
+    "artisan": 900000,
+    "essence": 84000,
+    "expert": 98488,
+    "log": 4097,
+    "logFine": 9990,
+    "logPure": 124978,
+    "logRadiant": 749991,
+    "odyle": 3999,
+    "odyleFine": 7490,
+    "odylePure": 78999,
+    "odyleRadiant": 895000,
+    "refining": 999
+   },
    "amp": 297999,
    "ampH": 650000,
    "at": "2027-01-02T12:42:27.843000Z",
@@ -1076,6 +1402,14 @@
    }
   },
   "1323": {
+   "act": {
+    "essence": 59999,
+    "expert": 123456,
+    "odyle": 4994,
+    "odylePure": 125000,
+    "odyleRadiant": 999998,
+    "refining": 1500
+   },
    "amp": 223333,
    "ampH": 440000,
    "at": "2027-01-02T12:42:32.913000Z",
@@ -1106,6 +1440,17 @@
    }
   },
   "1401": {
+   "act": {
+    "artisan": 999986,
+    "essence": 145000,
+    "expert": 139983,
+    "logRadiant": 1149990,
+    "odyle": 4993,
+    "odyleFine": 9975,
+    "odylePure": 109981,
+    "odyleRadiant": 1388700,
+    "refining": 450
+   },
    "amp": 248000,
    "ampH": 499900,
    "at": "2027-01-02T12:42:34.720000Z",
@@ -1150,6 +1495,14 @@
    }
   },
   "1402": {
+   "act": {
+    "artisan": 999999,
+    "essence": 200000,
+    "expert": 180000,
+    "odyle": 4799,
+    "odylePure": 123998,
+    "odyleRadiant": 1080000
+   },
    "amp": 249200,
    "ampH": 595554,
    "at": "2027-01-02T12:42:36.699000Z",
@@ -1174,6 +1527,13 @@
    "region": "LA"
   },
   "1403": {
+   "act": {
+    "artisan": 990000,
+    "expert": 248888,
+    "logPure": 219999,
+    "odyle": 5194,
+    "odyleFine": 10998
+   },
    "amp": 80000,
    "ampH": 549961,
    "at": "2027-01-02T12:42:38.239000Z",
@@ -1205,6 +1565,17 @@
    }
   },
   "1404": {
+   "act": {
+    "artisan": 980000,
+    "essence": 189999,
+    "expert": 190000,
+    "log": 19994,
+    "logPure": 297990,
+    "odyle": 7496,
+    "odyleFine": 11989,
+    "odylePure": 130000,
+    "refining": 3491
+   },
    "amp": 249000,
    "ampH": 530000,
    "at": "2027-01-02T12:42:39.800000Z",
@@ -1236,6 +1607,20 @@
    }
   },
   "1406": {
+   "act": {
+    "artisan": 900000,
+    "essence": 134999,
+    "expert": 109899,
+    "log": 11490,
+    "logFine": 15000,
+    "logPure": 275000,
+    "logRadiant": 950000,
+    "odyle": 5200,
+    "odyleFine": 10582,
+    "odylePure": 140000,
+    "odyleRadiant": 999998,
+    "refining": 1199
+   },
    "amp": 249995,
    "ampH": 599999,
    "at": "2027-01-02T12:42:43.631000Z",
@@ -1282,6 +1667,19 @@
    }
   },
   "1501": {
+   "act": {
+    "artisan": 589101,
+    "essence": 39979,
+    "expert": 59551,
+    "logFine": 9322,
+    "logPure": 155555,
+    "logRadiant": 1066666,
+    "odyle": 2222,
+    "odyleFine": 6000,
+    "odylePure": 133989,
+    "odyleRadiant": 999998,
+    "refining": 450
+   },
    "amp": 181999,
    "ampH": 380998,
    "at": "2027-01-02T12:42:45.578000Z",
@@ -1331,6 +1729,19 @@
    }
   },
   "1502": {
+   "act": {
+    "artisan": 495623,
+    "essence": 41999,
+    "expert": 59000,
+    "log": 2000,
+    "logFine": 9200,
+    "logRadiant": 1048990,
+    "odyle": 1999,
+    "odyleFine": 9388,
+    "odylePure": 140000,
+    "odyleRadiant": 1122222,
+    "refining": 389
+   },
    "amp": 195555,
    "ampH": 413000,
    "at": "2027-01-02T12:42:47.480000Z",
@@ -1379,6 +1790,20 @@
    }
   },
   "1503": {
+   "act": {
+    "artisan": 544444,
+    "essence": 40000,
+    "expert": 61110,
+    "log": 5888,
+    "logFine": 9777,
+    "logPure": 280000,
+    "logRadiant": 1099000,
+    "odyle": 4100,
+    "odyleFine": 3232,
+    "odylePure": 120000,
+    "odyleRadiant": 1020000,
+    "refining": 396
+   },
    "amp": 179991,
    "ampH": 400000,
    "at": "2027-01-02T12:42:49.270000Z",
@@ -1424,6 +1849,17 @@
    }
   },
   "1504": {
+   "act": {
+    "artisan": 554798,
+    "essence": 55000,
+    "expert": 62219,
+    "log": 5550,
+    "odyle": 3900,
+    "odyleFine": 7500,
+    "odylePure": 129993,
+    "odyleRadiant": 1088887,
+    "refining": 399
+   },
    "amp": 200000,
    "ampH": 420000,
    "at": "2027-01-02T12:42:51.019000Z",
@@ -1466,6 +1902,20 @@
    }
   },
   "1505": {
+   "act": {
+    "artisan": 569998,
+    "essence": 50000,
+    "expert": 61666,
+    "log": 5297,
+    "logFine": 8800,
+    "logPure": 175000,
+    "logRadiant": 1199999,
+    "odyle": 4443,
+    "odyleFine": 9250,
+    "odylePure": 111111,
+    "odyleRadiant": 1100000,
+    "refining": 498
+   },
    "amp": 195000,
    "ampH": 418000,
    "at": "2027-01-02T12:42:52.871000Z",
@@ -1511,6 +1961,20 @@
    }
   },
   "1506": {
+   "act": {
+    "artisan": 598000,
+    "essence": 50000,
+    "expert": 57777,
+    "log": 5500,
+    "logFine": 9000,
+    "logPure": 222222,
+    "logRadiant": 999997,
+    "odyle": 3995,
+    "odyleFine": 9000,
+    "odylePure": 134000,
+    "odyleRadiant": 1111100,
+    "refining": 530
+   },
    "amp": 190000,
    "ampH": 413750,
    "at": "2027-01-02T12:42:54.706000Z",
@@ -1560,6 +2024,19 @@
    }
   },
   "1507": {
+   "act": {
+    "artisan": 564999,
+    "essence": 52000,
+    "expert": 61111,
+    "logFine": 8888,
+    "logPure": 190000,
+    "logRadiant": 1249999,
+    "odyle": 4500,
+    "odyleFine": 8289,
+    "odylePure": 125000,
+    "odyleRadiant": 1100000,
+    "refining": 700
+   },
    "amp": 218888,
    "ampH": 415555,
    "at": "2027-01-02T12:42:56.238000Z",
@@ -1601,6 +2078,18 @@
    }
   },
   "1508": {
+   "act": {
+    "essence": 48000,
+    "expert": 66600,
+    "log": 4980,
+    "logFine": 8800,
+    "logRadiant": 1100000,
+    "odyle": 4200,
+    "odyleFine": 8902,
+    "odylePure": 133000,
+    "odyleRadiant": 1144899,
+    "refining": 840
+   },
    "amp": 200000,
    "ampH": 400000,
    "at": "2027-01-02T12:42:58.179000Z",
@@ -1646,6 +2135,18 @@
    }
   },
   "1509": {
+   "act": {
+    "artisan": 569968,
+    "essence": 65995,
+    "expert": 60000,
+    "log": 6000,
+    "logFine": 11000,
+    "odyle": 4000,
+    "odyleFine": 9450,
+    "odylePure": 129996,
+    "odyleRadiant": 1199997,
+    "refining": 444
+   },
    "amp": 222199,
    "ampH": 420000,
    "at": "2027-01-02T12:42:59.856000Z",
@@ -1688,6 +2189,18 @@
    }
   },
   "1510": {
+   "act": {
+    "artisan": 550000,
+    "essence": 66067,
+    "expert": 61990,
+    "log": 6999,
+    "logRadiant": 1100000,
+    "odyle": 3000,
+    "odyleFine": 9000,
+    "odylePure": 143000,
+    "odyleRadiant": 1195000,
+    "refining": 450
+   },
    "amp": 199997,
    "ampH": 428990,
    "at": "2027-01-02T12:43:01.441000Z",
@@ -1730,6 +2243,16 @@
    }
   },
   "2101": {
+   "act": {
+    "artisan": 488888,
+    "essence": 78222,
+    "expert": 55222,
+    "odyle": 2546,
+    "odyleFine": 5102,
+    "odylePure": 79999,
+    "odyleRadiant": 899998,
+    "refining": 500
+   },
    "amp": 159999,
    "ampH": 375000,
    "at": "2027-01-02T12:43:03.256000Z",
@@ -1775,6 +2298,16 @@
    }
   },
   "2102": {
+   "act": {
+    "artisan": 455000,
+    "essence": 60000,
+    "expert": 55555,
+    "odyle": 2110,
+    "odyleFine": 4498,
+    "odylePure": 82000,
+    "odyleRadiant": 980000,
+    "refining": 1588
+   },
    "amp": 172998,
    "ampH": 366666,
    "at": "2027-01-02T12:43:04.761000Z",
@@ -1823,6 +2356,16 @@
    }
   },
   "2103": {
+   "act": {
+    "artisan": 459990,
+    "essence": 59986,
+    "expert": 56999,
+    "odyle": 1999,
+    "odyleFine": 4399,
+    "odylePure": 81000,
+    "odyleRadiant": 839992,
+    "refining": 1530
+   },
    "amp": 178555,
    "ampH": 393200,
    "at": "2027-01-02T12:43:06.177000Z",
@@ -1862,6 +2405,16 @@
    }
   },
   "2104": {
+   "act": {
+    "artisan": 466666,
+    "essence": 74900,
+    "expert": 90000,
+    "odyle": 3492,
+    "odyleFine": 4795,
+    "odylePure": 70000,
+    "odyleRadiant": 888886,
+    "refining": 1450
+   },
    "amp": 173000,
    "ampH": 379999,
    "at": "2027-01-02T12:43:07.926000Z",
@@ -1895,6 +2448,14 @@
    }
   },
   "2105": {
+   "act": {
+    "expert": 60000,
+    "odyle": 2299,
+    "odyleFine": 5899,
+    "odylePure": 84900,
+    "odyleRadiant": 729999,
+    "refining": 1599
+   },
    "amp": 179998,
    "at": "2027-01-02T12:43:09.286000Z",
    "faction": "Asmodian",
@@ -1923,6 +2484,16 @@
    }
   },
   "2106": {
+   "act": {
+    "artisan": 422212,
+    "essence": 58887,
+    "expert": 58000,
+    "odyle": 2898,
+    "odyleFine": 4699,
+    "odylePure": 84990,
+    "odyleRadiant": 849997,
+    "refining": 1330
+   },
    "amp": 168888,
    "ampH": 379997,
    "at": "2027-01-02T12:43:11.332000Z",
@@ -1966,6 +2537,14 @@
    }
   },
   "2107": {
+   "act": {
+    "artisan": 490000,
+    "expert": 59000,
+    "odyle": 2300,
+    "odyleFine": 4500,
+    "odylePure": 86000,
+    "odyleRadiant": 930000
+   },
    "amp": 194999,
    "ampH": 380000,
    "at": "2027-01-02T12:43:13.209000Z",
@@ -2002,6 +2581,16 @@
    }
   },
   "2108": {
+   "act": {
+    "artisan": 488888,
+    "essence": 58888,
+    "expert": 58888,
+    "odyle": 2245,
+    "odyleFine": 5297,
+    "odylePure": 89994,
+    "odyleRadiant": 744000,
+    "refining": 1499
+   },
    "amp": 170000,
    "ampH": 360000,
    "at": "2027-01-02T12:43:14.807000Z",
@@ -2034,6 +2623,13 @@
    }
   },
   "2109": {
+   "act": {
+    "expert": 56999,
+    "odyle": 2490,
+    "odyleFine": 4895,
+    "odylePure": 85497,
+    "odyleRadiant": 800000
+   },
    "amp": 184996,
    "ampH": 270000,
    "at": "2027-01-02T12:43:16.347000Z",
@@ -2065,6 +2661,16 @@
    }
   },
   "2201": {
+   "act": {
+    "artisan": 512221,
+    "essence": 127883,
+    "expert": 53877,
+    "odyle": 3637,
+    "odyleFine": 6778,
+    "odylePure": 106999,
+    "odyleRadiant": 899888,
+    "refining": 990
+   },
    "amp": 199888,
    "ampH": 422222,
    "at": "2027-01-02T12:43:18.370000Z",
@@ -2111,6 +2717,15 @@
    }
   },
   "2202": {
+   "act": {
+    "artisan": 499997,
+    "essence": 49000,
+    "expert": 45000,
+    "odyle": 4776,
+    "odyleFine": 6999,
+    "odylePure": 109998,
+    "odyleRadiant": 1050000
+   },
    "amp": 199992,
    "ampH": 458888,
    "at": "2027-01-02T12:43:19.846000Z",
@@ -2144,6 +2759,16 @@
    }
   },
   "2203": {
+   "act": {
+    "artisan": 450000,
+    "essence": 288777,
+    "expert": 59999,
+    "odyle": 4900,
+    "odyleFine": 8400,
+    "odylePure": 120000,
+    "odyleRadiant": 1099999,
+    "refining": 650
+   },
    "amp": 300000,
    "at": "2027-01-02T12:43:21.937000Z",
    "faction": "Asmodian",
@@ -2175,6 +2800,16 @@
    }
   },
   "2204": {
+   "act": {
+    "artisan": 655000,
+    "essence": 48987,
+    "expert": 84999,
+    "log": 100,
+    "odyle": 12000,
+    "odyleFine": 7995,
+    "odylePure": 138995,
+    "refining": 1489
+   },
    "amp": 200000,
    "ampH": 449000,
    "at": "2027-01-02T12:43:23.630000Z",
@@ -2203,6 +2838,13 @@
    }
   },
   "2205": {
+   "act": {
+    "expert": 89998,
+    "odyle": 8990,
+    "odyleFine": 10000,
+    "odylePure": 110000,
+    "refining": 999
+   },
    "amp": 198990,
    "ampH": 450000,
    "at": "2027-01-02T12:43:25.413000Z",
@@ -2231,6 +2873,16 @@
    }
   },
   "2301": {
+   "act": {
+    "artisan": 1230000,
+    "essence": 70000,
+    "expert": 87988,
+    "odyle": 3799,
+    "odyleFine": 7769,
+    "odylePure": 108876,
+    "odyleRadiant": 1024990,
+    "refining": 899
+   },
    "amp": 211096,
    "ampH": 448000,
    "at": "2027-01-02T12:43:27.468000Z",
@@ -2278,6 +2930,16 @@
    }
   },
   "2302": {
+   "act": {
+    "artisan": 1119980,
+    "essence": 68876,
+    "expert": 87997,
+    "odyle": 3947,
+    "odyleFine": 7776,
+    "odylePure": 113994,
+    "odyleRadiant": 997998,
+    "refining": 972
+   },
    "amp": 212110,
    "ampH": 435000,
    "at": "2027-01-02T12:43:29.154000Z",
@@ -2322,6 +2984,16 @@
    }
   },
   "2303": {
+   "act": {
+    "artisan": 965000,
+    "essence": 69999,
+    "expert": 98888,
+    "odyle": 4298,
+    "odyleFine": 7983,
+    "odylePure": 127777,
+    "odyleRadiant": 975000,
+    "refining": 999
+   },
    "amp": 200000,
    "ampH": 418840,
    "at": "2027-01-02T12:43:30.556000Z",
@@ -2373,6 +3045,16 @@
    }
   },
   "2304": {
+   "act": {
+    "artisan": 1200000,
+    "essence": 77995,
+    "expert": 97000,
+    "odyle": 4950,
+    "odyleFine": 8596,
+    "odylePure": 118000,
+    "odyleRadiant": 1098769,
+    "refining": 1200
+   },
    "amp": 215000,
    "ampH": 449994,
    "at": "2027-01-02T12:43:32.391000Z",
@@ -2426,6 +3108,16 @@
    }
   },
   "2305": {
+   "act": {
+    "artisan": 1049998,
+    "essence": 80000,
+    "expert": 89997,
+    "odyle": 4739,
+    "odyleFine": 8000,
+    "odylePure": 118997,
+    "odyleRadiant": 948885,
+    "refining": 904
+   },
    "amp": 199999,
    "ampH": 459998,
    "at": "2027-01-02T12:43:34.043000Z",
@@ -2469,6 +3161,15 @@
    }
   },
   "2306": {
+   "act": {
+    "artisan": 1004998,
+    "essence": 89988,
+    "expert": 116000,
+    "odyle": 4388,
+    "odyleFine": 8880,
+    "odylePure": 114998,
+    "odyleRadiant": 999478
+   },
    "amp": 180000,
    "ampH": 464987,
    "at": "2027-01-02T12:43:35.728000Z",
@@ -2513,6 +3214,16 @@
    }
   },
   "2307": {
+   "act": {
+    "artisan": 1000000,
+    "essence": 89999,
+    "expert": 78900,
+    "odyle": 4189,
+    "odyleFine": 8469,
+    "odylePure": 129999,
+    "odyleRadiant": 969900,
+    "refining": 1389
+   },
    "amp": 190000,
    "ampH": 390000,
    "at": "2027-01-02T12:43:37.553000Z",
@@ -2552,6 +3263,16 @@
    }
   },
   "2308": {
+   "act": {
+    "artisan": 1280000,
+    "essence": 60000,
+    "expert": 88888,
+    "odyle": 3966,
+    "odyleFine": 7497,
+    "odylePure": 122999,
+    "odyleRadiant": 1300000,
+    "refining": 900
+   },
    "amp": 199999,
    "ampH": 469998,
    "at": "2027-01-02T12:43:39.508000Z",
@@ -2596,6 +3317,16 @@
    }
   },
   "2309": {
+   "act": {
+    "artisan": 980000,
+    "essence": 145000,
+    "expert": 85000,
+    "odyle": 4198,
+    "odyleFine": 8998,
+    "odylePure": 124000,
+    "odyleRadiant": 988000,
+    "refining": 1399
+   },
    "amp": 218900,
    "ampH": 464998,
    "at": "2027-01-02T12:43:41.123000Z",
@@ -2635,6 +3366,16 @@
    }
   },
   "2310": {
+   "act": {
+    "artisan": 1100000,
+    "essence": 87990,
+    "expert": 87666,
+    "odyle": 4979,
+    "odyleFine": 8485,
+    "odylePure": 109990,
+    "odyleRadiant": 999999,
+    "refining": 1500
+   },
    "amp": 230000,
    "ampH": 459994,
    "at": "2027-01-02T12:43:42.416000Z",
@@ -2674,6 +3415,16 @@
    }
   },
   "2311": {
+   "act": {
+    "artisan": 1075000,
+    "essence": 69000,
+    "expert": 89996,
+    "odyle": 3994,
+    "odyleFine": 8000,
+    "odylePure": 109999,
+    "odyleRadiant": 969695,
+    "refining": 999
+   },
    "amp": 189899,
    "ampH": 429999,
    "at": "2027-01-02T12:43:44.154000Z",
@@ -2720,6 +3471,16 @@
    }
   },
   "2312": {
+   "act": {
+    "artisan": 1130000,
+    "essence": 70000,
+    "expert": 91994,
+    "odyle": 4150,
+    "odyleFine": 7800,
+    "odylePure": 125999,
+    "odyleRadiant": 1049000,
+    "refining": 996
+   },
    "amp": 239999,
    "ampH": 450000,
    "at": "2027-01-02T12:43:45.971000Z",
@@ -2761,6 +3522,16 @@
    }
   },
   "2313": {
+   "act": {
+    "artisan": 1046990,
+    "essence": 65000,
+    "expert": 90000,
+    "odyle": 3899,
+    "odyleFine": 7497,
+    "odylePure": 110000,
+    "odyleRadiant": 980000,
+    "refining": 1193
+   },
    "amp": 234496,
    "ampH": 499999,
    "at": "2027-01-02T12:43:47.535000Z",
@@ -2799,6 +3570,16 @@
    }
   },
   "2314": {
+   "act": {
+    "artisan": 1099998,
+    "essence": 98999,
+    "expert": 92999,
+    "odyle": 3668,
+    "odyleFine": 7555,
+    "odylePure": 120000,
+    "odyleRadiant": 1059999,
+    "refining": 1220
+   },
    "amp": 230998,
    "ampH": 464998,
    "at": "2027-01-02T12:43:49.476000Z",
@@ -2838,6 +3619,16 @@
    }
   },
   "2315": {
+   "act": {
+    "artisan": 1000000,
+    "essence": 86664,
+    "expert": 120000,
+    "odyle": 4000,
+    "odyleFine": 8000,
+    "odylePure": 110000,
+    "odyleRadiant": 1000000,
+    "refining": 1123
+   },
    "amp": 196967,
    "ampH": 450000,
    "at": "2027-01-02T12:43:51.480000Z",
@@ -2876,6 +3667,17 @@
    }
   },
   "2316": {
+   "act": {
+    "artisan": 1130000,
+    "essence": 74981,
+    "expert": 99000,
+    "logRadiant": 1000000,
+    "odyle": 3598,
+    "odyleFine": 7900,
+    "odylePure": 107000,
+    "odyleRadiant": 999990,
+    "refining": 1900
+   },
    "amp": 190000,
    "ampH": 439982,
    "at": "2027-01-02T12:43:52.970000Z",
@@ -2914,6 +3716,16 @@
    }
   },
   "2317": {
+   "act": {
+    "artisan": 1049999,
+    "essence": 95000,
+    "expert": 94989,
+    "odyle": 5750,
+    "odyleFine": 8377,
+    "odylePure": 118994,
+    "odyleRadiant": 999990,
+    "refining": 3399
+   },
    "amp": 230550,
    "ampH": 489999,
    "at": "2027-01-02T12:43:54.922000Z",
@@ -2953,6 +3765,15 @@
    }
   },
   "2318": {
+   "act": {
+    "artisan": 999990,
+    "expert": 89999,
+    "odyle": 3899,
+    "odyleFine": 7789,
+    "odylePure": 119499,
+    "odyleRadiant": 994970,
+    "refining": 1500
+   },
    "amp": 214000,
    "ampH": 455000,
    "at": "2027-01-02T12:43:56.740000Z",
@@ -2995,6 +3816,16 @@
    }
   },
   "2319": {
+   "act": {
+    "artisan": 1099999,
+    "essence": 77000,
+    "expert": 148000,
+    "odyle": 3590,
+    "odyleFine": 7600,
+    "odylePure": 110000,
+    "odyleRadiant": 899999,
+    "refining": 1199
+   },
    "amp": 242222,
    "ampH": 434999,
    "at": "2027-01-02T12:43:58.295000Z",
@@ -3031,6 +3862,14 @@
    }
   },
   "2320": {
+   "act": {
+    "artisan": 1190000,
+    "expert": 95000,
+    "odyle": 3800,
+    "odyleFine": 7000,
+    "odylePure": 130000,
+    "odyleRadiant": 1000000
+   },
    "amp": 224998,
    "ampH": 455555,
    "at": "2027-01-02T12:43:59.942000Z",
@@ -3059,6 +3898,16 @@
    }
   },
   "2322": {
+   "act": {
+    "artisan": 1029999,
+    "essence": 100000,
+    "expert": 92221,
+    "log": 10000,
+    "odyle": 3900,
+    "odyleFine": 6800,
+    "odylePure": 90000,
+    "odyleRadiant": 999998
+   },
    "amp": 479996,
    "ampH": 439999,
    "at": "2027-01-02T12:44:03.161000Z",
@@ -3094,6 +3943,15 @@
    }
   },
   "2401": {
+   "act": {
+    "essence": 129987,
+    "expert": 129898,
+    "odyle": 7990,
+    "odyleFine": 12530,
+    "odylePure": 125000,
+    "odyleRadiant": 1199995,
+    "refining": 1446
+   },
    "amp": 269980,
    "ampH": 589890,
    "at": "2027-01-02T12:44:06.759000Z",
@@ -3134,6 +3992,16 @@
    }
   },
   "2402": {
+   "act": {
+    "artisan": 1222221,
+    "essence": 123998,
+    "expert": 129979,
+    "odyle": 6900,
+    "odyleFine": 13900,
+    "odylePure": 138969,
+    "odyleRadiant": 890000,
+    "refining": 749
+   },
    "amp": 300000,
    "ampH": 600000,
    "at": "2027-01-02T12:44:08.312000Z",
@@ -3170,6 +4038,15 @@
    }
   },
   "2403": {
+   "act": {
+    "artisan": 1350000,
+    "essence": 108000,
+    "expert": 130000,
+    "odyle": 7000,
+    "odyleFine": 13000,
+    "odylePure": 130000,
+    "odyleRadiant": 1097523
+   },
    "amp": 267957,
    "ampH": 650000,
    "at": "2027-01-02T12:44:10.312000Z",
@@ -3209,6 +4086,16 @@
    }
   },
   "2404": {
+   "act": {
+    "artisan": 1348998,
+    "essence": 184990,
+    "expert": 150000,
+    "odyle": 8799,
+    "odyleFine": 12992,
+    "odylePure": 139995,
+    "odyleRadiant": 1499983,
+    "refining": 1000
+   },
    "amp": 264990,
    "ampH": 539999,
    "at": "2027-01-02T12:44:11.996000Z",
@@ -3250,6 +4137,16 @@
    }
   },
   "2405": {
+   "act": {
+    "artisan": 1200000,
+    "essence": 179966,
+    "expert": 329998,
+    "odyle": 6199,
+    "odyleFine": 13400,
+    "odylePure": 129000,
+    "odyleRadiant": 1549999,
+    "refining": 1000
+   },
    "amp": 245000,
    "ampH": 598888,
    "at": "2027-01-02T12:44:13.944000Z",
@@ -3289,6 +4186,14 @@
    }
   },
   "2406": {
+   "act": {
+    "artisan": 1480000,
+    "expert": 170000,
+    "odyle": 8999,
+    "odyleFine": 11990,
+    "odylePure": 139000,
+    "refining": 1650
+   },
    "amp": 269000,
    "ampH": 689975,
    "at": "2027-01-02T12:44:15.795000Z",
@@ -3319,6 +4224,16 @@
    }
   },
   "2501": {
+   "act": {
+    "artisan": 649998,
+    "essence": 44997,
+    "expert": 57777,
+    "odyle": 3979,
+    "odyleFine": 7875,
+    "odylePure": 162975,
+    "odyleRadiant": 1050000,
+    "refining": 790
+   },
    "amp": 189998,
    "ampH": 414999,
    "at": "2027-01-02T12:44:17.317000Z",
@@ -3369,6 +4284,16 @@
    }
   },
   "2502": {
+   "act": {
+    "artisan": 555555,
+    "essence": 50000,
+    "expert": 59999,
+    "odyle": 4149,
+    "odyleFine": 7700,
+    "odylePure": 157800,
+    "odyleRadiant": 999994,
+    "refining": 783
+   },
    "amp": 188000,
    "ampH": 390000,
    "at": "2027-01-02T12:44:19.113000Z",
@@ -3416,6 +4341,16 @@
    }
   },
   "2503": {
+   "act": {
+    "artisan": 709995,
+    "essence": 49900,
+    "expert": 69666,
+    "odyle": 4249,
+    "odyleFine": 8000,
+    "odylePure": 177777,
+    "odyleRadiant": 1000000,
+    "refining": 732
+   },
    "amp": 189998,
    "ampH": 399999,
    "at": "2027-01-02T12:44:20.942000Z",
@@ -3462,6 +4397,16 @@
    }
   },
   "2504": {
+   "act": {
+    "artisan": 699990,
+    "essence": 61897,
+    "expert": 67999,
+    "odyle": 3850,
+    "odyleFine": 7500,
+    "odylePure": 165000,
+    "odyleRadiant": 999999,
+    "refining": 837
+   },
    "amp": 194999,
    "ampH": 422222,
    "at": "2027-01-02T12:44:22.387000Z",
@@ -3508,6 +4453,16 @@
    }
   },
   "2505": {
+   "act": {
+    "artisan": 700000,
+    "essence": 59999,
+    "expert": 62888,
+    "odyle": 4000,
+    "odyleFine": 7900,
+    "odylePure": 148000,
+    "odyleRadiant": 1100000,
+    "refining": 798
+   },
    "amp": 184444,
    "ampH": 458888,
    "at": "2027-01-02T12:44:24.112000Z",
@@ -3554,6 +4509,16 @@
    }
   },
   "2506": {
+   "act": {
+    "artisan": 600000,
+    "essence": 56000,
+    "expert": 70000,
+    "odyle": 3500,
+    "odyleFine": 8500,
+    "odylePure": 155555,
+    "odyleRadiant": 1099999,
+    "refining": 896
+   },
    "amp": 199959,
    "ampH": 418000,
    "at": "2027-01-02T12:44:26.136000Z",
@@ -3599,6 +4564,16 @@
    }
   },
   "2507": {
+   "act": {
+    "artisan": 700000,
+    "essence": 54999,
+    "expert": 108888,
+    "odyle": 3999,
+    "odyleFine": 6500,
+    "odylePure": 152000,
+    "odyleRadiant": 1155555,
+    "refining": 980
+   },
    "amp": 195000,
    "ampH": 435555,
    "at": "2027-01-02T12:44:27.860000Z",
@@ -3642,6 +4617,16 @@
    }
   },
   "2508": {
+   "act": {
+    "artisan": 670000,
+    "essence": 49999,
+    "expert": 88000,
+    "odyle": 4000,
+    "odyleFine": 7693,
+    "odylePure": 155000,
+    "odyleRadiant": 980000,
+    "refining": 1000
+   },
    "amp": 200000,
    "ampH": 450000,
    "at": "2027-01-02T12:44:29.776000Z",
@@ -3683,6 +4668,16 @@
    }
   },
   "2509": {
+   "act": {
+    "artisan": 680000,
+    "essence": 54443,
+    "expert": 59999,
+    "odyle": 4000,
+    "odyleFine": 8000,
+    "odylePure": 163000,
+    "odyleRadiant": 1200000,
+    "refining": 998
+   },
    "amp": 209766,
    "ampH": 411000,
    "at": "2027-01-02T12:44:31.355000Z",
@@ -3726,6 +4721,16 @@
    }
   },
   "2510": {
+   "act": {
+    "artisan": 650000,
+    "essence": 63000,
+    "expert": 59999,
+    "odyle": 3000,
+    "odyleFine": 6700,
+    "odylePure": 149990,
+    "odyleRadiant": 911111,
+    "refining": 680
+   },
    "amp": 180000,
    "ampH": 414999,
    "at": "2027-01-02T12:44:33.287000Z",

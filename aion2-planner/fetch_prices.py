@@ -12,6 +12,7 @@ import json
 import os
 import sys
 import time
+import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 
@@ -37,6 +38,12 @@ for _i, _g in enumerate(("Thick", "Hard", "Durable", "Robust")):
     MAT_KEYS[f"Fine {_g} Balaur Horn"] = f"horn{_i}"
     MAT_KEYS[f"Tanned {_g} Balaur Leather"] = f"leather{_i}"
     MAT_KEYS[f"Enhanced {_g} Balaur Scale"] = f"scale{_i}"
+# What the activity page (aion2-activities/model.js, PRICES keys) values rewards with. Searched by name.
+ACT_SEARCHES = ("Yggdrasil Log", "Odyle", "Refining Stone", "Balaur's Essence")
+ACT_KEYS = {"Yggdrasil Log": "log", "Fine Yggdrasil Log": "logFine", "Pure Yggdrasil Log": "logPure", "Radiant Yggdrasil Log": "logRadiant",
+            "Odyle": "odyle", "Fine Odyle": "odyleFine", "Pure Odyle": "odylePure", "Radiant Odyle": "odyleRadiant",
+            "Refining Stone": "refining", "Expert's Refining Stone": "expert", "Artisan's Refining Stone": "artisan",
+            "Balaur's Essence": "essence"}
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "prices.json")
 
 
@@ -87,6 +94,18 @@ def main():
                         out[str(s["game_server_key"])]["mats"] = mats
                 except Exception as e:
                     print(f"  {s['name']} ({s['region']}) Season 2 prices: {e}", file=sys.stderr)
+                try:  # the activity page's materials; a miss leaves that page on its built-in prices
+                    act = {}
+                    for q in ACT_SEARCHES:
+                        time.sleep(0.25)
+                        for it in get(f"/items?q={urllib.parse.quote(q)}&server={s['server_id']}&limit=100").get("items", []):
+                            key = ACT_KEYS.get(it.get("name"))
+                            if key and it.get("listed") and it.get("price") and it["price"] > 0 and (it.get("listings") or 0) >= 3:
+                                act[key] = int(round(it["price"]))
+                    if act:
+                        out[str(s["game_server_key"])]["act"] = act
+                except Exception as e:
+                    print(f"  {s['name']} ({s['region']}) activity prices: {e}", file=sys.stderr)
                 try:  # item level 36 gold pieces: the lowest listing per slot across the two sets
                     gold = {}
                     for name in GOLD_SETS:

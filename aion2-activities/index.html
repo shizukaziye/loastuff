@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aion 2 Activity Values — Loseii</title>
+<meta name="description" content="What every Aion 2 Season 2 activity pays in Kina a minute at your Combat Power: Conquest, Transcendence, Ludra, field boss trains, Shugo and the caps, measured against gathering.">
+<meta property="og:title" content="Aion 2 Activity Values">
+<meta property="og:description" content="Pick your Combat Power and see which Season 2 activities are worth your time, in Kina a minute.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://www.loseii.com/aion2-activities/">
+<link rel="canonical" href="https://www.loseii.com/aion2-activities/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<!-- No build. Every file carries a ?v= pin: bump it whenever the file changes. The look is Damage Math's stylesheet,
+     loaded from its folder (tools/check-cross-pins.mjs watches that pin). -->
+<link rel="stylesheet" href="/shared/tokens.css?v=1">
+<link rel="preload" href="/aion2-damage-math/fonts/marcellus-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/aion2-damage-math/style.css?v=1">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+
+<header class="mast">
+  <div class="mast-in">
+    <div>
+      <h1>Aion 2 Activity Values</h1>
+      <p class="lede">What each Season 2 activity pays in Kina a minute, measured against gathering. Pick your Combat Power.</p>
+    </div>
+    <div class="hero">
+      <p class="hero-k">80 Odyle Energy is worth</p>
+      <p class="hero-v" id="heroV">&nbsp;</p>
+      <p class="hero-s" id="heroS">&nbsp;</p>
+    </div>
+  </div>
+  <div class="cp-bar">
+    <div class="cp-chips" id="chips" role="group" aria-label="Combat Power"></div>
+    <label class="cp-own">Exact <input type="number" id="cp" min="0" max="999999" step="1000" inputmode="numeric" aria-label="Exact Combat Power"></label>
+  </div>
+</header>
+
+<main class="layout">
+  <aside class="rail" aria-label="Prices and settings">
+    <div class="rail-head">
+      <h2>Prices</h2>
+      <div class="row"><select id="server" aria-label="Server"></select></div>
+      <p class="rail-note" id="priceNote"></p>
+      <label class="act-check"><input type="checkbox" id="damageForce"> I'm in the highest damage force on field bosses</label>
+      <label class="act-check"><input type="checkbox" id="countBound"> Count bound Ego, Mind and Will from Ludra</label>
+      <button class="btn sm" type="button" id="reset">Reset to defaults</button>
+    </div>
+    <div id="groups"></div>
+  </aside>
+
+  <div class="content">
+    <section aria-labelledby="h-rank">
+      <div class="sec-head">
+        <h2 id="h-rank">Worth your time</h2>
+        <p id="rankNote"></p>
+        <button class="btn sm act-all" type="button" id="openAll">Show every reward</button>
+      </div>
+      <div id="list"></div>
+      <p class="note">Some rewards have no Kina price, such as Ludra's bracelet, Transcendence cards and Heroic gear you wear yourself. Those are named on the row, and they can make an activity worth doing whatever its number says.</p>
+      <p class="note">Open an activity for its full reward pool and to set your own time for it.</p>
+    </section>
+
+    <section aria-labelledby="h-ticket">
+      <div class="sec-head">
+        <h2 id="h-ticket">What a ticket is worth</h2>
+        <p>What it opens, less your minutes at the gathering rate. Pay less than this for one and you come out ahead.</p>
+      </div>
+      <div class="tbl-wrap"><table class="act-tickets">
+        <thead><tr><th>Ticket</th><th class="r">Worth</th></tr></thead>
+        <tbody id="tickets"></tbody>
+      </table></div>
+      <p class="note">A Hidden Cube key leaves out Soul Crystals and the smaller rolls, so its value is a minimum. Give Soul Crystals a price under Hidden Cube to count them.</p>
+    </section>
+
+    <section aria-labelledby="h-energy">
+      <div class="sec-head">
+        <h2 id="h-energy">Where to spend 80 Odyle Energy</h2>
+        <p>What a run pays after your minutes are paid at the gathering rate.</p>
+      </div>
+      <div class="tbl-wrap"><table class="act-energy">
+        <thead><tr><th>Run</th><th class="r">Pays</th><th class="r">Your time</th><th class="r">Left over</th></tr></thead>
+        <tbody id="energy"></tbody>
+      </table></div>
+      <p class="note" id="energyNote"></p>
+    </section>
+
+    <section aria-labelledby="h-sure">
+      <div class="sec-head"><h2 id="h-sure">What is still a guess</h2></div>
+      <ul class="takeaways">
+        <li><b>Loot on the second claim.</b> The page rolls the loot twice for 80 energy. If the second claim only doubles the Kina, set "Loot rolls per 80 energy" to 1.</li>
+        <li><b>Bound Ego, Mind and Will.</b> They cannot be sold, so they are not worth the market price. They count as 1.25M each until you change it under Materials, or untick them under Prices.</li>
+        <li><b>Artwork Scraps.</b> The Kashapa train's 150 is a player's count. The Gartua and Demiros trains' 120 is scaled from it by the loot chest data.</li>
+        <li><b>Kina cap refining stones.</b> The drop rates are known, the number of kills is not. It assumes 600 kills in the 30 minutes.</li>
+        <li><b>Hidden Cube.</b> The Odyle Energy, bundle and Silentium odds come from the client. The 1% wings, 1% skin and 0.1% emote are NCSOFT's published odds for Korea, and Global is assumed to match. An even split between the two wings is assumed too.</li>
+        <li><b>Transcendence Stage 2.</b> Its 660K Kina is the midpoint between Stages 1 and 3.</li>
+        <li><b>Gathering.</b> Great successes are assumed to be spread evenly over all log grades. Radiant logs are about a third of the total, so a short session swings a lot.</li>
+      </ul>
+      <h3>Sources</h3>
+      <ul class="src">
+        <li>Reward pools: <a href="https://metabot.gg/en/aion-2" rel="noopener">MetaBot</a>, from the Dec 30, 2026 client.</li>
+        <li>Hidden Cube wing, skin and emote odds: <a href="https://probability.plaync.com/aion2" rel="noopener">NCSOFT's odds for Korea</a>, Dec 30, 2026.</li>
+        <li>Gathering rates, clear times by Combat Power and field boss drops: <a href="https://kisk.app" rel="noopener">kisk</a>.</li>
+        <li>Prices: <a href="https://aion2.exchange" rel="noopener">aion2.exchange</a>, lowest listing, less the market fee.</li>
+      </ul>
+    </section>
+  </div>
+</main>
+
+<footer>
+  <p>A fan page. Not affiliated with NCSOFT.</p>
+</footer>
+
+<script src="model.js?v=1" defer></script>
+<script src="app.js?v=1" defer></script>
+<script src="https://www.loseii.com/nav.js" defer></script>
+<script src="https://www.loseii.com/social-bar.js" defer></script>
+</body>
+</html>

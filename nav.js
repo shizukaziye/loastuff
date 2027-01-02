@@ -66,6 +66,7 @@
         { name: "Damage Math", url: "https://www.loseii.com/aion2-damage-math/" },
         { name: "Genus Boards", url: "https://www.loseii.com/aion2-genus/" },
         { name: "CP Planner", url: "https://www.loseii.com/aion2-planner/" },
+        { name: "Activity Values", url: "https://www.loseii.com/aion2-activities/" },
         { name: "Season 2 Growth Support", url: "https://www.loseii.com/aion2-season2-growth/" }
       ]
     },

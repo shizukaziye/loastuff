@@ -1,0 +1,53 @@
+/* Aion 2 Activity Values: only what Damage Math's stylesheet does not have. */
+.cp-bar { max-width: 1240px; margin: 0 auto; padding: 14px 0 16px; border-top: 1px solid var(--mast-line); display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
+.cp-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.cp-chip { background: transparent; border: 1px solid var(--line-strong); border-radius: 6px; padding: 6px 12px; min-height: 38px; cursor: pointer; font-variant-numeric: tabular-nums; }
+.cp-chip:hover { border-color: var(--ink-2); }
+.cp-chip[aria-pressed="true"] { background: var(--accent-fill); border-color: var(--accent-fill); color: #14100a; font-weight: 600; }
+.cp-own { display: inline-flex; align-items: center; gap: 8px; font-size: .84rem; color: var(--mast-ink-2); }
+.cp-own input[type="number"] { width: 104px; min-height: 38px; }
+.act-check { display: flex; gap: 8px; align-items: flex-start; font-size: .86rem; cursor: pointer; }
+.act-check input { margin: 3px 0 0; accent-color: var(--accent-fill); }
+#reset { justify-self: start; }
+.fld input[type="number"] { width: 112px; }
+
+.act { border-top: 1px solid var(--line); }
+.act > summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: minmax(200px, 330px) minmax(80px, 1fr) 84px 132px; gap: 2px 14px; align-items: center; padding: 9px 6px; }
+.act > summary::-webkit-details-marker { display: none; }
+.act > summary:hover, .act[open] > summary { background: var(--surface-2); }
+.act-name { font-weight: 500; }
+.act-sub { display: block; font-size: .78rem; font-weight: 400; color: var(--muted); }
+.act-bar { position: relative; height: 14px; }
+.act-fill { position: absolute; inset: 0 auto 0 0; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--series-1); }
+.act.base .act-fill { background: var(--accent-fill); }
+.act.skip .act-fill, .act.spare .act-fill { background: var(--neutral); }
+.act-mark { position: absolute; top: -9px; bottom: -9px; border-left: 2px dashed var(--accent-fill); opacity: .7; }
+.act-val { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.act-val small { display: block; font-weight: 400; font-size: .72rem; color: var(--muted); }
+.act-verdict { font-size: .82rem; color: var(--ink-2); display: flex; align-items: center; gap: 6px; }
+.act-verdict i { font-style: normal; width: 1em; text-align: center; }
+.act.do .act-verdict i { color: var(--good); }
+.act.skip .act-verdict i { color: var(--serious); }
+.act.base .act-verdict i, .act.spare .act-verdict i, .act.even .act-verdict i { color: var(--warn); }
+.act-body { padding: 4px 6px 18px; display: grid; gap: 10px; }
+.act-body table { max-width: 680px; }
+.act-body tfoot td { font-weight: 600; border-top-color: var(--line-strong); }
+.act-time { display: inline-flex; align-items: center; gap: 8px; font-size: .86rem; color: var(--ink-2); }
+
+.act-tickets { max-width: 420px; }
+.act-all { margin-top: 10px; }
+
+@media (max-width: 940px) { .rail { order: 2; } }
+@media (max-width: 620px) {
+  .act-energy th:nth-child(3), .act-energy td:nth-child(3) { display: none; }
+  .mast-in { gap: 0; }
+  .act > summary { grid-template-columns: minmax(0, 1fr) auto; }
+  .act-bar { grid-column: 1 / -1; grid-row: 3; height: 8px; margin: 4px 0 2px; }
+  .act-mark { top: -3px; bottom: -3px; }
+  .act-verdict { grid-column: 1; grid-row: 2; }
+  .act-val { grid-column: 2; grid-row: 1 / span 2; }
+  .act-body th, .act-body td { padding: 6px 5px; }
+}
+.act-locked { padding: 9px 6px; color: var(--muted); }
+.act-also { display: block; margin-top: 3px; font-size: .78rem; line-height: 1.4; font-weight: 400; color: var(--ink-2); }
+.act-also b { font-weight: 600; color: var(--accent); }
